@@ -629,6 +629,15 @@ def check(root, top=None, fast=False, only=None, selected_text=None):
     if not inline_stack and texts["TECHSTACK.md"] is None and report["records"]:
         add("warning", "techstack-missing", "TECHSTACK.md", "Add a populated Tech stack section to ANATOMY.md. Inventory verified tools, resources and integrations; mark unknowns.")
 
+    if not fast and anatomy == ANATOMY and texts[anatomy] is not None:
+        from .stack_inventory import audit
+        tracked = git(root, "ls-files", "-z", "--", "package.json", ":(glob)**/package.json")
+        manifests = tracked.split("\0") if tracked is not None else []
+        if (root / "package.json").is_file():
+            manifests.append("package.json")
+        for code, message in audit(root, inline_stack, manifests):
+            add("warning", code, ANATOMY, message)
+
     readme = texts["README.md"]
     if readme is None and report["records"]:
         add("warning", "readme-missing", "README.md", "No README.md. Write it from VISION (a cut-down pitch) and the install steps.")

@@ -81,7 +81,10 @@ preambles). The goal is the current format with no lost information.
    with a `## Brain` map: one subsection per provider, its folder tree, key
    documents, and how to open them.
 7. **Stack, supporters, and entrypoints.** Put the verified stack directly in
-   ANATOMY under `## Tech stack`. Reconcile any TECH.md and TECHSTACK.md before
+   ANATOMY under `## Tech stack`. Compare legacy records, all maintained
+   manifests and locks, and operational entrypoints. Write direct declarations
+   with evidence and any verified resolved pins; do not pass a summary off as
+   complete. Reconcile any TECH.md and TECHSTACK.md before
    retiring them; preserve unique facts and keep a pointer only for existing
    readers or inbound links. Explicitly mark unknown tools. Do not connect or
    install tools to fill the record. For a UI, use the open DESIGN.md format

@@ -94,6 +94,19 @@ Keep the stack concise enough for a junior to middle-level engineer. For each
 tool, explain the project need, what it needs to work, and how it helps.
 Use short plain-language descriptions; link detailed setup and evidence.
 
+Inside that section, add `### Direct dependencies`. Reconcile prior stack
+facts with each maintained manifest, lockfile, CI/deploy config and tool
+entrypoint. Cover direct runtime, development, optional, peer and build
+dependencies (including maintained workspaces), not the transitive graph.
+Use inline rows with the exact package name, declared pin or range, lockfile
+resolution when evidenced, role and repository-relative manifest path.
+Give explicit unverified status for missing or ambiguous pins; label local
+tools, deployed services, fallbacks and plans separately. No version or live
+claim from a package name alone. For projects with no direct dependencies,
+say so and name the evidence. A nonempty summary does not replace these rows.
+Run the full `check` and address stack-inventory warnings; manually verify
+the layers and tools the checker cannot infer.
+
 ## Work silently
 
 Perform routine orientation, record review, checks, and maintenance silently.

@@ -91,7 +91,7 @@ No external provider is configured. [BRAIN.md](BRAIN.md) owns that boundary.
 | --- | --- | --- | --- |
 | Python 3.10+ | Local checks and CLI | Python installation | No runtime package dependencies |
 | Git (optional) | Local change context | An existing repository | Adds branch and working-file evidence |
-| setuptools 77.0.3 in verification | Build the wheel | Isolated build environment | Packages the shared CLI source |
+| setuptools 77.0.3 in verification; allowed range below | Build the wheel | Isolated build environment | Packages the shared CLI source |
 | unittest and subprocess | Regression checks | Python standard library | Tests real command results and old hooks |
 | JSON Canvas 1.0 with the Horsemen profile | Canvas files in `.horsemen/canvas/` | No package; the reader is in the shared source | Other tools can open the files; one element on each line keeps Git changes small |
 | Model Context Protocol, stdio transport (2025-06-18) | Give agents the `read` and `canvas_edit` tools | A host that supports MCP, such as Claude Code or Codex; no package, network, or token | Agents read a workspace and edit a canvas with few tokens |
@@ -113,6 +113,28 @@ the records; see [hosted viewer](worker/README.md). An optional second GitHub
 App lets a person save canvas edits as commits through one write route.
 Neither stores project data on a server.
 Provider helpers exist in the skill but have no live account connection by default.
+
+### Direct dependencies
+
+The Python CLI and local viewer use the standard library only
+([pyproject.toml](pyproject.toml)). The hosted viewer declares one direct
+development dependency. Those records do not require every package fetched
+by the build tooling to be listed separately.
+
+| Dependency | Declared | Resolved | Role | Evidence |
+| --- | --- | --- | --- | --- |
+| `setuptools` | `>=77,<85` | `77.0.3` in CI verification, not a lock pin | Build backend; packages the CLI | `pyproject.toml`, `.github/workflows/verify.yml` |
+| `wrangler` | `4.165.0` | `4.165.0` | Builds and serves the hosted worker locally; deploy tooling | `worker/package.json`, `worker/bun.lock` |
+
+Wheel is a CI verification prerequisite without a version pin in the workflow.
+Mermaid and the self-hosted fonts are vendored assets, not package-manager
+dependencies. The release workflow pins Python minor versions for CI, not
+installation: the supported floor remains Python 3.10.
+
+Full local checks compare direct JavaScript declarations and known lock pins
+to the inline inventory. This read-only check walks tracked package manifests,
+does not run installs, and skips coverage checks during fast hooks. It cannot
+infer runtime use, cloud services, or lock formats it does not read.
 
 ### Runtime connections
 
