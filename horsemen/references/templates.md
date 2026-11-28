@@ -520,11 +520,30 @@ than omitting a layer. Separate what is in use from proposed replacements.
 | --- | --- | --- | --- |
 | {{tool, version and layer; Unknown if unverified}} | {{project problem}} | {{runtime, configuration or access; no secrets}} | {{concrete benefit}} |
 
-## Integrations and resources
+### Direct dependencies
+
+| Dependency | Declared | Resolved | Role | Evidence |
+| --- | --- | --- | --- | --- |
+| `example-lib` | `^2.1.0` | `2.3.0` | Runtime; validates inputs | `app/package.json`, `app/bun.lock` |
+
+Use code spans for each dependency name, declared value, resolved version and
+repo-relative manifest path. A subsection heading, explicit `Evidence:`
+line, or standalone bold Markdown source link can supply the path for
+several rows. Start another heading before changing source. The example
+illustrates the format, not project facts.
+Name every direct runtime, development, optional, peer and build dependency
+for maintained packages. Scope the evidence row to the manifest, grouping only
+identical requirements and resolutions. Don't list transitive packages.
+Distinguish a requested range from the matching lock pin or a verified fixed
+declaration; use “Unverified” if a resolution cannot be established. For
+credential-bearing or private source specifiers, record only a safe description
+plus the evidence path. When none are declared, say so and cite the source.
+
+### Integrations and resources
 
 | Service or resource (version/plan if known) | Need it addresses | What it needs | How it helps |
 | --- | --- | --- | --- |
-| {{service}} | {{project problem}} | {{required connection or access}} | {{benefit and important limit}} |
+| {{service}} | {{project problem}} | {{required connection or access}} | {{benefit, lifecycle: live/local/planned, and important limit}} |
 
 ## Runtime connections
 

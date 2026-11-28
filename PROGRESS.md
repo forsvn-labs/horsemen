@@ -15,12 +15,15 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
+
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
 
 ### Technical details
 
 | Item | Evidence |
 | --- | --- |
+| Stack evidence | [Checker](horsemen/scripts/horsemen_core/stack_inventory.py) and [coverage tests](tests/test_stack_inventory.py). |
 | Anatomy record | [PR #53](https://github.com/forsvn-labs/horsemen/pull/53); live viewer checked against the merged assets. |
 | Canvas workspace | [Design](docs/product/canvas-workspace.md) with its [owner questions](docs/product/canvas-workspace.md#owner-questions), a [canvas file schema](docs/product/canvas.schema.json), and a [clickable mock](docs/show-me/canvas-workspace/index.html) with fictional data. The fixture check passed locally with a JSON Schema validator (`python3 docs/show-me/canvas-workspace/check.py --schema`), and the mock passed browser checks at desktop and phone width. VISION holds the proposed direction text. The owner approved the design, the VISION text, and all eleven proposed answers in [PR #29](https://github.com/hungv47/horsemen/pull/29). Slice 1 (generated canvases, read-only): [as built](docs/product/canvas-workspace.md#slice-1-as-built). Rule tests cover the same layout for the same record, no overlap, stable IDs, repeated headings, card text, and links (`node tests/test_canvas_sections.cjs`). Reader and Worker tests cover `canvas` and `node` in share links and through sign-in. The fixture and hosted browser checks open each canvas, open the reading view at a section, reload a link, and use the keyboard, at desktop and phone width and in each theme; full verification passed locally. A regression test covers a local server fault that the browser checks found: the server refused connections when many arrived at once. Merged in [PR #30](https://github.com/hungv47/horsemen/pull/30) after CI passed; deployed from main, and the live files match main. Live check: a signed-out browser opened `hungv47/horsemen?canvas=progress&node=s-shipped` with the Shipped card selected, and the Vision canvas in List view at phone width. |
 

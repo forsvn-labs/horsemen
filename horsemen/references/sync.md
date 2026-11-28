@@ -96,7 +96,7 @@ when evidence or the user's answer resolves them.
 | Priority changed | Move items between `Up next` and Roadmap (owner confirms) | VISION if the reason is a direction change |
 | Item dropped | Remove the bullet; log "Dropped X: reason" | - |
 | Folder, module, or entry point moved | ANATOMY repository map | README commands |
-| New tool, dependency, resource or integration | ANATOMY stack, commands, and paths | README setup; BRAIN only if provider or access rules changed |
+| New tool, dependency, resource or integration | ANATOMY stack, direct dependency row (manifest and lock evidence), commands and paths | README setup; BRAIN only if provider or access rules changed |
 | Knowledge moved inside a provider | BRAIN provider map | BRAIN "What lives in the brain" if the location changed |
 | Lasting knowledge changed without a local edit | Exact original chosen by BRAIN's save rules | Task review of all four records; local Git cannot detect this |
 | Stale copy retired | Agreed bin and recovery index | References, BRAIN, and ANATOMY if locations changed |

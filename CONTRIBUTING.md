@@ -68,3 +68,13 @@ release files by hand.
 CI uploads test receipts and both artifacts for inspection. A release, PyPI
 upload, global installation, and changes to provider documents are separate
 actions. Do not claim any of them from a passing build alone.
+
+## Check stack coverage
+
+`python3 -B horsemen/scripts/horsemen.py check <project>` checks inline
+`ANATOMY.md` inventories against direct declarations in tracked JavaScript
+manifests (a root `package.json` also works without Git). It verifies resolved
+pins only where a current text Bun or npm lockfile identifies the declaration
+unambiguously; other ecosystems, operational tools and lifecycle still need
+source review. Warnings explain missing evidence. Fast hooks do not scan
+manifests, and no check changes files or exercises providers.
