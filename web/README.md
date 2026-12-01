@@ -1,6 +1,6 @@
 # Local GitHub workspace
 
-Open real Horsemen projects as a calm canvas. Double-click a record to read it
+Open real Horsemen projects as a calm canvas. Click a record to read it
 or inspect its exact Markdown. Each record also opens as a canvas of its
 sections. The local app reads GitHub; it does not edit files.
 
@@ -99,7 +99,7 @@ A [canvas file](#canvas-files) can add elements to it.
 - The layout is fixed. The same record gives the same canvas to each person,
   and a new last section does not move the cards before it. You cannot move
   a section card; a drag that starts on a card moves the canvas.
-- Click selects a card. Enter or double-click opens the reading view at that
+- A click opens the reading view at that
   section, over the canvas. The view uses the layout of the record when the
   layout names the section; if not, it uses the full document. Close the
   view to return to the same card.
@@ -138,9 +138,9 @@ can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
   | Element | In the file | Shows as |
   | --- | --- | --- |
   | Note | `text` node | Markdown from the same safe renderer as the records. |
-  | Section card | `file` node with a `.md` file and a `subpath` (`#Heading`) | The live text of that section. A card of another record says "from Progress". Enter or double-click opens the reading view of that record at the section. |
+  | Section card | `file` node with a `.md` file and a `subpath` (`#Heading`) | The live text of that section. A card of another record says "from Progress". Click or Enter opens the reading view of that record at the section. |
   | Record or document | `file` node with a `.md` file and no `subpath` | A card that opens the record or the document in the reading view. |
-  | Portal | `file` node with a `.canvas` file of the same project | "Open canvas". Enter or double-click opens that canvas. |
+  | Portal | `file` node with a `.canvas` file of the same project | "Open canvas". Click or Enter opens that canvas. |
   | Image | `file` node with a PNG, JPEG, GIF, WebP, or SVG file | The image, from a `blob:` address, with its `alt` text. The limit is 1 MiB for a file and 100 images for a canvas. |
   | Table | `file` node with a CSV or TSV file | A table: the first row is the header, then the first 200 rows and 30 columns. A long or wide table scrolls in its card. The limit is 1 MiB for a file and 20 tables for a canvas. |
   | Other file | `file` node with another file, such as XLSX | A file card with a link to the file on GitHub. |
@@ -163,7 +163,7 @@ can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
 - **Section not found.** A section card whose heading is not in the record
   now says "Section not found". The card still opens the record. A portal to
   a canvas that the project does not have says "Canvas not found".
-- **Selection and links.** Click selects an element. Enter selects the
+- **Selection and links.** Click opens a readable element. Shift-click selects it. Enter selects the
   element that has focus; Enter again opens it when it can open. An element
   has a fixed place: a drag that starts on it moves the canvas. The address
   names the canvas and the selected element, such as
@@ -301,13 +301,13 @@ branch.
 - Each card shows the record name and a few key lines from the source. These
   are excerpts, not generated claims. The icon has the colour of the record.
   Open the card for full context.
-- Click to select; Shift-click adds or removes a card. Drag an empty area to
+- Shift-click adds or removes a card from the selection. Drag an empty area to
   select several cards, then drag the selection to move it together.
 - Press `V` for the Select tool and `H` for the Hand tool. Space + drag pans
   even over a card. Middle or right mouse drag also pans. Scroll pans;
   Ctrl/Cmd + scroll or pinch zooms. The zoom control in the corner zooms and
   fits the map.
-- Enter or double-click opens the selected card. Arrow keys move selected
+- Click a card to open it, or press Enter on the selected card. Arrow keys move selected
   cards by one pixel; Shift + arrows moves them by ten. Escape cancels an
   unfinished drag or clears the selection. Shift + 1 fits the map; Shift + 2
   fits the selection. `0` resets zoom to 100%.
@@ -319,7 +319,7 @@ branch.
   so cards do not overlap. Cards you moved keep their place. Reset layout (in
   Jump) arranges all links again. Deeper exploration reveals the ancestor
   path.
-- List view keeps single-click opening. These controls follow the navigation
+- Both Canvas and List open cards with one click. These controls follow the navigation
   pattern in [Excalidraw](https://plus.excalidraw.com/changelog); this app does
   not include freehand drawing, shape editing, or the Excalidraw editor.
 - On a screen 640px wide or less, the app opens in List view, so cards stay
@@ -328,6 +328,7 @@ branch.
 
 ### Record view
 
+- Page controls stay at the top and record controls stay at the bottom while the document scrolls. A linked file shows a loading indicator on its first visit. Opening it again uses the copy held for the current project.
 - A record opens as one reading column of about 70 characters. The header
   shows the record name and the facts that the record states, such as
   "Updated yesterday" and "Stage: pilot". Header actions: Copy link (hosted

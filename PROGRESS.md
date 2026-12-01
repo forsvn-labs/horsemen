@@ -25,6 +25,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Reader and canvas controls** (started 2026-12-01): A click opens a readable card. Page and record controls stay in place while the document scrolls. Related files show a loading indicator and reuse the loaded copy on return. [Browser checks](scripts/test_gui_e2e.py).
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.

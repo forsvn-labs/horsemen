@@ -207,7 +207,7 @@ try:
     assert value("!!document.querySelector('#sign-out') && document.querySelector('#choose-repos').href.includes('/apps/horsemen-fictional/installations/new')")
     assert value("document.querySelector('[data-artifact=progress]').innerText.includes('Invite three operators')")
     browser('screenshot', str(args.output / '02-project.png'))
-    browser('dblclick', '[data-artifact="brain"]')
+    browser('click', '[data-artifact="brain"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek').innerText.includes('Research notebook')")
     # Diagrams and images in a linked document: Mermaid comes from /vendor through the Worker, images through the proxy.
     browser('click', '.mode-bar [data-peek-mode="overview"]')
@@ -272,7 +272,7 @@ try:
     assert value("JSON.stringify([...document.querySelectorAll('.canvas-node')].map(e => [e.dataset.node, e.dataset.kind, position(e.dataset.node), e.offsetWidth]))") == [['note-first', 'note', [0, 0], 320], ['s-shipped', 'section', [400, 0], 320]], 'the elements of the hand-written file show at their places'
     assert value("JSON.stringify([document.querySelector('[data-node=s-shipped]').innerText.includes('Pilot results reached all operators'), document.querySelector('[data-node=s-shipped] .card-from').textContent, [...document.querySelectorAll('.wires .edge text')].map(t => t.textContent)])") == [True, 'from Progress', ['about']], 'a section card shows the text of the record at this commit, and the connector has its label'
     browser('screenshot', str(args.output / '03b-canvas-file-after-push.png'))
-    browser('dblclick', '[data-node="s-shipped"]')
+    browser('click', '[data-node="s-shipped"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek-title').textContent === 'Progress'")
     assert value(place) == '/example/alpha?canvas=pilot&node=s-shipped&record=progress', 'a section card on a board opens its record, and the address keeps the place'
     browser('press', 'Escape'); until("!document.querySelector('#peek').open")
@@ -291,7 +291,7 @@ try:
     assert value(place) == '/example/alpha?canvas=structure&node=note-risk', 'the address names an element of the file'
     browser('wait', '--fn', 'document.querySelector("#toast").hidden')
     browser('screenshot', str(args.output / '03c-canvas-file-record.png'))
-    browser('dblclick', '[data-node="doc-research"]')
+    browser('click', '[data-node="doc-research"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek-content').innerText.includes('Operators need a clear next step.')", 20)
     browser('press', 'Escape'); until("!document.querySelector('#peek').open")
     # A file that is not valid: a message and the generated canvas of the record.

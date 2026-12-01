@@ -845,7 +845,7 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 /* Phone: the project switcher beside the brand mark, the canvases in a row under it; the list is the default view; a record fills the screen. */
 @media(max-width:640px){
   html,body{height:auto}
-  .app{display:block;height:auto}
+  .app{display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr);height:100dvh}
   .rail{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 8px;padding:12px 16px 10px;border-right:0;border-bottom:var(--bw) var(--bs) var(--line)}
   .brand{padding:0}.wordmark{display:none}
   .workspace{grid-column:2;grid-row:1;min-width:0}
@@ -860,11 +860,11 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
   .rail-bottom{grid-column:3;grid-row:1}
   .account{width:auto;max-width:36vw}
   #menu{left:auto;right:0;bottom:auto;top:calc(100% + 6px);width:min(300px,calc(100vw - 32px));max-height:70dvh}
-  .main{height:auto}
+  .main{height:auto;min-height:0}
   .topbar{padding:14px 16px}
   .heading h1{font-size:1.25rem}
   #scan-status,#issues{padding-left:16px;padding-right:16px}
-  .stage{flex:none;height:72dvh;min-height:480px}
+  .stage{flex:1;min-height:0}
   .zoom{right:10px;bottom:10px}
   .canvas.list-mode{padding:14px 16px 40px}
   #map.list .supporters{grid-template-columns:minmax(0,1fr)}
@@ -885,7 +885,7 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .view-document>*{animation:none}
-.view-document:has(>.reader-pages){gap:1rem}
+.view-document:has(.reader-continue){gap:1rem}
 .reader-pages{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;
   padding:3px;margin:0;border:var(--bw) var(--bs) var(--line);border-radius:var(--radius);background:var(--surface)}
 .reader-pages :is(button,select){font:inherit;color:var(--ink);min-width:0;height:44px;border:0;border-radius:var(--radius-s);background:transparent}
@@ -964,3 +964,19 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 :root[data-workspace-tabs=top] .peek-nav button{width:auto;white-space:nowrap}
 :root[data-workspace-tabs=top] .peek-nav:has(>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){display:none}
 :root[data-workspace-tabs=top] .peek-body:has(.peek-nav>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){grid-template-rows:minmax(0,1fr)}
+
+/* Only the document scrolls. Page and record controls keep their screen positions. */
+.reader-frame{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;overflow:hidden}
+.reader-frame .peek-content{scrollbar-gutter:stable;overscroll-behavior:contain}
+.reader-toolbar .reader-pages{border-width:0 0 var(--bw);border-radius:0;padding-inline:clamp(4px,2vw,24px)}
+.reader-frame>.pager{width:100%;max-width:none;margin:0;padding:4px clamp(4px,2vw,24px) max(4px,env(safe-area-inset-bottom));border-top:var(--bw) var(--bs) var(--line)}
+.reader-frame>.pager:has(#peek-prev[hidden]):has(#peek-next[hidden]){display:none}
+.reader-loading{color:var(--ink-2);font-size:.875rem}
+.reader-loading::after,body[data-state=loading] .cardbody .waiting::after{content:"";display:block;margin-top:12px;height:48px;
+  background:linear-gradient(var(--line),var(--line)) left top / 82% 8px,
+    linear-gradient(var(--line),var(--line)) left center / 95% 8px,
+    linear-gradient(var(--line),var(--line)) left bottom / 58% 8px;background-repeat:no-repeat}
+@media(prefers-reduced-motion:no-preference){
+  .reader-loading::after,body[data-state=loading] .cardbody .waiting::after{animation:reader-wait 1.6s ease-in-out .18s infinite alternate backwards}
+  @keyframes reader-wait{from{opacity:.2}to{opacity:.8}}
+}
