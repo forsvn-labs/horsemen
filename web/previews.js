@@ -445,7 +445,12 @@
     function flow(code,limit=Infinity){
       const labels=Object.create(null),edges=[];const label=(id,text)=>{if(text)labels[id]=strip(text.replace(/<br\s*\/?>/gi,' · ').replace(/^["(\[{]+|["\])}]+$/g,''))};
       for(const line of code.split('\n')){
-        const parts=line.trim().split(/\s*-{2,}>(?:\|[^|]*\|)?\s*|\s*-\.->\s*|\s*==>\s*/);if(parts.length<2)continue;
+        const parts=line.trim().split(/\s*-{2,}>(?:\|[^|]*\|)?\s*|\s*-\.->\s*|\s*==>\s*/);
+        if(parts.length<2){
+          const node=line.trim().match(/^([\w-]+)\s*(\[.*\]|\(.*\)|\{.*\})\s*;?$/);
+          if(node)label(node[1],node[2]);
+          continue;
+        }
         const ids=parts.map(p=>{const m=p.match(/^([\w-]+)\s*(?:\[\(?|\(\[?|\{)?(.*?)(?:\)?\]|\]?\)|\})?$/);if(!m)return null;label(m[1],m[2]);return m[1]});
         for(let k=0;k<ids.length-1;k++)if(edges.length<limit&&ids[k]&&ids[k+1])edges.push([ids[k],ids[k+1]]);
       }
