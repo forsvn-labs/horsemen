@@ -112,6 +112,19 @@ try:
     assert value('JSON.stringify(document.querySelectorAll(".topbar button,.topbar a").length)')<=3, 'The header has at most three actions'
     assert value('JSON.stringify(document.querySelector(".project-search").hidden)') is True, 'Project search appears only for long lists'
     assert value('JSON.stringify(!document.body.innerText.match(/Conquest|Famine|Campaign|pinned/))') is True, 'Cards carry no rider lore or Git jargon'
+    browser('eval','document.fonts.ready.then(()=>performance.clearResourceTimings())')
+    browser('click','#menu-toggle')
+    browser('eval','document.querySelector(".theme-preview").offsetWidth;document.fonts.ready.then(()=>true)')
+    assert value('performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".woff2")).length')==0, 'Opening the theme gallery fetches no extra fonts'
+    browser('press','ArrowDown')
+    assert value('JSON.stringify(document.activeElement.dataset.styleChoice)')=='editorial', 'Down keeps the gallery column'
+    browser('press','Escape')
+    browser('press','Control+k');browser('fill','#palette-input','theme')
+    browser('eval','document.querySelector(".theme-chip").offsetWidth;document.fonts.ready.then(()=>true)')
+    assert value('performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".woff2")).length')==0, 'Theme search fetches no extra fonts'
+    browser('press','Escape')
+    assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
+
     browser('click','[data-artifact="vision"]')
     original_position=value('JSON.stringify(position("brain"))')
     browser('click','[data-card-toggle="brain"]')
@@ -334,7 +347,7 @@ try:
     browser('press','Escape')
     browser('dblclick','[data-artifact="vision"]');browser('wait','#peek[open]')
     assert value('JSON.stringify(document.querySelector("#peek-records [aria-current=page]").dataset.record)')=='vision', 'The record list marks the open record'
-    assert value('JSON.stringify(document.querySelector("#peek-records").textContent)')=='VisionProgressBrainStructureREADMEChangelogTech stack', 'The record list is compact: names only'
+    assert value('JSON.stringify(document.querySelector("#peek-records").textContent)')=='VisionProgressBrainAnatomyREADMEChangelogDesignTech stack (legacy)', 'The record list is compact: names only'
     browser('set','viewport','1440','520');browser('wait','--fn','!document.querySelector("#peek-outline-nav").hidden')
     assert value('document.querySelectorAll("#peek-outline button").length')>=4, 'A long record lists its sections'
     assert value('JSON.stringify(document.querySelector("#peek-outline [aria-current]")===document.querySelector("#peek-outline button"))') is True, 'The outline starts on the first section'
@@ -445,7 +458,7 @@ try:
     browser('click','#workspace-toggle');browser('click','[data-project]:not(.active)');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/alpha"')
     assert value('JSON.stringify(canvasKey)')=='brain', 'A project opens on its last canvas'
     browser('click','[data-canvas="home"]')
-    assert value('JSON.stringify([canvasKey,recordCards.every(e=>!e.hidden),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
+    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===(e.dataset.artifact==="design-doc")),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
 
     # Canvas files (.horsemen/canvas): boards in the rail, the elements of a file over the generated canvas, and a message for a file that is not valid.
     assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','brain','structure','changelog','techstack','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'
@@ -457,7 +470,7 @@ try:
     assert nodes=={'s-map':['section','BUTTON',True],'s-read-before-changing':['section','BUTTON',False],'s-commands':['section','BUTTON',False],'note-risk':['note','DIV',True],'g-proof':['group','DIV',True],
                    'img-board':['image','DIV',True],'img-logo':['image','DIV',True],'link-survey':['link','DIV',True],'ref-shipped':['section','BUTTON',True],'doc-research':['document','BUTTON',True],
                    'sheet-signups':['table','DIV',True],'to-launch':['portal','BUTTON',True],'odd':['unknown','DIV',True]}, 'Each element of the file shows with its kind; each section that the file does not place is a generated card'
-    assert value('JSON.stringify([document.querySelector("#project-name").textContent,document.querySelector("#project-description").textContent.startsWith("3 sections · 11 elements from structure.canvas · example/alpha"),document.querySelector("#canvas-notice").hidden])')==['Structure',True,True], 'The header counts the sections and the elements of the file; a valid file has no message'
+    assert value('JSON.stringify([document.querySelector("#project-name").textContent,document.querySelector("#project-description").textContent.startsWith("3 sections · 11 elements from structure.canvas · example/alpha"),document.querySelector("#canvas-notice").hidden])')==['Anatomy',True,True], 'The header counts the sections and the elements of the file; a valid file has no message'
     assert value('JSON.stringify((e=>[position("s-map"),e.offsetWidth,e.offsetHeight,e.dataset.tone,e.innerText.includes("operator workspace")])(document.querySelector("[data-node=s-map]")))')==[[0,0],320,220,'4',True], 'A saved section card keeps its place, size, and colour, and shows the text of the record'
     assert value('JSON.stringify((()=>{const cards=[...document.querySelectorAll(".canvas-node:not(.group)")].map(e=>({id:e.dataset.node,x:position(e.dataset.node)[0],y:position(e.dataset.node)[1],w:e.offsetWidth,h:e.offsetHeight}));const hits=[];for(const a of cards)for(const b of cards)if(a.id<b.id&&HorsemenCanvas.overlaps(a,b,0))hits.push(a.id+"/"+b.id);return hits})())')==[], 'Generated cards do not overlap saved elements'
     assert value('JSON.stringify([...document.querySelectorAll(".canvas-node")].every(e=>{const r=e.getBoundingClientRect(),c=document.querySelector(".canvas").getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=c.top&&r.bottom<=c.bottom}))') is True, 'A canvas with a file fits the screen'
@@ -701,7 +714,7 @@ try:
             browser('screenshot',str(args.output/'mobile-progress-peek.png'))
         browser('press','Escape')
     browser('set','viewport','1440','1100');browser('click','#fit');browser('screenshot',str(args.output/'desktop.png'))
-    # Themes: one gallery in the account menu. Each tile previews its theme in that theme's own fonts and colours.
+    # Themes: one gallery in the account menu. Each tile previews its theme in that theme's colours.
     styles=value('JSON.stringify(HorsemenThemes.styles)')
     ids=[t['id'] for t in styles]
     assert len(ids)>=7 and ids[0]=='engraved', 'At least seven themes; Engraved is the default'
@@ -714,8 +727,8 @@ try:
     assert [p[0] for p in previews]==ids, 'Previews follow the theme order'
     assert len({tuple(p[1:]) for p in previews})==len(ids), 'Each preview looks different'
     for p,t in zip(previews,styles):
-        display=value(f'JSON.stringify(getComputedStyle(document.querySelector(".theme-preview[data-style={t["id"]}]")).getPropertyValue("--display").split(",")[0].trim())')
-        assert p[1]==display, t['id']+' preview uses its own display font'
+        display=value('JSON.stringify(getComputedStyle(document.documentElement).getPropertyValue("--display").split(",")[0].trim())')
+        assert p[1]==display, t['id']+' preview uses the active display font'
     scheme=value('JSON.stringify(getComputedStyle(document.documentElement).colorScheme)')
     other='ember' if scheme=='light' else 'pale'
     assert browser('get','attr','[data-theme-choice="system"]','aria-checked').strip()=='true'

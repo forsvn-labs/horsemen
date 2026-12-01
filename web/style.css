@@ -288,8 +288,10 @@ kbd{display:inline-block;min-width:1.7em;font:500 var(--fs-s)/1 var(--mono);text
 .menu [role=menuitemradio]>.icon{margin-left:auto;color:var(--ink);visibility:hidden}
 .menu [role=menuitemradio][aria-checked=true]>.icon{visibility:visible}
 .menu-note{margin:2px 8px 4px;padding-top:8px;border-top:var(--bw) var(--bs) var(--line);font-size:var(--fs-s);line-height:1.45;color:var(--ink-2)}
-/* Theme gallery: one tile for each theme, with a live preview in that theme's own fonts, colours, shapes, and canvas.
+/* Theme gallery: one tile for each theme, with a preview of its colours, shapes, and canvas.
    The selected tile shows its options: palettes for Engraved, or the mode for a theme with light and dark. */
+/* Resolve these on the active theme before a preview overrides the theme tokens. */
+#menu,#palette{--preview-title:var(--display);--preview-prose:var(--prose)}
 #menu{width:320px}
 .theme-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 8px 6px}
 .menu .theme-tile{--tile-r:var(--radius-s);display:flex;flex-direction:column;align-items:stretch;gap:5px;min-height:0;padding:4px 4px 5px;border:1px solid var(--line);border-radius:var(--radius)}
@@ -299,9 +301,9 @@ kbd{display:inline-block;min-width:1.7em;font:500 var(--fs-s)/1 var(--mono);text
 .theme-tile[aria-checked=true] .tile-name .icon{visibility:visible}
 .theme-preview{display:flex;align-items:flex-end;height:50px;padding:7px;overflow:hidden;border-radius:var(--tile-r);background-color:var(--ground);background-image:var(--canvas-image);background-size:10px 10px;color:var(--ink);text-align:left}
 .tp-card{display:flex;flex-direction:column;gap:1px;width:100%;min-width:0;padding:4px 7px 5px;background:var(--surface);border:var(--bw) var(--bs) var(--line);border-radius:min(calc(var(--radius-card)*.6),12px);box-shadow:var(--shadow-card)}
-.tp-title{display:flex;align-items:center;gap:5px;font:var(--display-weight) 13px/1.2 var(--display);letter-spacing:var(--display-track);text-transform:var(--display-case);color:var(--ink)}
+.tp-title{display:flex;align-items:center;gap:5px;font:var(--display-weight) 13px/1.2 var(--preview-title);letter-spacing:var(--display-track);text-transform:var(--display-case);color:var(--ink)}
 .tp-title i{width:7px;height:7px;flex:none;border-radius:var(--radius-chip);background:var(--vermilion)}
-.tp-line{font:400 12px/1.3 var(--prose);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-line{font:400 12px/1.3 var(--preview-prose);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu [role=group].theme-options{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 8px 6px;border-top:0}
 .theme-options .menu-label{flex-basis:100%;margin:0 0 2px}
 .swatches [role=menuitemradio]{width:32px;min-height:32px;height:32px;padding:3px;border:1px solid var(--line);border-radius:var(--radius-s)}
@@ -313,7 +315,7 @@ kbd{display:inline-block;min-width:1.7em;font:500 var(--fs-s)/1 var(--mono);text
 .modes [role=menuitemradio]{flex:1;justify-content:center;gap:6px;min-height:32px;padding:4px 6px;border:1px solid var(--line);font-size:.8125rem}
 .modes [role=menuitemradio]>.icon{margin:0;visibility:visible;color:var(--ink-2)}
 /* Jump shows the same previews, smaller. */
-.theme-chip{display:inline-grid;place-items:center;width:30px;height:20px;flex:none;border:1px solid var(--line);border-radius:min(4px,var(--radius-s));background:var(--surface);color:var(--ink);font:var(--display-weight) 12px/1 var(--display);text-transform:none}
+.theme-chip{display:inline-grid;place-items:center;width:30px;height:20px;flex:none;border:1px solid var(--line);border-radius:min(4px,var(--radius-s));background:var(--surface);color:var(--ink);font:var(--display-weight) 12px/1 var(--preview-title);text-transform:none}
 .peek-menu{top:calc(100% + 4px);right:44px}
 .peek-menu [role=menuitemradio]{min-width:200px}
 
