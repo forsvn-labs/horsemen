@@ -870,6 +870,7 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+.view-document>*{animation:none}
 .view-document:has(>.reader-pages){gap:1rem}
 .reader-pages{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;
   padding:3px;margin:0;border:var(--bw) var(--bs) var(--line);border-radius:var(--radius);background:var(--surface)}
