@@ -720,12 +720,14 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 #palette[open]{display:flex;flex-direction:column}
 .palette-field{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:var(--bw) var(--bs) var(--line);color:var(--ink-2)}
 #palette-input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:1rem;color:var(--ink)}
+#palette-input::-webkit-search-cancel-button{display:none}
+.palette-field button{min-height:32px;padding:0 8px;background:var(--surface-2);border:0;border-radius:var(--radius-s);font:inherit;color:var(--ink)}
 #palette-input::placeholder{color:var(--ink-2)}
 #palette-list{flex:1;overflow:auto;padding:6px}
 #palette-list .navlabel{margin:10px 10px 4px}
 #palette-list [role=option]{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-s);background:none;text-align:left;color:var(--ink)}
 #palette-list [role=option] .icon{color:var(--ink-2)}
-#palette-list [role=option] span{flex:none}
+#palette-list [role=option] span:not(.theme-chip){min-width:0;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #palette-list [role=option] small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:var(--fs-s);color:var(--ink-2)}
 #palette-list [aria-selected=true]{background:var(--surface-2)}
 .palette-empty{margin:16px;color:var(--ink-2)}
