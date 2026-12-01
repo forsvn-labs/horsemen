@@ -249,6 +249,14 @@ try:
     browser('screenshot',str(args.output/'vision-frame.png'))
     browser('click','#peek-next')
     assert reader_bounds()==vision_bounds, 'Switching from Vision to Progress keeps the controls and text aligned'
+    browser('eval','document.querySelector("#peek-sub").style.width="40px"')
+    browser('focus','#peek-sub')
+    browser('press','ArrowRight')
+    browser('wait','--fn','document.querySelector("#peek-sub").scrollLeft>0')
+    assert value('document.querySelector(".reader-pages select").selectedIndex')==0, 'Scrolling the subtitle keeps the current page'
+    browser('press','ArrowLeft')
+    browser('wait','--fn','document.querySelector("#peek-sub").scrollLeft===0')
+    browser('eval','document.querySelector("#peek-sub").style.width=""')
     select_record('brain')
     assert value('document.querySelectorAll("#peek-records button").length')>0
     assert reader_bounds()==vision_bounds, 'A sidebar with related files keeps the same reading column as an empty sidebar'

@@ -329,7 +329,7 @@ let outlineFrame=0;$('.peek-content').addEventListener('scroll',()=>{cancelAnima
 new ResizeObserver(()=>sizeOutline()).observe($('.peek-content'));
 $('#peek-prev').onclick=()=>stepRecord(-1);$('#peek-next').onclick=()=>stepRecord(1);
 $('#peek').addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,.table-wrap,pre,[role=menu]'))return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('#peek-sub,input,textarea,select,.table-wrap,pre,[role=menu]'))return;
   const prev=e.key==='ArrowLeft';
   e.preventDefault();
   const pageButton=$('.reader-toolbar .reader-'+(prev?'prev':'next'));
