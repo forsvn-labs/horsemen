@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Follow a related file and use Back or a breadcrumb to resume reading where you left off. Phone page controls now fit on one row. [PR #59](https://github.com/forsvn-labs/horsemen/pull/59).
+
 - Jump opens faster in large workspaces. Press Arrow Up from the first result to reach the last without loading the full list. Search across all results, use Clear to start again, or tap Close on a phone. [PR #58](https://github.com/forsvn-labs/horsemen/pull/58).
 
 - Follow related files from the reader, choose the reading width, column alignment, and tab position, or click outside to close. Drag a card to the canvas edge to pan. Use Add account in the hosted account menu to choose another GitHub identity. [PR #57](https://github.com/forsvn-labs/horsemen/pull/57).
