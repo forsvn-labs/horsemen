@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02
+
+- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50).
+
 ## 2026-12-01
 
 - Page controls and text stay in place when you move between records. Arrow keys scroll a long subtitle while it has focus. [PR #62](https://github.com/forsvn-labs/horsemen/pull/62).

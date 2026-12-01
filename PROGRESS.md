@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-12-01 · Stage: live · Health: On track
+Updated: 2026-12-02 · Stage: live · Health: On track
 
 ## Latest day
 
@@ -9,9 +9,11 @@ Updated: 2026-12-01 · Stage: live · Health: On track
 
 Next action: Use Daily changes and the canvas editor on real projects and note what to improve; the open audit items are in docs/product/design-audit.md. Still note which you open first: the canvas of a record or its reading view.
 
-The single GitHub App migration in [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) is live: Worker `c0baaec8-6011-40bd-b820-5c70d2922ebc` runs with `GITHUB_APP_MODE=single`, and the sign-in page shows "One GitHub sign-in". The `horsemen-viewer` app and its `forsvn-labs` installation have Contents read and write (checked with the GitHub API on 2026-12-02). Still open: one live canvas save in the fictional test repository `hungv47/horsemen-canvas-test`, after the owner accepts the new permission on any personal-account installation. Keep the `horsemen-editor` app until that save succeeds.
+The `horsemen-editor` app is no longer used by the live site. Retiring it (deleting the app and the `EDITOR_*` Worker secrets) is optional and needs the owner's decision.
 
 ## Shipped
+
+- **One GitHub sign-in** (2026-12-02): One GitHub App signs you in for both reading and saving canvases. Installations approve Contents read and write once; there is no second editor app to install. Live on horsemen.forsvn.com.
 
 - **Reader alignment** (2026-12-01): Page controls and text keep their positions when you move between records with different metadata or related files. Arrow keys scroll a long subtitle while it has focus. Live on horsemen.forsvn.com.
 
@@ -39,6 +41,7 @@ The single GitHub App migration in [PR #50](https://github.com/forsvn-labs/horse
 
 | Item | Evidence |
 | --- | --- |
+| One GitHub sign-in | [PR #50](https://github.com/forsvn-labs/horsemen/pull/50), Worker `c0baaec8-6011-40bd-b820-5c70d2922ebc` with `GITHUB_APP_MODE=single`. The GitHub API shows Contents write on the `horsemen-viewer` app and its `forsvn-labs` installation; the personal-account installation accepted the same change. Live check on 2026-12-02 in the fictional test repository hungv47/horsemen-canvas-test: one GitHub sign-in with no editor app prompt, a preview of the diff, then commit [9aabfb0](https://github.com/hungv47/horsemen-canvas-test/commit/9aabfb041b1e6e514313c5d1df71195a9f9374d8) on `main` that changed only `live-check.canvas`. |
 | Reader alignment | [PR #62](https://github.com/forsvn-labs/horsemen/pull/62), deployed from main `34e9e47` in legacy app mode, Worker `c8de1388-dfe8-4cf7-9e05-a00a718506e7`. Full verification and the browser suite passed on that commit, and the live viewer files match main. On the live public workspace, the toolbar, pager, and text column kept identical positions from Vision to Progress, and Right Arrow scrolled a focused subtitle 29 px without turning the page. The [browser suite](scripts/test_gui_e2e.py) passed. It checks that a record with no related files shows the empty state and that the page controls, text column, and footer keep their positions across Vision, Progress, and Brain. Arrow keys scroll an overflowing subtitle while it has focus. |
 | Reader and canvas controls | Worker `1cf00cb5-27d1-4282-85fe-926dce03702c`. On the live public workspace one click opened README. At 390 px wide both bars kept their positions during a 500 px scroll. [PR #61](https://github.com/forsvn-labs/horsemen/pull/61). [Browser checks](scripts/test_gui_e2e.py) cover scrolling 500 px with both bars fixed, opening cards, cancelling a drag, and reopening a linked file with one document request. |
 | Operator overview | [PR #60](https://github.com/forsvn-labs/horsemen/pull/60), Worker `6bd162aa-ec39-480a-8e9b-4e5e0fbc9ac4`. Live checks covered Home card labels, an Anatomy route, Jump to Runtime connections, and moving keyboard focus to page 2 at 390 px. [Canvas rules](web/canvas-sections.js), [record previews](web/previews.js), and [writing guidance](horsemen/references/templates.md). [Regression tests](tests/test_canvas_sections.cjs) verify that routes use separately declared component names and keep arrow annotations out of those names. |
