@@ -23,7 +23,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
-- **Operator overview** (started 2026-12-01): Home cards surface direction, attention, evidence, and stack details. Anatomy section cards preview documented runtime connections. Jump searches section headings across loaded records and opens the matching passage.
+- **Operator overview** (started 2026-12-01): Home cards surface direction, attention, evidence, and stack details. Anatomy section cards preview documented runtime connections. Jump searches section headings across loaded records and opens the matching passage. A Next page button at the end of the text names the next section.
 
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 

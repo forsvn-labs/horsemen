@@ -120,12 +120,29 @@ function installReaderPages(content) {
   nav.setAttribute('aria-label', 'Document pages');
   nav.innerHTML = '<button type="button" class="reader-prev" aria-label="Previous page" title="Previous page">'+icon('chevron-right')+'</button><select aria-label="Document page"></select><button type="button" class="reader-next" aria-label="Next page" title="Next page">'+icon('chevron-right')+'</button>';
   const [prev, select, next] = nav.children;
-  pages.forEach((el, i) => select.add(new Option((i + 1) + ' / ' + pages.length + ' · ' + (el.querySelector(headings)?.textContent || (i ? 'Continued' : 'Introduction')), i)));
+  const pageTitles=pages.map((el,i)=>el.querySelector(headings)?.textContent || (i?'Continued':'Introduction'));
+  const continuation=document.createElement('button');
+  continuation.type='button';continuation.className='reader-continue';
+  continuation.innerHTML='<span><small>Next page</small><strong></strong></span>'+icon('chevron-right');
+  doc.after(continuation);
+  pages.forEach((el,i)=>{
+    el.tabIndex=-1;el.setAttribute('aria-label',pageTitles[i]);
+    select.add(new Option((i+1)+' / '+pages.length+' · '+pageTitles[i],i));
+  });
+  continuation.onclick=()=>{
+    const i=select.selectedIndex+1;
+    if(i>=pages.length)return;
+    show(i);
+    pages[i].focus({preventScroll:true});
+    pages[i].scrollIntoView({block:'start',behavior:'instant'});
+  };
   function show(i) {
     pages.forEach((el, n) => { el.hidden = n !== i; });
     select.selectedIndex = i;
     prev.disabled = !i;
     next.disabled = i === pages.length - 1;
+    continuation.hidden=next.disabled;
+    continuation.querySelector('strong').textContent=pageTitles[i+1]||'';
     sizeOutline();
     markOutline();
   }
@@ -282,7 +299,7 @@ function renderPeekNav(){
   }
   list.parentElement.hidden=!list.children.length;
   const order=readable(),at=order.indexOf(root);
-  for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden)b.querySelector('span').textContent=(delta<0?'Previous record · ':'Next record · ')+titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}
+  for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden){b.querySelector('small').textContent=delta<0?'Previous record':'Next record';b.querySelector('strong').textContent=titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}}
   const outline=$('#peek-outline');outline.replaceChildren();
   const content=$('#peek-content'),marked=content.querySelectorAll('[data-outline]');
   outlineTargets=peekMode==='source'?[]:[...(marked.length?marked:content.querySelectorAll('.prose h2,.prose h3'))];

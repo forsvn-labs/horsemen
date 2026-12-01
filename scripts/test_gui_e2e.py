@@ -246,8 +246,13 @@ try:
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Vision', 'The record view names the record'
     assert value('JSON.stringify(!document.querySelector("#peek .detail-eyebrow,#peek .overview-seal,#peek .peek-tabs,#peek .peek-note,#peek .view-help"))') is True, 'No kicker, seal, tabs, hint line, or helper text'
     browser('click','.more-bar [data-peek-mode="document"]')
-    browser('click','#peek-content .reader-next')
+    assert 'Why we exist' in browser('get','text','.reader-continue')
+    browser('click','.reader-continue')
+    assert value('document.activeElement.matches(".reader-page:not([hidden])")'), 'Continue moves keyboard focus to the new page'
     assert value("document.querySelector('.reader-pages select').selectedIndex") == 1
+    browser('eval',"const pagePicker=document.querySelector('.reader-pages select');pagePicker.selectedIndex=pagePicker.options.length-1;pagePicker.dispatchEvent(new Event('change'))")
+    assert value('document.querySelector(".reader-continue").hidden'), 'The last page does not offer a dead end'
+    browser('eval',"pagePicker.selectedIndex=1;pagePicker.dispatchEvent(new Event('change'))")
     browser('click','#peek-content .reader-page:not([hidden]) summary')
     assert not value("document.querySelector('.reader-page:not([hidden]) details').open")
     browser('click','#peek-content .reader-prev');assert 'Actual source.' in browser('get','text','#peek-content'), 'The full document is one click away'
