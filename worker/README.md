@@ -164,7 +164,7 @@ browser ──POST /write/canvas (CSRF token + cookie with editor token)──�
   the editor where the next save goes, with reads only. See
   [slice 4c as built](../docs/product/canvas-workspace.md#slice-4c-as-built).
 - **Drafts.** A draft stays in the browser tab (`sessionStorage`) until it is
-  saved or discarded. Sign-out removes drafts. The page warns before it
+  saved or discarded. Sign-out removes the active account’s drafts. Older drafts without an owner stay in the tab until it closes. The page warns before it
   closes with an unsaved draft.
 - **What stays read-only.** The public view (`/pub/*`) and the read proxy
   (`/gh/*`) accept GET only. The read proxy lists open pull requests only for

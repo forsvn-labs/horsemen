@@ -266,7 +266,7 @@ read-only and do not load the edit code.
 
 The draft stays in this browser tab until you save or discard it; **Done**
 asks first. The page warns before it closes with an unsaved draft, and
-sign-out removes drafts. **Stop editing on this site** in Jump signs out of
+sign-out removes the active account’s drafts. Older drafts without an owner stay in the tab until it closes. **Stop editing on this site** in Jump signs out of
 the editor app only.
 
 Files that you add (slice 4b):

@@ -875,7 +875,11 @@ function paintDrag(time,pan=true){
     const pos=[origin[0]+current.x-worldStart.x,origin[1]+current.y-worldStart.y];
     setSpot(id,pos);
     const card=cardOf(id);
-    if(card){card.style.translate=(pos[0]-origin[0])+'px '+(pos[1]-origin[1])+'px';cards.push(card)}
+    if(card){
+      // A full redraw can update left and top while the pointer is down.
+      const x=pos[0]-parseFloat(card.style.left),y=pos[1]-parseFloat(card.style.top);
+      card.style.translate=x+'px '+y+'px';cards.push(card);
+    }
     for(const update of edgeUpdates.get(id)||[])updates.add(update);
   }
   for(const update of updates)update();

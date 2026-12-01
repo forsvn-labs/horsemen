@@ -183,6 +183,10 @@ try:
     browser('mouse','move',str(round(box['x']+40)),str(round(box['y']+40)));browser('mouse','down','left')
     browser('mouse','move',str(round(box['x']+80)),str(round(box['y']+70)))
     assert value('JSON.stringify(position("vision"))')!=before
+    browser('eval','renderPositions()')
+    browser('mouse','move',str(round(box['x']+100)),str(round(box['y']+80)))
+    browser('eval','new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))')
+    assert value('(()=>{const r=cardOf("vision").getBoundingClientRect(),w=world.getBoundingClientRect(),p=position("vision");return Math.abs(r.x-w.x-p[0]*camera.z)<1 && Math.abs(r.y-w.y-p[1]*camera.z)<1})()'), 'A redraw during a drag keeps the card at its connector position'
     edge=value('JSON.stringify((r=>[Math.floor(r.right-4),Math.floor(r.top+r.height/2)])(document.querySelector(".canvas").getBoundingClientRect()))')
     browser('eval','window.testDragEdge=document.querySelector(".wires path")')
     start_pan=value('camera.x')

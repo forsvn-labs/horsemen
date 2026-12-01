@@ -109,7 +109,7 @@ mouse activation, Enter activation, unchanged selection/position, and list use.
 | Add account or switch | The current session stays active while GitHub asks which account to use. | The menu suggests previously verified usernames. |
 | Cancel or fail sign-in | The existing session stays active. | The workspace can reopen. |
 | Complete sign-in | The callback verifies OAuth state, reads the GitHub profile, and issues a fresh session for that username. | Discovery checks the index owner. Each editor draft uses the active account, repository, project root, and canvas. |
-| Sign out | The Worker revokes the active grant and clears the session. | The browser forgets that username, its tab-local drafts, and the discovery index. |
+| Sign out | The Worker revokes the active grant and clears the session. | The browser forgets that username, its tab-local drafts, and the discovery index. Older drafts without an owner stay until the tab closes. |
 
 A username in the menu grants no access. A tab using the previous session's
 CSRF token must reload before it can make authenticated requests.
