@@ -114,7 +114,7 @@ function installReaderPages(content) {
   const nav = document.createElement('nav');
   nav.className = 'reader-pages';
   nav.setAttribute('aria-label', 'Document pages');
-  nav.innerHTML = '<button type="button" class="reader-prev">Previous page</button><select aria-label="Document page"></select><button type="button" class="reader-next">Next page</button>';
+  nav.innerHTML = '<button type="button" class="reader-prev" aria-label="Previous page" title="Previous page">'+icon('chevron-right')+'</button><select aria-label="Document page"></select><button type="button" class="reader-next" aria-label="Next page" title="Next page">'+icon('chevron-right')+'</button>';
   const [prev, select, next] = nav.children;
   pages.forEach((el, i) => select.add(new Option((i + 1) + ' / ' + pages.length + ' · ' + (el.querySelector(headings)?.textContent || (i ? 'Continued' : 'Introduction')), i)));
   function show(i) {
@@ -136,7 +136,7 @@ function installReaderPages(content) {
   show(0);
 }
 
-function renderPeek(){
+function renderPeek(savedMedia){
   const entry=peekTrail.at(-1);if(!entry)return;sectionAnchor=null;
   const r=entry.record,core=Object.hasOwn(names,entry.key);$('#peek').dataset.kind=entry.key;$('#peek-kind').innerHTML=icon(core?entry.key:kindIcon(entry.link?.kind||'document'));$('#peek-title').textContent=entryTitle(entry);
   /* One quiet line under the name: the file for linked documents, then the facts the record states. */
@@ -164,14 +164,18 @@ function renderPeek(){
     panel.dataset.outline='Linked documents';panel.innerHTML='<div class="connections-heading"><h3 class="part-title">Linked documents</h3></div><ul class="connection-grid"></ul>';
     const graph=document.createElement('button');graph.className='link-btn';graph.textContent='Show on canvas';graph.onclick=()=>{showCanvas('home');expandConnections(entry.nodeId,r);$('#peek').close();fitCanvas()};panel.querySelector('.connections-heading').append(graph);
     if(expandedConnections.has(entry.nodeId)){const collapse=document.createElement('button');collapse.className='link-btn';collapse.textContent='Hide on canvas';collapse.onclick=()=>{expandedConnections.delete(entry.nodeId);refreshGraph();renderPeek()};panel.querySelector('.connections-heading').append(collapse)}
-    for(const link of r.connections){const li=document.createElement('li'),b=document.createElement('button');b.className='connection-card';b.dataset.connection=link.id;b.innerHTML=icon(kindIcon(link.kind))+'<strong>'+escapeHTML(link.title)+'</strong><small>'+escapeHTML(link.path||new URL(link.href).hostname)+'</small>';b.onclick=()=>openConnection(link,entry.nodeId);li.append(b);panel.querySelector('.connection-grid').append(li)}
+    for(const link of r.connections){const li=document.createElement('li'),b=document.createElement('button');b.className='connection-card';b.dataset.connection=link.id;b.innerHTML=icon(kindIcon(link.kind))+'<strong>'+escapeHTML(link.title)+'</strong><small>'+escapeHTML(link.path||new URL(link.href).hostname)+'</small>';b.onclick=()=>openConnection(link,entry.nodeId,b);li.append(b);panel.querySelector('.connection-grid').append(li)}
     const slot=content.querySelector('[data-connections-slot]');if(slot)slot.replaceWith(panel);else content.append(panel);
-    content.querySelectorAll('a').forEach(a=>{const link=r.connections.find(l=>l.href===a.href);if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId)}});
+    content.querySelectorAll('a').forEach(a=>{const link=r.connections.find(l=>l.href===a.href);if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId,a)}});
   }else content.querySelector('[data-connections-slot]')?.remove();
   if(entry.key==='changelog'&&!r.error&&peekMode==='overview')addEvidence(r);
   /* Code blocks get a Copy button. */
   for(const pre of content.querySelectorAll('.prose pre')){const b=document.createElement('button');b.type='button';b.className='copy';b.dataset.copy=pre.textContent.trim();b.setAttribute('aria-label','Copy code');b.textContent='Copy';pre.classList.add('has-copy');pre.append(b)}
   /* Diagrams and repository images: drawn and loaded after the content is in place. */
+  if(savedMedia)content.querySelectorAll(readerMedia).forEach((slot,i)=>{
+    const ready=savedMedia[i];
+    if(ready)slot.replaceWith(ready);
+  });
   HorsemenMedia.hydrate(content,{links:r.connections||[],loadImage:imageURL});
   /* The full document is one click away from an overview that is not already the document. */
   if(peekMode==='overview'&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
@@ -181,7 +185,7 @@ function renderPeek(){
 }
 // Keep a snapshot for this visit so changing reader modes does not clear its markers.
 let dailyVisit=null;
-$('#peek').addEventListener('close',()=>{dailyVisit=null});
+$('#peek').addEventListener('close',()=>{dailyVisit=null;for(const entry of peekTrail)delete entry.place});
 function markNewChanges(content){
   const project=projects[current];
   const key='horsemen-daily-seen:'+JSON.stringify([project.repo||project.id,project.root||'']);
@@ -248,7 +252,7 @@ function renderPeekPath(){
   peekTrail.forEach((e,i)=>{
     if(i)path.append(Object.assign(document.createElement('span'),{className:'sep',textContent:'/'}));
     const last=i===peekTrail.length-1,el=document.createElement(last?'span':'button');el.textContent=entryTitle(e);
-    if(last)el.className='here';else el.onclick=()=>{peekRequest++;peekTrail.length=i+1;peekMode='overview';renderPeek()};path.append(el);
+    if(last)el.className='here';else el.onclick=()=>returnToDocument(i);path.append(el);
   });
 }
 /* Keep old direct links valid without listing a migrated stack twice. */
@@ -269,7 +273,7 @@ function renderPeekNav(){
     button.type='button';button.className='peek-record';button.title=link.path;
     button.innerHTML=icon(kindIcon(link.kind));
     button.append(document.createTextNode(link.path));
-    button.onclick=()=>openConnection(link,entry.nodeId);
+    button.onclick=()=>openConnection(link,entry.nodeId,button);
     list.append(button);
   }
   list.parentElement.hidden=!list.children.length;
@@ -303,16 +307,56 @@ $('#peek').addEventListener('keydown',e=>{
   if(pageButton&&peekMode==='document'){pageButton.click();return}
   if(peekTrail.length===1)stepRecord(prev?-1:1);
 });
-async function openConnection(link,parentId){
+// A visit lasts only while this reader trail is open.
+const readerMedia='figure.diagram,.md-image';
+const readerTheme=()=>[root.dataset.style,root.dataset.mode,root.dataset.theme].join('/');
+function matchingReaderLinks(selector,key){
+  return $$(selector).filter(el=>(el.dataset.connection||el.href||el.title)===key);
+}
+function returnToDocument(index){
+  peekRequest++;
+  peekTrail.length=index+1;
+  const place=peekTrail[index].place;
+  peekMode=place?.mode||'overview';
+  if(place&&place.theme!==readerTheme()){
+    for(const node of place.media)if(node?.matches('figure.diagram[data-state=drawn]'))delete node.dataset.state;
+  }
+  renderPeek(place?.media);
+  delete peekTrail[index].place;
+  const content=$('#peek-content'),area=$('.peek-content');
+  if(place){
+    const page=content.querySelectorAll('.reader-page')[place.page];
+    if(page)content.revealPage?.(page);
+    content.querySelectorAll('details').forEach((fold,i)=>{
+      if(i<place.folds.length)fold.open=place.folds[i];
+    });
+    area.scrollTo({top:place.scroll,behavior:'instant'});
+    sizeOutline();markOutline();
+  }
+  const target=place&&matchingReaderLinks(place.selector,place.key)[place.occurrence];
+  (target?.getClientRects().length?target:area).focus({preventScroll:true});
+}
+async function openConnection(link,parentId,trigger){
   const nodeId=ensureConnectionNode(parentId,link,false),existing=Object.entries(records).find(([,r])=>r.path===link.path);
   if(peekTrail.length>=32){showToast('Return to an earlier document before going deeper.');return}
   const entry={key:existing?.[0]||'document',record:existing?.[1]||{name:link.title,error:link.kind==='document'?'Loading linked document…':null},link,nodeId};
+  if(trigger&&peekTrail.length){
+    const content=$('#peek-content');
+    const selector=trigger.matches('a')?'#peek-content a':trigger.matches('.connection-card')?'#peek-content .connection-card':'#peek-records button';
+    const key=trigger.dataset.connection||trigger.href||trigger.title;
+    const media=[...content.querySelectorAll(readerMedia)].map(el=>
+      ['shown','drawn','error'].includes(el.dataset.state)?el:null);
+    peekTrail.at(-1).place={media,theme:readerTheme(),selector,key,occurrence:matchingReaderLinks(selector,key).indexOf(trigger),mode:peekMode,page:content.querySelector('.reader-pages select')?.selectedIndex,
+      folds:[...content.querySelectorAll('details')].map(fold=>fold.open),
+      scroll:$('.peek-content').scrollTop};
+    for(const el of media)el?.remove();
+  }
   peekTrail.push(entry);peekMode='overview';const version=++peekRequest,projectVersion=request;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();
   if(existing||link.kind!=='document')return;
   try{const record=await api('/api/document?id='+projects[current].id+'&link='+link.id);if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;entry.record=record;const node=connectionNodes.get(nodeId);if(node)node.record=record;renderPeek()}
   catch(e){if(version!==peekRequest||projectVersion!==request)return;entry.record={name:link.title,error:e.message};renderPeek()}
 }
-$('#peek-back').onclick=()=>{peekRequest++;peekTrail.pop();peekMode='overview';renderPeek()};
+$('#peek-back').onclick=()=>returnToDocument(peekTrail.length-2);
 
 /* Repository images: the app's reader returns the bytes of a registered image link; the page shows them as a blob: URL.
    URLs are kept for the open project and released when the records change. */

@@ -21,6 +21,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Reader navigation**: Back and breadcrumb links restore your reading place after visiting a related file. Page controls share one row on phones. [Viewer guide](web/README.md).
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
@@ -29,6 +31,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 | Item | Evidence |
 | --- | --- |
+| Reader navigation | [Browser regression tests](scripts/test_gui_e2e.py) cover returning by Back or a breadcrumb, preserving scroll and link focus below tall images, fold state, document page, and 44 px phone controls. |
 | Workspace navigation | [PR #58](https://github.com/forsvn-labs/horsemen/pull/58), deployed commit `e1d2c27`, Worker `14628a1e-2f1c-4be0-b353-a391da11b024`. In the public workspace, Jump first mounted 16 of 41 results. Clear, keyboard wraparound, opening Vision, and Close at 390 px passed. [Local performance measurements](docs/product/design-audit.md#jump-and-the-project-switcher--2026-12-01). |
 | Reverse navigation | Deployed commit [8acf4c4](https://github.com/forsvn-labs/horsemen/commit/8acf4c4), Worker `8af09aae-7474-413e-965a-0ae5b4c9a236`. On the public workspace, Arrow Up mounted 16 of 41 results. Arrow Down returned to the first result and scrolling reached the preceding batch. Verified at 1440 px and 390 px. |
 | Reading workspace | [PR #57](https://github.com/forsvn-labs/horsemen/pull/57), Worker version `9691f7c7-e3f6-44c6-a5a0-703fcf5f76c6`. Live checks covered linked files, saved reader settings, backdrop dismissal, edge panning and cancel, phone width, and the GitHub chooser redirect. The full identity switch used a fictional provider. [Viewer guide](web/README.md), [local browser checks](scripts/test_gui_e2e.py), and [two-account browser check](scripts/test_hosted_e2e.py). |
