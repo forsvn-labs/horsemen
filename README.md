@@ -8,20 +8,47 @@ Horsemen keeps four Markdown records useful: why the project exists, what has
 shipped, where its knowledge lives, and where to find its parts. It works for
 software, business, research, and personal projects.
 
-One project, two ways to use it:
+Start with [BRAIN](BRAIN.md) for the project map, [VISION](VISION.md) for
+direction, [PROGRESS](PROGRESS.md) for next actions and evidence, and
+[ANATOMY](ANATOMY.md) for the system and tech stack. [DESIGN.md](DESIGN.md)
+describes the viewer; [CHANGELOG.md](CHANGELOG.md) records what shipped.
 
-| Use the agent skill to… | Use the CLI to… |
-| --- | --- |
-| Gather context and maintain records with your agent | Check records and inspect a local project |
-| Review connected sources within your existing access | Update one local record with an exact, reviewed edit |
-| Preserve your direction and update the right originals | Get repeatable results without an AI model or account |
+Three ways to use it today:
 
-Both use the same checker. The CLI has no runtime dependencies beyond Python
-3.10+ and optional Git. Default commands only read. Explicit single-record
-updates can save a local edit under an exclusive-writer contract. The CLI
-does not contact outside services.
+| See your projects in the browser | Keep records current with your agent | Check records without AI |
+| --- | --- | --- |
+| Sign in with GitHub at [horsemen.forsvn.com](https://horsemen.forsvn.com) | Install the agent skill | Install the CLI |
+| Open each record as a canvas or a reading view | Gather context and update the right originals | Get repeatable results with Python 3.10+ |
+| Share a link to any project or record | Get a reminder to push record edits | Update one local record with an exact edit |
+
+The skill and the CLI use the same checker. The CLI has no runtime
+dependencies beyond Python 3.10+ and optional Git, and it does not contact
+outside services.
 
 ## Get started
+
+### See your projects
+
+Open <https://horsemen.forsvn.com>, sign in with GitHub, and choose the
+repositories to show. Each project opens as a canvas of its records, and the
+sidebar lists them. Each record opens as its own canvas with a card for each
+section; a card opens the reading view at that section. Progress starts with
+the next action, then current work and shipped work by day with links to proof. Pick one of eight
+themes from the account menu.
+
+Copy a link to a project or record, such as
+`horsemen.forsvn.com/owner/repo?record=progress`. Anyone can open a link to a
+public repository without signing in, for example
+<https://horsemen.forsvn.com/forsvn-labs/horsemen>. A link to a private repository
+opens for people with GitHub access to it. The viewer stores no project data on the server. A site can also offer canvas
+editing through a second, optional GitHub App; only people who add that app can
+save, and each save is one commit by them. When the default branch is
+protected, the save goes to `horsemen/canvas` with a link to open a pull request. It shows the default branch, so agents commit and push
+record changes; the skill's Stop hook reminds them.
+
+Run your own copy: [hosted viewer](worker/README.md). Run it on your computer
+with an existing `gh` sign-in: `python3 scripts/serve_gui.py`, then open
+<http://127.0.0.1:8787> ([setup](web/README.md)).
 
 ### Use the agent skill
 
@@ -29,7 +56,7 @@ Install with the [skills.sh CLI](https://skills.sh/docs/cli). You need Node.js
 and npm; no repository clone is required:
 
 ```sh
-npx skills add hungv47/horsemen --skill horsemen
+npx skills add forsvn-labs/horsemen --skill horsemen
 ```
 
 Choose your agent and installation scope when prompted. This installs the
@@ -48,20 +75,27 @@ It must not invent them. [Skill instructions](horsemen/SKILL.md).
 For the standalone CLI, clone the repository and install into an isolated environment:
 
 ```sh
-git clone https://github.com/hungv47/horsemen.git
+git clone https://github.com/forsvn-labs/horsemen.git
 cd horsemen
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/horsemen status --path /path/to/project
+.venv/bin/horsemen progress --path /path/to/project
 .venv/bin/horsemen brain --path /path/to/project --json
 ```
 
 This does not install the agent skill or change host hooks. To run without
 installation: `PYTHONPATH=horsemen/scripts python3 -B -m horsemen_core --help`.
 
-Read one record with `horsemen brain`, `horsemen vision`, `horsemen structure`,
-or `horsemen status`. Use `horsemen check` for all records and `horsemen inspect`
+Read one record with `horsemen brain`, `horsemen vision`, `horsemen progress`,
+or `horsemen anatomy`. The older `status` and `structure` commands remain aliases.
+Use `horsemen check` for all records and `horsemen inspect`
 for local project context. Setup and migration proposals live under `horsemen plan`.
+
+Agents can read a project with few tokens and change a canvas file:
+`horsemen show` prints an index, one section, or a canvas outline, and
+`horsemen canvas apply` checks and writes a canvas in `.horsemen/canvas/`.
+`horsemen mcp` gives the same two tools to Claude Code and Codex through a
+local server. [Canvas guide](horsemen/references/canvas.md).
 
 For an explicit local update:
 
@@ -82,10 +116,10 @@ fails; the command does not invent content or update other records.
 | VISION.md | Why does this project exist? |
 | PROGRESS.md | What shipped, what waits, and what comes next? |
 | BRAIN.md | Where is outside knowledge, and how may we use it? |
-| STRUCTURE.md | Where is everything? |
+| ANATOMY.md | How does the system work and how do I change it? |
 
-README, CHANGELOG, and TECHSTACK support these records. Existing provider
-originals remain the source of truth; Horsemen does not create a second store.
+README, CHANGELOG, and DESIGN (where applicable) support these records. The
+tech stack lives in ANATOMY. Existing provider originals remain the source of truth; Horsemen does not create a second store.
 
 ## Status and limits
 
@@ -95,8 +129,12 @@ requests, releases, or provider contents. Automatic Drive saves and automatic
 batch patch application are not available. Local single-record updates are
 explicit; provider saves still require the authorized host workflow. Linux
 and macOS are the test targets; Windows planning, export and updates are unsupported.
+The hosted viewer reads only repositories where its GitHub App is installed,
+and links to private repositories open only for people with GitHub access.
 
 - [CLI commands and examples](horsemen/CLI.md)
 - [Skill and CLI differences](horsemen/references/cli.md)
 - [Develop and verify both interfaces](CONTRIBUTING.md)
 - [Current progress](PROGRESS.md) · [MIT license](LICENSE)
+
+Preview unpublished artifacts in a coding session with `python3 scripts/serve_gui.py --project .`. See the [local workspace guide](web/README.md#discuss-a-working-copy).

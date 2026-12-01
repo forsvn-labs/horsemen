@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import horsemen
-from e2e import Env, healthy_project, context, review_requested
+from e2e import Env, healthy_project, context, quiet
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -13,6 +13,13 @@ class Tests(unittest.TestCase):
     def tearDown(self): self.temp.cleanup()
     def codes(self): return {(x['file'],x['code']) for k in ('errors','warnings') for x in horsemen.check(self.root)[k]}
     def test_missing_companion_warns(self): self.assertIn(('TECHSTACK.md','techstack-missing'),self.codes())
+    def test_inline_anatomy_stack_replaces_companion(self):
+        (self.root/'ANATOMY.md').write_text('# Anatomy\n\n## Tech stack\n\nPython: local CLI.\n')
+        self.assertFalse((self.root/'TECHSTACK.md').exists())
+        self.assertNotIn(('TECHSTACK.md','techstack-missing'),self.codes())
+    def test_empty_inline_stack_still_warns(self):
+        (self.root/'ANATOMY.md').write_text('# Anatomy\n\n## Tech stack\n\n## Commands\n\nNo commands.\n')
+        self.assertIn(('TECHSTACK.md','techstack-missing'),self.codes())
     def test_legacy_name_needs_migration_without_mutation(self):
         old=self.root/'TECH.md'; old.write_text('# Owner inventory\nKeep this.\n')
         before=old.read_bytes()
@@ -56,8 +63,8 @@ class Tests(unittest.TestCase):
         self.codes(); horsemen.completion_reminder([])
         self.assertEqual(before,{p.name:(p.read_bytes(),p.stat().st_mtime_ns) for p in self.root.iterdir()})
     def test_stop_reviews_real_brain_and_techstack(self):
-        reason=horsemen.completion_reminder([])['reason']
-        self.assertIn('TECHSTACK',reason); self.assertIn('open relevant brain originals',reason)
+        reason=horsemen.completion_reminder(['Progress: drift.'])['reason']
+        self.assertIn('ANATOMY',reason); self.assertIn('DESIGN',reason); self.assertIn('TECHSTACK',reason); self.assertIn('open relevant brain originals',reason)
         self.assertIn('authorized',reason); self.assertIn('silently',reason)
     def test_no_project_not_inferred_from_companion(self):
         (self.root/'PROGRESS.md').unlink(); (self.root/'TECHSTACK.md').write_text('# Technology\n')
@@ -85,6 +92,10 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn('techstack-missing', {r['code'] for r in report['warnings']})
         self.assertEqual(before, self.snapshot())
     def test_add_companion_clears_warning_without_touching_four_records(self):
+        (self.root/'STRUCTURE.md').rename(self.root/'ANATOMY.md')
+        (self.root/'STRUCTURE.md').write_text('[Anatomy](ANATOMY.md).\n')
+        readme = self.root/'README.md'
+        readme.write_text(readme.read_text().replace('STRUCTURE.md','ANATOMY.md'))
         originals = {n: (self.root/n).read_bytes() for n in horsemen.RECORDS}
         (self.root/'TECHSTACK.md').write_text('# Technology\n\nPython: local scripts, version unknown.\n')
         code, report = self.env.check(self.root)
@@ -97,9 +108,7 @@ class LifecycleTests(unittest.TestCase):
         for _ in range(2):
             code, out, _, _ = self.env.hook('Stop', self.root)
             self.assertEqual(code, 0)
-            self.assertTrue(review_requested(out))
-            self.assertIn('silently', out['reason'])
-            self.assertIn('TECHSTACK', out['reason'])
+            self.assertTrue(quiet(out))
         self.assertEqual(before, self.snapshot())
     def test_techstack_only_commit_does_not_claim_product_progress(self):
         self.env.hook('SessionStart', self.root)
@@ -107,8 +116,7 @@ class LifecycleTests(unittest.TestCase):
         self.env.git(self.root, 'add', 'TECHSTACK.md')
         self.env.git(self.root, 'commit', '-qm', 'Update tool inventory')
         _, out, _, _ = self.env.hook('Stop', self.root)
-        self.assertTrue(review_requested(out))
-        self.assertNotIn('work commit', out['reason'])
+        self.assertTrue(quiet(out))
     def test_legacy_name_never_becomes_project_marker(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); (root/'TECH.md').write_text('# Legacy tools\n')
@@ -120,14 +128,14 @@ class LifecycleTests(unittest.TestCase):
         self.env.git(self.root, 'mv', 'TECH.md', 'TECHSTACK.md')
         self.env.git(self.root, 'commit', '-qm', 'Migrate inventory name')
         _, out, _, _ = self.env.hook('Stop', self.root)
-        self.assertNotIn('work commit', out['reason'])
+        self.assertNotIn('work commit', (out or {}).get('reason', ''))
         self.assertEqual(horsemen.commits_since(self.root, "PROGRESS.md")[0], 0)
     def test_legacy_companion_privacy_is_still_checked(self):
         (self.root/'TECH.md').write_text('https://drive.google.com/file/d/private-id/view\n')
         (self.root/'BRAIN.md').write_text('# Brain\nVisibility: public\n')
         _, report=self.env.check(self.root)
         self.assertIn(('TECH.md','private-locator'), {(x['file'],x['code']) for x in report['errors']})
-    def test_resume_with_pre_techstack_cache_still_reviews(self):
+    def test_resume_with_pre_techstack_cache_stays_quiet(self):
         self.env.hook('SessionStart', self.root)
         files=list(self.env.state.rglob('*.json'))
         self.assertTrue(files)
@@ -136,7 +144,6 @@ class LifecycleTests(unittest.TestCase):
             data['hashes'].pop('TECHSTACK.md',None)
             path.write_text(json.dumps(data))
         _, out, _, _ = self.env.hook('Stop', self.root)
-        self.assertTrue(review_requested(out))
-        self.assertIn('TECHSTACK',out['reason'])
+        self.assertTrue(quiet(out))
 
 if __name__=='__main__': unittest.main()

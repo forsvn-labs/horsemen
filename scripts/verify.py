@@ -72,7 +72,20 @@ def main():
 
     def source_checks(run, _temp):
         run("distribution-tests", [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"])
-        for suite in ("test_cli", "test_documents", "test_progress_layout", "test_techstack", "test_commands",
+        # Hosted viewer: reader parity with Python, and the Worker's auth and proxy rules.
+        if not shutil.which("node"): raise RuntimeError("hosted-tests need Node.js 20 or later")
+        run("hosted-tests", ["node", "--test", "tests/test_hosted_reader.cjs", "worker/test/worker.test.js"])
+        # Canvas editing: the editor sign-in, the write route, the setup script, and the merge by element ID.
+        run("canvas-edit-tests", ["node", "--test", "worker/test/editor.test.js", "worker/test/setup.test.js", "tests/test_canvas_edit.cjs"])
+        # Canvas files in the browser: the reader (with the shared cases of the Python reader), the drawing rules,
+        # and the players and tables of slice 2b.
+        run("canvas-file-tests", ["node", "--test", "tests/test_canvas_format.cjs", "tests/test_canvas_view.cjs",
+                                  "tests/test_canvas_embeds.cjs", "tests/test_canvas_table.cjs"])
+        # Viewer rules: generated canvases, canvas interaction, previews, views, Markdown, themes, and media.
+        run("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
+                                  "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_gui_markdown.cjs",
+                                  "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"])
+        for suite in ("test_cli", "test_canvas_cli", "test_documents", "test_progress_layout", "test_techstack", "test_commands",
                       "test_brain", "test_records", "test_drive_adapter"):
             run(suite, [sys.executable, "-B", f"horsemen/scripts/{suite}.py"])
         run("source-hooks", [sys.executable, "-B", "horsemen/scripts/e2e.py", "--output", str(output / "source-hooks.json")])
@@ -96,6 +109,9 @@ def main():
         cli = temp / "venv/bin/horsemen"
         run("wheel-install", [str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)])
         run("installed-cli", [sys.executable, "-B", str(ROOT / "horsemen/scripts/test_cli.py")],
+            cwd=temp, extra={"HORSEMEN_CLI": str(cli)})
+        # The wheel must hold the canvas format, the agent tools, and the MCP server.
+        run("installed-canvas-cli", [sys.executable, "-B", str(ROOT / "horsemen/scripts/test_canvas_cli.py")],
             cwd=temp, extra={"HORSEMEN_CLI": str(cli)})
         installed_version = run("installed-version", [str(cli), "--version"], cwd=temp).strip()
         if installed_version != receipt["version"]:
