@@ -9,7 +9,7 @@ Updated: 2026-12-02 · Stage: live · Health: On track
 
 Next action: Use Daily changes and the canvas editor on real projects and note what to improve; the open audit items are in docs/product/design-audit.md. Still note which you open first: the canvas of a record or its reading view.
 
-The owner asked to retire the `horsemen-editor` app. Its `EDITOR_*` secrets are removed from the Worker, and the live sign-in still works. Deleting the app in GitHub is in progress.
+The `horsemen-editor` app is retired: GitHub deleted it on 2026-12-02 (the API returns 404), and its `EDITOR_*` secrets are removed from the Worker. Horsemen Viewer, with Contents read and write, is the only app, and the live sign-in still works.
 
 ## Shipped
 
