@@ -345,7 +345,7 @@ branch.
   date. Each item has a small link to its source line (`L12`).
 - **Related files** lists repository files linked from the open file. Opening a linked file updates the list. **In this record** appears only for long
   records. The path above the page appears when you open a linked document;
-  each step goes back. Use **Previous page** and **Next page** inside a document. The record buttons
+  each step returns to the page, folded headings, and scroll position you left. Back also returns keyboard focus to the link. This history lasts until the reader closes. Use **Previous page** and **Next page** inside a document. The record buttons
   at the bottom name the destination. Arrow keys turn pages in a paged document
   and switch records in its overview.
 - Open **Reading settings** (⋯) in a record. Choose Standard or Wide, place the reading column on the left, middle, or right, and choose vertical tabs or a top tab bar. This browser remembers the choices. Click outside the reader or press Escape to close it. On a phone, the reader fills the screen and has a Close button.

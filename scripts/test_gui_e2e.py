@@ -252,6 +252,24 @@ try:
     assert browser('eval','Boolean(document.querySelector("[data-layout=library]"))').strip()=='true'
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     browser('screenshot',str(args.output/'brain-peek.png'))
+    browser('click','#peek-more');browser('click','#show-document')
+    browser('click','.reader-next')
+    browser('set','viewport','390','844')
+    assert value('JSON.stringify([...document.querySelector(".reader-pages").children].map(el=>{const r=el.getBoundingClientRect();return [Math.round(r.top),r.height]}).every(([top,height],i,all)=>top===all[0][0]&&height>=44))'), 'Phone page navigation fits one row with touch targets'
+    browser('screenshot',str(args.output/'reader-phone.png'))
+    browser('set','viewport','1440','1000')
+    browser('click','#peek-content .reader-page:not([hidden]) summary')
+    browser('click','#peek-records button:first-child')
+    browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
+    browser('click','#peek-back')
+    assert value('document.querySelector("#peek-content").dataset.mode==="document" && document.querySelector(".reader-pages select").selectedIndex===1'), 'Back restores the original document page'
+    assert not value('document.querySelector(".reader-page:not([hidden]) details").open'), 'Back preserves folded headings'
+    assert value('document.activeElement.matches("#peek-records button")'), 'Focus returns to the related file'
+    browser('click','#peek-records button:first-child')
+    browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
+    browser('click','#peek-meta button')
+    assert value('document.querySelector(".reader-pages select").selectedIndex===1 && document.activeElement.matches("#peek-records button")'), 'Breadcrumbs restore the same place as Back'
+    browser('click','.mode-bar [data-peek-mode="overview"]')
     browser('click','.connection-grid li:first-child .connection-card')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     assert 'Operators need a clear next step.' in browser('get','text','#peek-content')

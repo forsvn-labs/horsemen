@@ -21,6 +21,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Reader navigation**: Back and breadcrumb links restore your reading place after visiting a related file. Page controls share one row on phones. [Viewer guide](web/README.md).
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
