@@ -33,6 +33,8 @@ The `horsemen-editor` app is retired: GitHub deleted it on 2026-12-02 (the API r
 
 ## In progress
 
+- **Record dates across time zones** (started 2026-12-02): `horsemen check` accepts a record dated today in any time zone. Before the fix, a PROGRESS update dated in UTC+7 failed CI on a UTC runner. A [regression test](tests/test_record_dates.py) covers the CI clock.
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
