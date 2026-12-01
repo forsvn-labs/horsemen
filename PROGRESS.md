@@ -9,7 +9,7 @@ Updated: 2026-12-02 · Stage: live · Health: On track
 
 Next action: Use Daily changes and the canvas editor on real projects and note what to improve; the open audit items are in docs/product/design-audit.md. Still note which you open first: the canvas of a record or its reading view.
 
-The `horsemen-editor` app is no longer used by the live site. Retiring it (deleting the app and the `EDITOR_*` Worker secrets) is optional and needs the owner's decision.
+The owner asked to retire the `horsemen-editor` app. Its `EDITOR_*` secrets are removed from the Worker, and the live sign-in still works. Deleting the app in GitHub is in progress.
 
 ## Shipped
 
@@ -56,7 +56,7 @@ The `horsemen-editor` app is no longer used by the live site. Retiring it (delet
 
 ### Gates
 
-Existing installations do not change until refreshed. The local workspace stays a source preview and read-only. The hosted viewer stores no project data. Reading needs only the viewer app; saving needs the optional Horsemen Editor app, and each save is one commit by the person who saves. Public view covers public repositories only, read-only; private repositories need sign-in.
+Existing installations do not change until refreshed. The local workspace stays a source preview and read-only. The hosted viewer stores no project data. One GitHub App, Horsemen Viewer, covers reading and saving; saving needs its Contents read and write permission on the installation, and each save is one commit by the person who saves. Public view covers public repositories only, read-only; private repositories need sign-in.
 
 Canvas workspace: all slices are live. Saves write only canvas files and `.horsemen/media/` files, to the default branch or to `horsemen/canvas` when the default branch is protected; Horsemen never opens a pull request, forces, or deletes a branch.
 

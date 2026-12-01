@@ -119,8 +119,8 @@ A [canvas file](#canvas-files) can add elements to it.
 A canvas file is a JSON Canvas 1.0 file in `<project root>/.horsemen/canvas/`,
 such as `.horsemen/canvas/progress.canvas`. A person or an agent writes the
 file and pushes it. The app reads it and draws it. The local app and the
-public view do not change it. In the hosted app, a person with the editor app
-can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
+public view do not change it. In the hosted app, a person whose installation has Contents read and
+write access can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
 [the canvas workspace design](../docs/product/canvas-workspace.md#canvas-file-format).
 
 - **Which canvas.** A file with the name of a record (`vision`, `progress`,
