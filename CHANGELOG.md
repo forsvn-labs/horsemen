@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Open readable canvas cards with one click. Page and record controls stay fixed while the document scrolls. Related files show loading feedback and reopen from memory. [PR #61](https://github.com/forsvn-labs/horsemen/pull/61).
+
 - Scan operator priorities on Home, see component connections on the Anatomy canvas, search record headings with Jump, and continue to the next named page at the end of a passage. [PR #60](https://github.com/forsvn-labs/horsemen/pull/60).
 
 - Follow a related file and use Back or a breadcrumb to resume reading where you left off. Phone page controls now fit on one row. [PR #59](https://github.com/forsvn-labs/horsemen/pull/59).
