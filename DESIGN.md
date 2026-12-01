@@ -5,6 +5,7 @@ colors:
   ground: "#f1ebdf"
   surface: "#fbf8f2"
   ink: "#16130f"
+  secondary-ink: "#574f43"
   primary: "#16130f"
   vision: "#7a5808"
   progress: "#a8301d"
@@ -14,7 +15,23 @@ typography:
   body:
     fontFamily: Vellum
     fontSize: 1.03125rem
+  controls:
+    fontFamily: Halden
+    fontSize: 0.875rem
+  metadata:
+    fontFamily: Signal
+    fontSize: 0.75rem
+  section:
+    fontFamily: Cleft
+    fontSize: 1.25rem
+  lead:
+    fontFamily: Cleft
+    fontSize: 1.625rem
 rounded:
+  control: 7px
+  panel: 10px
+  sheet: 16px
+  chip: 99px
   card: 12px
 ---
 

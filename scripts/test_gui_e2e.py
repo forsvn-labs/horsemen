@@ -118,6 +118,7 @@ try:
     assert value('JSON.stringify(document.querySelectorAll(".topbar button,.topbar a").length)')<=3, 'The header has at most three actions'
     assert value('JSON.stringify(document.querySelector(".project-search").hidden)') is True, 'Project search appears only for long lists'
     assert value('JSON.stringify(!document.body.innerText.match(/Conquest|Famine|Campaign|pinned/))') is True, 'Cards carry no rider lore or Git jargon'
+    assert value('document.querySelectorAll("#projects [data-project]").length')==0, 'Closed project switcher builds no project buttons during scan'
     browser('eval','document.fonts.ready.then(()=>performance.clearResourceTimings())')
     browser('click','#menu-toggle')
     browser('eval','document.querySelector(".theme-preview").offsetWidth;document.fonts.ready.then(()=>true)')
@@ -128,7 +129,17 @@ try:
     browser('press','Control+k');browser('fill','#palette-input','theme')
     browser('eval','document.querySelector(".theme-chip").offsetWidth;document.fonts.ready.then(()=>true)')
     assert value('performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".woff2")).length')==0, 'Theme search fetches no extra fonts'
-    browser('press','Escape')
+    browser('fill','#palette-input','not-a-real-project')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length')==0
+    assert not value('document.querySelector("#palette-input").hasAttribute("aria-activedescendant")')
+    browser('click','#palette-clear')
+    assert value('document.activeElement.id==="palette-input" && document.querySelector("#palette-input").value===""')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length') < value('paletteShown.length'), 'Jump mounts the first group of results on demand'
+    browser('press','ArrowUp')
+    assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant") === "palette-option-"+(paletteShown.length-1)'), 'Up wraps to the last result, including deferred items'
+    browser('press','ArrowDown')
+    assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant")==="palette-option-0"')
+    browser('fill','#palette-input','theme');browser('press','Escape')
     assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
 
     browser('click','[data-artifact="vision"]')

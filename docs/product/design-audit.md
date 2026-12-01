@@ -274,13 +274,35 @@ Open items:
 
 | # | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
-| 3 | P3 | The search field clear button in Jump keeps the browser's blue colour in every theme. | Style `::-webkit-search-cancel-button` from tokens. |
 | 4 | P3 | Terminal uses monospace as its identity. Impeccable's craft floor calls that a costume on working screens; the owner's brief asked for it. | Keep it as an option, not a default. |
 
 Evidence: `node tests/test_gui_themes.cjs` (16 theme and mode variants),
 `python3 scripts/test_gui_e2e.py --output <dir>` (each theme applied,
 reloaded, font check, overflow check at 1440px and 390px, and screenshots
 `theme-<id>-home.png` and `theme-<id>-progress.png`).
+
+## Jump and the project switcher · 2026-12-01
+
+Jump builds the first 16 options when it opens. Scrolling and keyboard
+navigation reach the rest. An unsuccessful search offers Clear and keeps focus in
+the field after clearing. A visible Close button works with touch. The
+closed project switcher skips building project buttons during a scan.
+
+Median local Chromium times with 1,000 fictional projects, four warmups and
+11 measured runs. Each sample includes layout. Run
+`python3 -B scripts/bench_jump.py` to repeat.
+
+| Interaction | Before | After |
+| --- | ---: | ---: |
+| Open Jump | 28.1 ms | 1.3 ms |
+| Filter and clear | 25.6 ms | 0.9 ms |
+| Move through 12 results with the keyboard | 2.7 ms | 0.6 ms |
+| Initially mounted options | 1,031 | 16 |
+
+Impeccable reported 78 source findings before and 44 after documenting the
+default palette, type scale, and corner radii. The remaining findings cover
+type sizes (29), fonts (8), radii (5), a border (1), and overflow (1).
+The rendered workspace at 390 × 844 had zero findings in both runs.
 
 ## Reproduce
 

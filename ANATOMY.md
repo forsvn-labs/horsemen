@@ -114,6 +114,8 @@ App lets a person save canvas edits as commits through one write route.
 Neither stores project data on a server.
 Provider helpers exist in the skill but have no live account connection by default.
 
+The viewer uses the string-only helper from [shadcn cn/lite](https://github.com/shadcn-ui/cn) 0.5.2 in its classic app script. Its MIT license is in `web/vendor/cn.LICENSE.txt`.
+
 ### Direct dependencies
 
 The Python CLI and local viewer use the standard library only
