@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Follow related files from the reader, choose the reading width, column alignment, and tab position, or click outside to close. Drag a card to the canvas edge to pan. Use Add account in the hosted account menu to choose another GitHub identity. [PR #57](https://github.com/forsvn-labs/horsemen/pull/57).
+
 - Browse themes with the arrow keys. The gallery uses the current theme’s fonts until you select another theme. Escape closes Jump after a search. [PR #56](https://github.com/forsvn-labs/horsemen/pull/56).
 
 ## 2026-11-28
