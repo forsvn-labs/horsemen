@@ -266,7 +266,7 @@ read-only and do not load the edit code.
 
 The draft stays in this browser tab until you save or discard it; **Done**
 asks first. The page warns before it closes with an unsaved draft, and
-sign-out removes drafts. **Stop editing on this site** in Jump signs out of
+sign-out removes the active account’s drafts. Older drafts without an owner stay in the tab until it closes. **Stop editing on this site** in Jump signs out of
 the editor app only.
 
 Files that you add (slice 4b):
@@ -343,12 +343,14 @@ branch.
   documents open in the reader; a legacy Tech stack still has its compact table.
 - Dates show as relative time, such as "2 days ago". Hover shows the exact
   date. Each item has a small link to its source line (`L12`).
-- The left column lists **Project records**. **In this record** appears only for long
+- **Related files** lists repository files linked from the open file. Opening a linked file updates the list. **In this record** appears only for long
   records. The path above the page appears when you open a linked document;
   each step goes back. Use **Previous page** and **Next page** inside a document. The record buttons
   at the bottom name the destination. Arrow keys turn pages in a paged document
   and switch records in its overview.
-- On a phone, the record view fills the screen.
+- Open **Reading settings** (⋯) in a record. Choose Standard or Wide, place the reading column on the left, middle, or right, and choose vertical tabs or a top tab bar. This browser remembers the choices. Click outside the reader or press Escape to close it. On a phone, the reader fills the screen and has a Close button.
+- Drag a movable card toward a canvas edge to pan while you hold it. Escape cancels the drag and restores its starting position.
+- In the hosted account menu, **Add account** opens GitHub’s account chooser. After signing in, use **Switch to** to return to a remembered username. GitHub confirms the active identity. Sign out removes the current username from this browser’s list.
 - The address keeps the selected project, the open canvas, the selected
   section card, and the open record. A reload returns to the same place.
 - Linked repository Markdown opens inside the app at the same scanned commit.

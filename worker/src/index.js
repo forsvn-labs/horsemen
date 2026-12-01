@@ -852,6 +852,12 @@ async function handle(request, env) {
     to.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
     to.searchParams.set('redirect_uri', url.origin + '/auth/callback');
     to.searchParams.set('state', state);
+    const account = url.searchParams.get('account');
+    if (account === 'add' || account === 'switch') {
+      to.searchParams.set('prompt', 'select_account');
+      const login = url.searchParams.get('login');
+      if (account === 'switch' && login && /^[a-z0-9-]{1,39}$/i.test(login)) to.searchParams.set('login', login);
+    }
     const next = safeNext(url.searchParams.get('next'));
     return redirect(to.toString(), { 'set-cookie': cookieHeader(STATE, await seal(env, STATE, { s: state, x: Date.now() + 600000, n: next }), 600) });
   }
