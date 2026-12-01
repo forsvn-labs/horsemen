@@ -300,7 +300,12 @@ function renderPeekNav(){
     button.onclick=()=>openConnection(link,entry.nodeId,button);
     list.append(button);
   }
-  list.parentElement.hidden=!list.children.length;
+  if(!list.children.length){
+    const empty=document.createElement('p');
+    empty.className='related-empty';
+    empty.textContent=entry?.loading?'Loading…':'No related files';
+    list.append(empty);
+  }
   const order=readable(),at=order.indexOf(root);
   for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden){b.querySelector('small').textContent=delta<0?'Previous record':'Next record';b.querySelector('strong').textContent=titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}}
   const outline=$('#peek-outline');outline.replaceChildren();
@@ -324,7 +329,7 @@ let outlineFrame=0;$('.peek-content').addEventListener('scroll',()=>{cancelAnima
 new ResizeObserver(()=>sizeOutline()).observe($('.peek-content'));
 $('#peek-prev').onclick=()=>stepRecord(-1);$('#peek-next').onclick=()=>stepRecord(1);
 $('#peek').addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,.table-wrap,pre,[role=menu]'))return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('#peek-sub,input,textarea,select,.table-wrap,pre,[role=menu]'))return;
   const prev=e.key==='ArrowLeft';
   e.preventDefault();
   const pageButton=$('.reader-toolbar .reader-'+(prev?'prev':'next'));
