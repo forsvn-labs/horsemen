@@ -136,8 +136,9 @@ function installReaderPages(content) {
     pages[i].focus({preventScroll:true});
     pages[i].scrollIntoView({block:'start',behavior:'instant'});
   };
-  function show(i) {
+  function show(i, fromControl=false) {
     pages.forEach((el, n) => { el.hidden = n !== i; });
+    if (fromControl) $('.peek-content').scrollTo({top:0,behavior:'instant'});
     select.selectedIndex = i;
     prev.disabled = !i;
     next.disabled = i === pages.length - 1;
@@ -146,18 +147,19 @@ function installReaderPages(content) {
     sizeOutline();
     markOutline();
   }
-  select.onchange = () => show(select.selectedIndex);
-  prev.onclick = () => show(select.selectedIndex - 1);
-  next.onclick = () => show(select.selectedIndex + 1);
+  select.onchange = () => show(select.selectedIndex,true);
+  prev.onclick = () => show(select.selectedIndex - 1,true);
+  next.onclick = () => show(select.selectedIndex + 1,true);
   content.revealPage = el => {
     const index = pages.findIndex(page => page.contains(el));
     if (index >= 0) show(index);
   };
-  doc.before(nav);
+  $('.reader-toolbar').append(nav);
   show(0);
 }
 
 function renderPeek(savedMedia){
+  $('.reader-toolbar').replaceChildren();
   const entry=peekTrail.at(-1);if(!entry)return;sectionAnchor=null;
   const r=entry.record,core=Object.hasOwn(names,entry.key);$('#peek').dataset.kind=entry.key;$('#peek-kind').innerHTML=icon(core?entry.key:kindIcon(entry.link?.kind||'document'));$('#peek-title').textContent=entryTitle(entry);
   /* One quiet line under the name: the file for linked documents, then the facts the record states. */
@@ -169,14 +171,15 @@ function renderPeek(savedMedia){
   renderPeekPath();renderPeekMenu(entry);
   const href=r.url||entry.link?.href,open=$('#peek-open');
   if(href&&safeURL(href,location.href)){open.href=href;open.hidden=false;const label=entry.link?.kind==='external'?'Open link':'Open on GitHub';open.setAttribute('aria-label',label);open.title=label}else{open.removeAttribute('href');open.hidden=true}
-  $('#source-content').textContent=r.content||r.error||'This external document has not been loaded.';
+  $('#source-content').textContent=r.content||r.error||(entry.loading?'Loading document…':'')||'This external document has not been loaded.';
   $('#peek-content').hidden=peekMode==='source';$('#source-content').hidden=peekMode!=='source';
   const content=$('#peek-content');delete content.revealPage;content.replaceChildren();content.dataset.mode=peekMode;$('.peek-content').scrollTo({top:0,behavior:'instant'});
   if(entry.link&&entry.link.kind!=='document'){
     const ref=HorsemenViews.proofKind(entry.link.href),pr=HorsemenViews.prRef(entry.link.href),kinds={pr:'Pull request',commit:'Commit',release:'Release',checks:'Checks',issue:'Issue'};
     content.innerHTML='<div class="external-document">'+(ref&&kinds[ref.kind]?'<p><span class="chip '+ref.kind+'">'+escapeHTML(ref.label)+'</span></p>':'')+'<p>'+escapeHTML(kinds[ref?.kind]||'A link')+' from '+escapeHTML(entry.link.source)+'. Horsemen does not load its contents.</p><p class="external-address">'+escapeHTML(entry.link.href)+'</p></div>';
     if(pr&&pr.repo===projects[current]?.repo){const area=document.createElement('section');area.className='part evidence-block';area.innerHTML='<h3 class="part-title">Pull request details</h3><p class="quiet">Load the title, merge state, and description from GitHub. A merged pull request alone does not prove delivery.</p>';area.append(prButton(area,pr.number));content.firstChild.append(area)}
-  }else if(r.error)content.innerHTML='<div class="callout">'+escapeHTML(r.error)+'</div>';
+  }else if(entry.loading)content.innerHTML='<div class="reader-loading" role="status">Loading document…</div>';
+  else if(r.error)content.innerHTML='<div class="callout">'+escapeHTML(r.error)+'</div>';
   else if(peekMode==='document')content.innerHTML=documentHTML(r);
   else content.innerHTML=overviewHTML(entry.key,r);
   if(peekMode==='document')content.insertAdjacentHTML('afterbegin','<p class="mode-bar">Full document <button type="button" class="link-btn" data-peek-mode="overview">Show overview</button></p>');
@@ -199,7 +202,7 @@ function renderPeek(savedMedia){
   });
   HorsemenMedia.hydrate(content,{links:r.connections||[],loadImage:imageURL});
   /* The full document is one click away from an overview that is not already the document. */
-  if(peekMode==='overview'&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
+  if(peekMode==='overview'&&!entry.loading&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
   if(content.querySelector('.daily-bullets'))markNewChanges(content);
   installReaderPages(content);
   renderPeekNav();
@@ -324,7 +327,7 @@ $('#peek').addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,.table-wrap,pre,[role=menu]'))return;
   const prev=e.key==='ArrowLeft';
   e.preventDefault();
-  const pageButton=$('#peek-content .reader-'+(prev?'prev':'next'));
+  const pageButton=$('.reader-toolbar .reader-'+(prev?'prev':'next'));
   if(pageButton&&peekMode==='document'){pageButton.click();return}
   if(peekTrail.length===1)stepRecord(prev?-1:1);
 });
@@ -360,22 +363,33 @@ function returnToDocument(index){
 async function openConnection(link,parentId,trigger){
   const nodeId=ensureConnectionNode(parentId,link,false),existing=Object.entries(records).find(([,r])=>r.path===link.path);
   if(peekTrail.length>=32){showToast('Return to an earlier document before going deeper.');return}
-  const entry={key:existing?.[0]||'document',record:existing?.[1]||{name:link.title,error:link.kind==='document'?'Loading linked document…':null},link,nodeId};
+  const cached=existing?.[1]||connectionNodes.get(nodeId)?.record;
+  const entry={key:existing?.[0]||'document',record:cached||{name:link.title},loading:!cached&&link.kind==='document',link,nodeId};
   if(trigger&&peekTrail.length){
     const content=$('#peek-content');
     const selector=trigger.matches('a')?'#peek-content a':trigger.matches('.connection-card')?'#peek-content .connection-card':'#peek-records button';
     const key=trigger.dataset.connection||trigger.href||trigger.title;
     const media=[...content.querySelectorAll(readerMedia)].map(el=>
       ['shown','drawn','error'].includes(el.dataset.state)?el:null);
-    peekTrail.at(-1).place={media,theme:readerTheme(),selector,key,occurrence:matchingReaderLinks(selector,key).indexOf(trigger),mode:peekMode,page:content.querySelector('.reader-pages select')?.selectedIndex,
+    peekTrail.at(-1).place={media,theme:readerTheme(),selector,key,occurrence:matchingReaderLinks(selector,key).indexOf(trigger),mode:peekMode,page:$('.reader-pages select')?.selectedIndex,
       folds:[...content.querySelectorAll('details')].map(fold=>fold.open),
       scroll:$('.peek-content').scrollTop};
     for(const el of media)el?.remove();
   }
   peekTrail.push(entry);peekMode='overview';const version=++peekRequest,projectVersion=request;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();
-  if(existing||link.kind!=='document')return;
-  try{const record=await api('/api/document?id='+projects[current].id+'&link='+link.id);if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;entry.record=record;const node=connectionNodes.get(nodeId);if(node)node.record=record;renderPeek()}
-  catch(e){if(version!==peekRequest||projectVersion!==request)return;entry.record={name:link.title,error:e.message};renderPeek()}
+  if(!entry.loading)return;
+  try{
+    const record=await api('/api/document?id='+projects[current].id+'&link='+link.id);
+    if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;
+    entry.record=record;
+    const node=connectionNodes.get(nodeId);
+    if(node&&!record.error)node.record=record;
+  }catch(error){
+    if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;
+    entry.record={name:link.title,error:error.message};
+  }
+  entry.loading=false;
+  renderPeek();
 }
 $('#peek-back').onclick=()=>returnToDocument(peekTrail.length-2);
 
@@ -458,7 +472,7 @@ $('#close-peek').onclick=()=>$('#peek').close();$('#peek').addEventListener('clo
 $('#peek-more').onclick=()=>toggleMenu($('#peek-menu'));
 const recordCards=$$('[data-artifact]');for(const b of recordCards){b.disabled=true;bindArtifact(b)}
 const waiting='<span class="waiting">Waiting for source…</span>';
-function clearRecords(){$('#daily-changes').hidden=true;request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
+function clearRecords(){$('#daily-changes').hidden=true;request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','.reader-toolbar','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
 /* The quiet line under the project name: where it lives, when Progress says it was updated, and the commit read. */
 function projectMeta(p){
   const updated=records.progress&&!records.progress.error?HorsemenPreview.facts(records.progress.content).find(f=>/^updated$/i.test(f.label)):null,r=updated&&HorsemenViews.relative(updated.value.slice(0,10));
@@ -720,7 +734,7 @@ async function clearWorkspace(){
 $('#connect').onclick=()=>{closeMenus();scan()};$('#clear').onclick=()=>{closeMenus();clearWorkspace()};
 const canvas=$('.canvas'), world=$('#map');
 const defaults={vision:[0,0],progress:[360,0],brain:[0,248],structure:[360,248],readme:[0,496],changelog:[233,496],'design-doc':[466,496],techstack:[699,496]};
-let layouts={},camera={x:30,y:30,z:1},gesture=null,spaceDown=false,suppressClick=null,pinch=null;
+let layouts={},camera={x:30,y:30,z:1},gesture=null,spaceDown=false,suppressClick=false,pinch=null;
 const pointers=new Map();let highestLayer=2;
 let selected=new Set(),tool='select';const expandedConnections=new Map(),baseRelations=[],loadingLinks=new Set();
 try{const saved=JSON.parse(localStorage.getItem('horsemen-local-layouts-v1')||'{}');for(const [id,layout] of Object.entries(saved)){const clean={};for(const key of Object.keys(layout)){if(!Object.hasOwn(defaults,key)&&!/^link-[a-f0-9]{24}$/.test(key))continue;const pos=layout[key];if(Array.isArray(pos)&&pos.length===2&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<1e7))clean[key]=pos}layouts[id]=clean}}catch{}
@@ -877,10 +891,18 @@ function openArtifact(id,button){
   opener=button;peekTrail=connectionTrail(node.parentId);openConnection(node.link,node.parentId);
 }
 function bindArtifact(button,opens=true){
-  button.title='Click to select'+(opens?' · Double-click or Enter to open':'')+' · Shift-click to add to selection';
-  /* A link inside a note or a card is a link: a click on it does not select or open the card. */
-  button.onclick=e=>{if(e.target.closest('a[href]'))return;if(world.classList.contains('list')){if(opens)openArtifact(button.dataset.artifact,button)}else if(e.detail===0)setSelection(HorsemenCanvas.hitSelection(selected,button.dataset.artifact,e.shiftKey))};
-  button.ondblclick=e=>{if(tool==='hand'||spaceDown||!opens||e.target.closest('a[href]'))return;e.preventDefault();openArtifact(button.dataset.artifact,button)};
+  const editing=()=>!!window.HorsemenEditor?.editing();
+  button.title=(opens?(editing()?'Double-click to open':'Click to open'):'Click to select')+' · Shift-click to change selection';
+  const innerControl=target=>target.closest('a[href],.embed-load,.sheet-scroll,video,audio');
+  button.onclick=e=>{
+    if(innerControl(e.target))return;
+    if(world.classList.contains('list')){if(opens)openArtifact(button.dataset.artifact,button);return}
+    if(e.detail===0)setSelection(HorsemenCanvas.hitSelection(selected,button.dataset.artifact,e.shiftKey));
+    else if(opens&&!e.shiftKey&&tool!=='hand'&&!spaceDown&&!editing())openArtifact(button.dataset.artifact,button);
+  };
+  button.ondblclick=e=>{
+    if(editing()&&opens&&tool!=='hand'&&!spaceDown&&!innerControl(e.target))openArtifact(button.dataset.artifact,button);
+  };
   /* An element that is not a button: Enter selects it, as a click does. */
   if(button.tagName!=='BUTTON')button.onkeydown=e=>{if(e.target!==button||e.key!=='Enter'||world.classList.contains('list')||selected.has(button.dataset.artifact))return;e.preventDefault();e.stopPropagation();setSelection(new Set([button.dataset.artifact]))};
 }
@@ -970,24 +992,26 @@ function paintDrag(time,pan=true){
   if(dx||dy)dragFrame=requestAnimationFrame(paintDrag);
 }
 function cancelGesture(){
+  if(gesture||pinch)suppressClick=true;
   stopDragFrame();
   if(gesture?.origins){camera={...gesture.camera};renderCamera();for(const [id,p] of Object.entries(gesture.origins))setSpot(id,p);renderPositions()}
   if(gesture?.kind==='pan'){camera={...gesture.camera};renderCamera()}
   gesture=null;pointers.clear();pinch=null;marquee.hidden=true;canvas.classList.remove('grabbing');
 }
 canvas.addEventListener('pointerdown',e=>{
+  suppressClick=false;
   if(e.target.closest('[data-card-toggle]'))return;
   if(world.classList.contains('list')||![0,1,2].includes(e.button))return;
   if(e.target.closest('.canvas-node video'))return;
   if(e.button===0&&tool!=='hand'&&!spaceDown&&e.target.closest('.canvas-node a[href],.canvas-node .embed-load,.canvas-node .sheet-scroll'))return;  // A link, a player button, and a table stay controls.
   const node=e.target.closest('[data-artifact]');if(node?.disabled)return;
-  const pt=localPoint(e);pointers.set(e.pointerId,pt);suppressClick=null;
+  const pt=localPoint(e);pointers.set(e.pointerId,pt);
   if(e.isTrusted)(node||canvas).setPointerCapture(e.pointerId);
   if(pointers.size===2){
     if(gesture?.kind==='move'){stopDragFrame();for(const [id,p] of Object.entries(gesture.origins))setSpot(id,p);renderPositions()}
     const [a,b]=[...pointers.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),z:camera.z,wx:(mid.x-camera.x)/camera.z,wy:(mid.y-camera.y)/camera.z};
-    gesture=null;marquee.hidden=true;suppressClick={at:performance.now()};e.preventDefault();return;
+    gesture=null;marquee.hidden=true;suppressClick=true;e.preventDefault();return;
   }
   const pan=spaceDown||tool==='hand'||e.button!==0||(!node&&e.pointerType==='touch');
   if(pan){gesture={id:e.pointerId,kind:'pan',start:pt,camera:{...camera},moved:false};canvas.classList.add('grabbing')}
@@ -1022,14 +1046,14 @@ function finishPointer(e){
   if(!pointers.has(e.pointerId))return;
   if(gesture?.kind==='move'&&gesture.moved){stopDragFrame();gesture.point=localPoint(e);paintDrag(performance.now(),false);renderPositions()}
   const wasPinch=!!pinch;pointers.delete(e.pointerId);
-  if(gesture?.moved||wasPinch)suppressClick={at:performance.now()};
+  if(gesture?.moved||wasPinch)suppressClick=true;
   if(gesture?.kind==='move'&&gesture.moved&&window.HorsemenEditor?.editing())HorsemenEditor.moved(Object.keys(gesture.origins));else saveLayout();
   gesture=null;pinch=null;marquee.hidden=true;canvas.classList.remove('grabbing');
   if(pointers.size){const [id,pt]=[...pointers.entries()][0];gesture={id,kind:'pan',start:pt,camera:{...camera},moved:true}}
 }
 window.addEventListener('pointerup',finishPointer);window.addEventListener('pointercancel',cancelGesture);
 canvas.addEventListener('contextmenu',e=>{if(!world.classList.contains('list'))e.preventDefault()});
-canvas.addEventListener('click',e=>{if(e.target.closest('[data-card-toggle]'))return;if(e.isTrusted&&suppressClick&&performance.now()-suppressClick.at<450){e.preventDefault();e.stopImmediatePropagation();suppressClick=null}},true);
+canvas.addEventListener('click',e=>{if(e.target.closest('[data-card-toggle]'))return;if(e.isTrusted&&e.detail>0&&suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}},true);
 canvas.addEventListener('wheel',e=>{
   if(world.classList.contains('list'))return;
   /* Over a table that has more rows or columns than show, the wheel scrolls the table. Ctrl or Cmd still zooms. */

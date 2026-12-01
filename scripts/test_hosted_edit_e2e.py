@@ -400,6 +400,8 @@ try:
 
     # Slice 4b: drop an image, paste a video address, paste a CSV table, then save one commit with all files.
     image, table = png(48, 32, (200, 90, 40)), 'stop,minutes\nHarbour gate,4\nOld mill,12\n'
+    # Apply the fixture override after the viewer has loaded the preceding save.
+    until("document.querySelector('#project-description').textContent.includes(" + json.dumps(world['rev'][:7]) + ")", 20)
     browser('eval', 'projects[current].private = false')  # The warning reads the project; the fake repository stays private.
     drop(['Harbour route.png'], [image])
     until("document.querySelector('#edit-dialog').open && document.querySelector('#edit-dialog').innerText.includes('Add a file to a public repository?')", 10)

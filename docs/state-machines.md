@@ -92,7 +92,7 @@ cannot expand the newly selected project.
 
 `tests/test_canvas_state.cjs` covers shared descendants, orphan cycles, ancestor
 paths, additive selection, and marquee bounds. Browser tests exercise native
-mouse marquee and group drag, single-click selection, Enter/double-click open,
+mouse marquee and group drag, Shift-click selection, click or Enter to open,
 Hand/Space pan, wheel pan and modifier zoom, Escape cancellation, and collapse.
 
 Card link controls are separate button elements positioned on the card, not

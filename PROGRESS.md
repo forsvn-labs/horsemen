@@ -25,6 +25,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Reader and canvas controls** (started 2026-12-01): A click opens a readable card. Page and record controls stay in place while the document scrolls. Related files show a loading indicator and reuse the loaded copy on return.
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
@@ -33,6 +35,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 | Item | Evidence |
 | --- | --- |
+| Reader and canvas controls | [PR #61](https://github.com/forsvn-labs/horsemen/pull/61). [Browser checks](scripts/test_gui_e2e.py) cover scrolling 500 px with both bars fixed, opening cards, cancelling a drag, and reopening a linked file with one document request. |
 | Operator overview | [PR #60](https://github.com/forsvn-labs/horsemen/pull/60), Worker `6bd162aa-ec39-480a-8e9b-4e5e0fbc9ac4`. Live checks covered Home card labels, an Anatomy route, Jump to Runtime connections, and moving keyboard focus to page 2 at 390 px. [Canvas rules](web/canvas-sections.js), [record previews](web/previews.js), and [writing guidance](horsemen/references/templates.md). [Regression tests](tests/test_canvas_sections.cjs) verify that routes use separately declared component names and keep arrow annotations out of those names. |
 | Reader navigation | [PR #59](https://github.com/forsvn-labs/horsemen/pull/59), Worker `f5c5878f-cf8a-481d-b79c-fce44fb8661e`. On the live README, Back restored page 2 and focus to the related file. At 390 px all three page controls shared a row and measured 44 px high. [Browser regression tests](scripts/test_gui_e2e.py) cover returning by Back or a breadcrumb, preserving scroll and link focus below tall images, fold state, document page, and 44 px phone controls. |
 | Workspace navigation | [PR #58](https://github.com/forsvn-labs/horsemen/pull/58), deployed commit `e1d2c27`, Worker `14628a1e-2f1c-4be0-b353-a391da11b024`. In the public workspace, Jump first mounted 16 of 41 results. Clear, keyboard wraparound, opening Vision, and Close at 390 px passed. [Local performance measurements](docs/product/design-audit.md#jump-and-the-project-switcher--2026-12-01). |
