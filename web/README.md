@@ -402,8 +402,8 @@ larger. Motion stops when the system asks for reduced motion.
 ### Fonts
 
 The browser downloads only the fonts of the active theme, and theme.js
-preloads only its main files. The theme gallery shows a live preview of each
-theme, so the first time it opens, it loads one or two fonts for each theme.
+preloads only its main files. The gallery and Jump previews use the active
+theme’s fonts. On the default theme, opening the gallery loads no extra fonts.
 Fonts come from [fontzz](https://fontzz.vercel.app) and are served locally.
 See [the font notice](assets/fonts/NOTICE.txt) and
 [their licence](assets/fonts/OFL.txt). Icons, seals, and the app icon are
