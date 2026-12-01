@@ -16,6 +16,7 @@ browser ──/gh/* (CSRF token + encrypted cookie)──▶ Worker ──user t
 - **Sign-in.** A GitHub App with "Request user authorization". The user
   installs the app on the repositories they choose. The user token can only
   read repositories that the user can access and the app is installed on.
+- **Multiple accounts.** Add account and Switch to use GitHub’s account chooser. The callback reads the verified username from GitHub. The browser remembers usernames and keeps a single active session. Each account has its own tab-local canvas drafts. Older drafts without an account identifier stay in session storage until the tab closes and do not open under a new identity.
 - **Session.** The token lives in an AES-GCM encrypted `__Host-` cookie that
   is HttpOnly, Secure, and SameSite=Lax. There is no database, KV, or server
   session store. Expiring tokens refresh through `/auth/refresh`.

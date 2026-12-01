@@ -86,6 +86,12 @@ def value(code):
     result=json.loads(browser('eval',code))
     return json.loads(result) if isinstance(result,str) else result
 
+def select_record(key):
+    for _ in range(10):
+        if value('JSON.stringify(document.querySelector("#peek").dataset.kind)')==key:return
+        browser('click','#peek-next')
+    raise AssertionError('Could not reach '+key)
+
 def location_ends(browser,tail):
     return json.loads(browser('eval','location.hash')).endswith(tail)
 
@@ -171,13 +177,21 @@ try:
     drag_points((box['x']+40,box['y']+40),(box['x']+60,box['y']+60))
     browser('eval','document.querySelector("[data-artifact=vision]").dispatchEvent(new KeyboardEvent("keyup",{key:" ",code:"Space",bubbles:true}))')
     assert value('JSON.stringify(position("vision"))')==before and value('camera.x')>camera_before['x'], 'Space pans even when an artifact has focus'
+    browser('click','[data-card-toggle=brain]');browser('wait','.wires path')
     browser('click','#fit')
     box=value('JSON.stringify((()=>{const r=document.querySelector("[data-artifact=vision]").getBoundingClientRect();return {x:r.x,y:r.y}})())')
     browser('mouse','move',str(round(box['x']+40)),str(round(box['y']+40)));browser('mouse','down','left')
     browser('mouse','move',str(round(box['x']+80)),str(round(box['y']+70)))
     assert value('JSON.stringify(position("vision"))')!=before
+    edge=value('JSON.stringify((r=>[Math.floor(r.right-4),Math.floor(r.top+r.height/2)])(document.querySelector(".canvas").getBoundingClientRect()))')
+    browser('eval','window.testDragEdge=document.querySelector(".wires path")')
+    start_pan=value('camera.x')
+    browser('mouse','move',str(edge[0]),str(edge[1]))
+    browser('wait','--fn',f'camera.x<{start_pan}-15')
+    assert value('Boolean(window.testDragEdge?.isConnected)'), 'Dragging reuses the rendered connectors'
     browser('press','Escape');browser('mouse','up','left')
     assert value('JSON.stringify(position("vision"))')==before, 'Escape cancels an unfinished drag'
+    browser('click','[data-card-toggle=brain]')
 
 
     assert value('JSON.stringify([document.querySelector("#workspace-name").textContent,document.querySelector("#workspace-repo").textContent,document.querySelector("#workspace-pop").hidden])')==['alpha','example/alpha',True], 'The switcher names the open project; its list is closed'
@@ -329,16 +343,16 @@ try:
     assert value('JSON.stringify([...document.querySelectorAll("#peek-content a.src")].every(a=>/[?]plain=1#L[0-9]+$/.test(a.href)))') is True, 'Source links point to exact lines'
     browser('press','Escape');browser('dblclick','[data-artifact="progress"]');browser('wait','#peek[open]')
     assert value('Boolean(document.querySelector("#peek-content .board4"))') is True, 'The board choice is saved'
-    browser('click','[data-record="vision"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
+    select_record('vision');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
     assert value('Boolean(document.querySelector("#peek-content .items.path"))') is True, 'Each record type keeps its own choice'
     assert 'Pricing for teams' in value('JSON.stringify(document.querySelector("#peek-content [data-outline=\'Open questions\']").textContent)'), 'Vision shows open questions'
-    browser('click','[data-record="progress"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
+    select_record('progress');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="list"]')
     assert value('localStorage.getItem("horsemen-peek-views")')=={'vision':'rich','progress':'list'}, 'The browser saves one layout choice for each record type'
     browser('click','#peek-more');browser('click','#show-document');browser('click','.reader-next');assert 'Search is available to the pilot group.' in browser('get','text','#peek-content')
     browser('click','#peek-more');browser('click','#show-source');assert '<summary>Latest day' in browser('get','text','#source-content'), 'Markdown source stays exact'
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="list"]')
-    browser('click','[data-record="structure"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
+    select_record('structure');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
     assert value('JSON.stringify(document.querySelector("[data-copy]").dataset.copy)')=='python3 scripts/serve_gui.py'
     assert value('JSON.stringify(document.querySelector(".tree-path a").getAttribute("href"))')=='https://github.com/example/alpha/tree/'+'a'*40+'/app/', 'Tree paths open on GitHub'
     assert value('JSON.stringify(document.querySelector(".tree .tag.start").textContent)')=='start here'
@@ -346,8 +360,25 @@ try:
     browser('wait','--fn','document.querySelector("[data-copy]").textContent === "Copied" || !document.querySelector("#toast").hidden')
     browser('press','Escape')
     browser('dblclick','[data-artifact="vision"]');browser('wait','#peek[open]')
-    assert value('JSON.stringify(document.querySelector("#peek-records [aria-current=page]").dataset.record)')=='vision', 'The record list marks the open record'
-    assert value('JSON.stringify(document.querySelector("#peek-records").textContent)')=='VisionProgressBrainAnatomyREADMEChangelogDesignTech stack (legacy)', 'The record list is compact: names only'
+    assert not value('document.querySelector("#peek-records").children.length'), 'A file with no links does not repeat the project list'
+    standard_width=value('document.querySelector("#peek-content").getBoundingClientRect().width')
+    browser('click','#peek-more');browser('click','[data-reading-align="right"]')
+    assert value('Math.abs(document.querySelector(".peek-content").getBoundingClientRect().right-document.querySelector("#peek-content").getBoundingClientRect().right)<2'), 'Right aligns the reading column'
+
+    browser('click','#peek-more');browser('click','[data-reading-width="wide"]')
+    assert value('document.querySelector("#peek-content").getBoundingClientRect().width')>standard_width, 'Wide increases the reading measure'
+    browser('click','#peek-more');browser('click','[data-workspace-tabs="top"]')
+    assert value('document.querySelector(".rail").getBoundingClientRect().bottom<=document.querySelector(".main").getBoundingClientRect().top+1'), 'The top bar sits above the workspace'
+    browser('click','#peek-more');browser('screenshot',str(args.output/'reading-settings.png'));browser('press','Escape')
+
+    assert value('JSON.stringify([document.documentElement.dataset.readingAlign,document.documentElement.dataset.readingWidth,document.documentElement.dataset.workspaceTabs])')==['right','wide','top']
+    browser('mouse','move','2','2');browser('mouse','down','left');browser('mouse','up','left')
+    assert not value('document.querySelector("#peek").open'), 'An outside click closes the reader'
+    browser('reload');browser('wait','--fn','document.body.dataset.state==="ready"')
+    assert value('JSON.stringify([document.documentElement.dataset.readingAlign,document.documentElement.dataset.readingWidth,document.documentElement.dataset.workspaceTabs])')==['right','wide','top']
+    browser('dblclick','[data-artifact="vision"]')
+    for selector in ['[data-reading-align="center"]','[data-reading-width="standard"]','[data-workspace-tabs="side"]']:
+        browser('click','#peek-more');browser('click',selector)
     browser('set','viewport','1440','520');browser('wait','--fn','!document.querySelector("#peek-outline-nav").hidden')
     assert value('document.querySelectorAll("#peek-outline button").length')>=4, 'A long record lists its sections'
     assert value('JSON.stringify(document.querySelector("#peek-outline [aria-current]")===document.querySelector("#peek-outline button"))') is True, 'The outline starts on the first section'
@@ -355,9 +386,9 @@ try:
     assert value('JSON.stringify(location.hash)').endswith('&r=vision'), 'The address keeps the open record'
     browser('press','ArrowRight');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
     browser('click','#peek-prev');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
-    browser('click','[data-record="structure"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
+    select_record('structure');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
     assert value('JSON.stringify([...document.querySelectorAll(".tree-line")].map(e=>e.querySelector(".tree-note").textContent))')==['operator workspace','decisions and references','verification'], 'The map shows paths with their notes'
-    browser('click','[data-record="brain"]');browser('click','.connection-grid li:first-child .connection-card')
+    select_record('brain');browser('screenshot',str(args.output/'related-files.png'));browser('click','#peek-records button')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     browser('click','#peek-meta button');assert 'Brain' in browser('get','text','#peek-title'), 'A path step goes back to that document'
     browser('press','Escape')
@@ -437,7 +468,7 @@ try:
     browser('press','Enter');browser('wait','#peek[open]')
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"');browser('wait','#peek[open]')
     assert value(shown)==['progress',['s-shipped'],True] and at_section('Shipped') is True, 'A reload returns to the open section'
-    browser('click','[data-record="brain"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Brain"')
+    select_record('brain');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Brain"')
     assert value(place)=='&c=progress&n=s-shipped&r=brain', 'Another record can open over a canvas'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-shipped" && !location.hash.includes("&r=")')
     pid=value('JSON.stringify(projects[current].id)')

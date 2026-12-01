@@ -17,6 +17,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## In progress
 
+- **Reading workspace** (2026-12-01): The reader lists related files and offers column and tab settings. Canvas drags pan at the edge. The hosted account menu can switch GitHub identities.
+
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
 - **Canvas workspace** (started 2026-11-19): All slices are on main and live: record canvases, canvas files, players and tables, agent tools and hooks, editing in the browser, media, and protected branches. Still open: the owner's use on real projects, and the one-week test of pointer mode.
@@ -25,6 +27,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 | Item | Evidence |
 | --- | --- |
+| Reading workspace | [Viewer guide](web/README.md), [local browser checks](scripts/test_gui_e2e.py), and [two-account browser check](scripts/test_hosted_e2e.py). |
 | Theme picker | [PR #56](https://github.com/forsvn-labs/horsemen/pull/56), Worker version `0629e16f-e1d9-410d-a26b-f123d7924cf1`. The public workspace passed checks for font requests, keyboard selection, and closing Jump at phone width. [Browser checks](scripts/test_gui_e2e.py) and [before and after measurements](docs/product/design-audit.md). |
 | Stack evidence | [Checker](horsemen/scripts/horsemen_core/stack_inventory.py) and [coverage tests](tests/test_stack_inventory.py). |
 | Anatomy record | [PR #53](https://github.com/forsvn-labs/horsemen/pull/53); live viewer checked against the merged assets. |

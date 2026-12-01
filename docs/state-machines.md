@@ -101,3 +101,17 @@ link control, so expansion does not start a drag, select a card, or open its
 peek. Controls show loading and expanded states and disappear for known leaf
 nodes. The same control works in canvas and list views. Browser checks cover
 mouse activation, Enter activation, unchanged selection/position, and list use.
+
+## Hosted account selection
+
+| Action | Active account | Browser state |
+| --- | --- | --- |
+| Add account or switch | The current session stays active while GitHub asks which account to use. | The menu suggests previously verified usernames. |
+| Cancel or fail sign-in | The existing session stays active. | The workspace can reopen. |
+| Complete sign-in | The callback verifies OAuth state, reads the GitHub profile, and issues a fresh session for that username. | Discovery checks the index owner. Each editor draft uses the active account, repository, project root, and canvas. |
+| Sign out | The Worker revokes the active grant and clears the session. | The browser forgets that username, its tab-local drafts, and the discovery index. |
+
+A username in the menu grants no access. A tab using the previous session's
+CSRF token must reload before it can make authenticated requests.
+The [hosted browser test](../scripts/test_hosted_e2e.py) adds a second fictional
+identity with no installations and switches back to the original private repository.

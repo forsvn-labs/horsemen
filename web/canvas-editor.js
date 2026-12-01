@@ -61,7 +61,8 @@
   const dirty = () => !!editing && !E.same(editing.doc, editing.baseDoc);
   const relative = path => { const root = project()?.root; return root && path.startsWith(root + '/') ? path.slice(root.length + 1) : path; };
   const canvasPath = key => (project()?.root ? project().root + '/' : '') + '.horsemen/canvas/' + key + '.canvas';
-  const draftKey = () => E.draftKey(editing.repo, editing.root, editing.key);
+  const accountDraftKey = (repo, root, key) => E.draftKey(repo, root, key, hostedEditor.draftPrefix);
+  const draftKey = () => accountDraftKey(editing.repo, editing.root, editing.key);
   function saveDraft() {
     const draft = { base: editing.baseSha, baseDoc: editing.baseDoc, doc: editing.doc };
     try {
@@ -73,7 +74,7 @@
   }
   function readDraft(p, key) {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(E.draftKey(p.repo, p.root, key)) || 'null');
+      const saved = JSON.parse(sessionStorage.getItem(accountDraftKey(p.repo, p.root, key)) || 'null');
       if (!saved || (saved.base !== null && !SHA.test(String(saved.base)))) return null;
       for (const doc of [saved.doc, saved.baseDoc]) if (F.check(F.canonical(doc)).errors.length) return null;
       return saved;
