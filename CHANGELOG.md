@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Page controls and text stay in place when you move between records. Arrow keys scroll a long subtitle while it has focus. [PR #62](https://github.com/forsvn-labs/horsemen/pull/62).
+
 - Open readable canvas cards with one click. Page and record controls stay fixed while the document scrolls. Related files show loading feedback and reopen from memory. [PR #61](https://github.com/forsvn-labs/horsemen/pull/61).
 
 - Scan operator priorities on Home, see component connections on the Anatomy canvas, search record headings with Jump, and continue to the next named page at the end of a passage. [PR #60](https://github.com/forsvn-labs/horsemen/pull/60).
