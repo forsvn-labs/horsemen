@@ -925,6 +925,9 @@ try:
         if t['id']=='contrast':browser('screenshot','--full',str(args.output/'theme-contrast-phone.png'))
     browser('eval','localStorage.removeItem("horsemen-style")')
     browser('set','viewport','1440','1100');browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
+    browser('eval', """records.structure.content+='\\n## Runtime path\\n```mermaid\\nflowchart LR\\n Operator --> Reader\\n Reader --> Store[Project records]\\n```';showCanvas('structure')""")
+    assert value('JSON.stringify([...document.querySelectorAll("[data-node=s-runtime-path] .system-route")].map(row=>row.textContent))')==['Operator→Reader','Reader→Project records']
+    browser('eval','showCanvas("home")')
     browser('dblclick','[data-artifact="vision"]');browser('press','Escape');browser('click','#menu-toggle');browser('click','#clear')
     browser('wait','--fn','document.body.dataset.state === "idle"')
     assert browser('get','text','#source-content').strip()==''

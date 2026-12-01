@@ -268,3 +268,10 @@ assert.equal(V.cardLabel(byId(hostile, 'u')), 'Element that is not supported');
 assert.deepEqual([V.openable(byId(view, 's-shipped')), V.openable(byId(view, 'to-launch')), V.openable(byId(view, 'note-risk')), V.openable(byId(view, 'vid-walkthrough')), V.openable(byId(view, 'g-proof')), V.openable(byId(view, 'sheet-signups'))], [true, true, false, false, false, false]);
 
 console.log('canvas view: ok');
+{
+  const record={content:'## First\nOriginal'};
+  const input={key:'vision',records:{vision:record}};
+  assert.equal(V.compose(input).nodes[0].lead,'Original');
+  record.content='## Second\nRevised';
+  assert.equal(V.compose(input).nodes[0].lead,'Revised','A reused record object invalidates its cached sections after an edit');
+}

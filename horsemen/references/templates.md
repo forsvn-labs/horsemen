@@ -26,6 +26,13 @@ saving. For example:
 - BRAIN: “Meeting decisions live in Drive. Read access only.” ANATOMY:
   “Drive → Client work → Decisions.” Link the actual folder when known.
 
+## Write for the operator
+
+- Vision: state the intended change, who experiences it, and what observable outcome would show it worked. Preserve the owner’s wording for unsettled direction.
+- Progress: lead the latest day with one next action. When someone must intervene, name the decision or blocker, who can clear it when known, and the evidence. Keep completed changes under Shipped.
+- Brain: when originals exist, group their links under Decisions, Discussions, or Assets. Give each a meaningful title and a short reason to open it. For a recording, diagram, or prototype, point to the authorized original. Respect its access boundary.
+- Anatomy: trace one real user action from input through the product to its result. Use named components and explicit arrows in a Mermaid flowchart. Keep the project map and stack table beside it so readers can find the implementation and its dependencies.
+
 ## VISION.md
 
 VISION is the project's manifesto. It says what we are building, why it must

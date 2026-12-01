@@ -35,6 +35,8 @@ and at least two core records. This mode reads working files, including new
 artifacts. Use Refresh GitHub in the account menu after an agent changes a file.
 GitHub source links resolve after the file reaches the remote default branch.
 
+On Home, the four core cards lead with excerpts from the current project. Vision shows direction, Progress shows the next action and attention items, Brain surfaces documented decisions, discussions, and assets, and Anatomy shows the map and tools. Open the Anatomy canvas to see up to three explicit connections on a section with a Mermaid flowchart. Open the section to read the full diagram.
+
 Changelog opens in **Daily changes**. Other records start in **Full document**. Choose **Show overview** to use the record summaries. Use the page menu to jump to a section
 and select a heading to fold its contents. In canvas List view, follow a
 connector to its target. To add an external file, paste its Drive link or HTTPS media address in the hosted canvas editor. In a local session, ask the agent to add the link card to the canvas file and refresh the viewer. Select Load

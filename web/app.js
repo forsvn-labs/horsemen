@@ -601,7 +601,8 @@ function previewHTML(key,record,short){
   if(record.error)return '<span class="card-note">Not available. '+escapeHTML(record.error)+'</span>';
   const items=HorsemenPreview.preview(key,record.content).items.slice(0,short?1:3);
   if(!items.length)return '<span class="card-note">This record is empty.</span>';
-  return items.map((item,i)=>'<span class="'+(i||short?'card-line':'card-lead')+'">'+(i&&!short?'<span class="card-label">'+escapeHTML(item.label)+'</span> ':'')+escapeHTML(item.text)+'</span>').join('');
+  const cue=short?'':'<span class="record-cue">'+escapeHTML(items[0].label)+'</span>';
+  return cue+items.map((item,i)=>'<span class="'+(i||short?'card-line':'card-lead')+'">'+(i&&!short?'<span class="card-label">'+escapeHTML(item.label)+'</span> ':'')+escapeHTML(item.text)+'</span>').join('');
 }
 /* The project list. Search appears only when the list is long. */
 const SEARCH_FROM=9;

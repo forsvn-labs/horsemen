@@ -64,11 +64,19 @@
        file      null, or { name, path, error } or { name, path, parsed, links } for the canvas file of this key
        canvases  the names of the canvases that the app can open in this project
        base      the GitHub address of the project root at the loaded commit, with a final "/" */
+  const generatedRecords=new WeakMap();
+  function recordNodes(name,record){
+    let cached=generatedRecords.get(record);
+    if(!cached||cached.name!==name||cached.content!==record.content){
+      cached={name,content:record.content,nodes:S.canvas(name,record.content).nodes};
+      generatedRecords.set(record,cached);
+    }
+    return cached.nodes;
+  }
   function compose(input) {
     const { key, records = {}, root: projectRoot = '', file = null, canvases = [], base = '' } = input;
     const isRecord = Object.hasOwn(S.TITLES, key), record = isRecord ? records[key] : null, loaded = !!record && !record.error && typeof record.content === 'string';
-    const made = new Map();  // Generated canvases of the records, made once.
-    const generatedOf = name => { if (!made.has(name)) made.set(name, S.canvas(name, records[name].content).nodes); return made.get(name); };
+    const generatedOf = name => recordNodes(name,records[name]);
     const generated = loaded ? generatedOf(key) : [];
     const usable = file && !file.error && file.parsed && !file.parsed.fatal ? file.parsed : null;
     const view = { key, title: isRecord ? S.TITLES[key] : title(key), nodes: [], edges: [], notice: notice(key, file, isRecord), sections: 0, fromFile: 0 };
@@ -113,7 +121,7 @@
       const heading = F.findHeading(records[name].content, n.subpath);
       if (!heading) return { ...out, title: wanted, record: name, section: null, missing: true, from, file: n.file };
       const card = cards.find(c => c.kind === 'section' && c.line === heading.line);
-      if (card) { if (name === key) shown.add(card.id); return { ...out, title: card.title, lead: card.lead, lines: card.lines, meta: card.meta, empty: card.empty, record: name, section: card.id, missing: false, from }; }
+      if (card) { if (name === key) shown.add(card.id); return { ...out, title: card.title, lead: card.lead, routes: card.routes, lines: card.lines, meta: card.meta, empty: card.empty, record: name, section: card.id, missing: false, from }; }
       /* A deeper heading: its own text; the reading view opens at the section that holds it. */
       const holder = cards.filter(c => c.kind === 'section' && c.line <= heading.line).pop();
       return { ...out, title: P.plain(heading.text) || heading.text, ...S.excerpt(heading.body, heading.text), record: name, section: holder ? holder.id : null, missing: false, from };
