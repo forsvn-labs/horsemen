@@ -137,8 +137,15 @@ try:
     assert value('document.querySelectorAll("#palette-list [role=option]").length') < value('paletteShown.length'), 'Jump mounts the first group of results on demand'
     browser('press','ArrowUp')
     assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant") === "palette-option-"+(paletteShown.length-1)'), 'Up wraps to the last result, including deferred items'
+    assert value('resultList.querySelectorAll("[role=option]").length')<=16, 'Wrapping backwards mounts only the last batch'
     browser('press','ArrowDown')
     assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant")==="palette-option-0"')
+    browser('press','ArrowUp')
+    browser('eval','resultList.scrollTop=0')
+    browser('wait','--fn','document.querySelectorAll("#palette-list [role=option]").length>16')
+    assert value('JSON.stringify([...resultList.querySelectorAll("[role=option]")].map(row=>Number(row.dataset.index)).every((index,i,rows)=>!i||index===rows[i-1]+1))'), 'Reverse scrolling loads consecutive earlier results'
+    browser('eval','for(let i=0;i<18;i++)jumpInput.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}))')
+    assert value('jumpInput.getAttribute("aria-activedescendant")==="palette-option-"+(paletteShown.length-19)'), 'Keyboard navigation crosses the last batch boundary'
     browser('fill','#palette-input','theme');browser('press','Escape')
     assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
 

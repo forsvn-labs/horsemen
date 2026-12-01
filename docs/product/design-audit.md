@@ -299,6 +299,12 @@ Median local Chromium times with 1,000 fictional projects, four warmups and
 | Move through 12 results with the keyboard | 2.7 ms | 0.6 ms |
 | Initially mounted options | 1,031 | 16 |
 
+A separate reverse-navigation check starts each sample with Jump open on
+its first result. Pressing Arrow Up to wrap to the last result took 22.9 ms
+before the reverse-navigation fix and 0.6 ms after it (1,000 fictional
+projects). The keypress mounted 16 options instead of the full 1,031.
+Scrolling up from the tail loads the preceding results in order.
+
 Impeccable reported 78 source findings before and 44 after documenting the
 default palette, type scale, and corner radii. The remaining findings cover
 type sizes (29), fonts (8), radii (5), a border (1), and overflow (1).

@@ -31,10 +31,10 @@ try:
     }}));current=0''')
     report = browser("eval", """(() => {
       const input=document.querySelector('#palette-input'),list=document.querySelector('#palette-list');
-      const key=()=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
-      function median(run){
+      const key=(name='ArrowDown')=>input.dispatchEvent(new KeyboardEvent('keydown',{key:name,bubbles:true}));
+      function median(run,setup=()=>{}){
         const times=[];
-        for(let i=0;i<15;i++){const start=performance.now();run();void list.offsetHeight;
+        for(let i=0;i<15;i++){setup();const start=performance.now();run();void list.offsetHeight;
           if(i>=4)times.push(performance.now()-start)}
         return times.sort((a,b)=>a-b)[Math.floor(times.length/2)];
       }
@@ -43,7 +43,9 @@ try:
       const arrows=median(()=>{for(let i=0;i<12;i++)key()});
       const filter=median(()=>{input.value='project 99';input.dispatchEvent(new Event('input'));
         input.value='';input.dispatchEvent(new Event('input'))});
-      return {projects:projects.length,initialOptionsMounted:mounted,openMs:open,
+      const wrap=median(()=>key('ArrowUp'),()=>{palette.close();openPalette();void list.offsetHeight});
+      const wrapMounted=list.querySelectorAll('[role=option]').length;
+      return {reverseWrapMs:wrap,reverseWrapOptionsMounted:wrapMounted,projects:projects.length,initialOptionsMounted:mounted,openMs:open,
         twelveArrowKeysMs:arrows,filterAndClearMs:filter};
     })()""")
     print(json.dumps(json.loads(report), indent=2))
