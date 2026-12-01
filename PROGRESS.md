@@ -11,6 +11,8 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## Shipped
 
+- **Workspace navigation** (2026-12-01): Jump opens large result lists in batches. Search, clear the field, or close it on a phone. Live on horsemen.forsvn.com.
+
 - **Reading workspace** (2026-12-01): The reader lists related files and offers column and tab settings. Canvas drags pan at the edge. The hosted account menu can switch GitHub identities. Live on horsemen.forsvn.com.
 
 - **Theme picker** (2026-12-01): Use the arrow keys to move between theme tiles. Opening the gallery on the default theme loads no extra fonts. Escape closes Jump after a search. Live on horsemen.forsvn.com.
@@ -18,8 +20,6 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 - **Anatomy record** (2026-11-28): Open Anatomy for the system map and verification steps. Older Structure commands and viewer links remain compatible. Live on horsemen.forsvn.com.
 
 ## In progress
-
-- **Workspace navigation** (started 2026-12-01): Jump opens in 1.3 ms for 1,000 fictional projects in the local benchmark, down from 28.1 ms. Search has visible Clear and Close controls. [Measurements and remaining design findings](docs/product/design-audit.md#jump-and-the-project-switcher--2026-12-01).
 
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
@@ -29,6 +29,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 | Item | Evidence |
 | --- | --- |
+| Workspace navigation | [PR #58](https://github.com/forsvn-labs/horsemen/pull/58), deployed commit `e1d2c27`, Worker `14628a1e-2f1c-4be0-b353-a391da11b024`. In the public workspace, Jump first mounted 16 of 41 results. Clear, keyboard wraparound, opening Vision, and Close at 390 px passed. [Local performance measurements](docs/product/design-audit.md#jump-and-the-project-switcher--2026-12-01). |
 | Reading workspace | [PR #57](https://github.com/forsvn-labs/horsemen/pull/57), Worker version `9691f7c7-e3f6-44c6-a5a0-703fcf5f76c6`. Live checks covered linked files, saved reader settings, backdrop dismissal, edge panning and cancel, phone width, and the GitHub chooser redirect. The full identity switch used a fictional provider. [Viewer guide](web/README.md), [local browser checks](scripts/test_gui_e2e.py), and [two-account browser check](scripts/test_hosted_e2e.py). |
 | Theme picker | [PR #56](https://github.com/forsvn-labs/horsemen/pull/56), Worker version `0629e16f-e1d9-410d-a26b-f123d7924cf1`. The public workspace passed checks for font requests, keyboard selection, and closing Jump at phone width. [Browser checks](scripts/test_gui_e2e.py) and [before and after measurements](docs/product/design-audit.md). |
 | Stack evidence | [Checker](horsemen/scripts/horsemen_core/stack_inventory.py) and [coverage tests](tests/test_stack_inventory.py). |
