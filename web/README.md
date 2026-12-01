@@ -35,6 +35,10 @@ and at least two core records. This mode reads working files, including new
 artifacts. Use Refresh GitHub in the account menu after an agent changes a file.
 GitHub source links resolve after the file reaches the remote default branch.
 
+Use **Jump** to search headings across the current project’s loaded records. Type a topic or combine the record name and heading, such as `Progress technical details`. Each result shows its parent headings. Enter opens that passage, including sections inside folded history.
+
+On Home, the four core cards lead with excerpts from the current project. Vision shows direction, Progress shows the next action and attention items, Brain surfaces documented decisions, discussions, and assets, and Anatomy shows the map and tools. Open the Anatomy canvas to see up to three explicit connections on a section with a Mermaid flowchart. Open the section to read the full diagram.
+
 Changelog opens in **Daily changes**. Other records start in **Full document**. Choose **Show overview** to use the record summaries. Use the page menu to jump to a section
 and select a heading to fold its contents. In canvas List view, follow a
 connector to its target. To add an external file, paste its Drive link or HTTPS media address in the hosted canvas editor. In a local session, ask the agent to add the link card to the canvas file and refresh the viewer. Select Load
@@ -345,8 +349,7 @@ branch.
   date. Each item has a small link to its source line (`L12`).
 - **Related files** lists repository files linked from the open file. Opening a linked file updates the list. **In this record** appears only for long
   records. The path above the page appears when you open a linked document;
-  each step returns to the page, folded headings, and scroll position you left. Back also returns keyboard focus to the link. This history lasts until the reader closes. Use **Previous page** and **Next page** inside a document. The record buttons
-  at the bottom name the destination. Arrow keys turn pages in a paged document
+  each step returns to the page, folded headings, and scroll position you left. Back also returns keyboard focus to the link. This history lasts until the reader closes. Use **Previous page** and **Next page** inside a document. At the end of a page, choose **Next page** to continue at the start of the named section. The separate record buttons at the bottom name the destination. Arrow keys turn pages in a paged document
   and switch records in its overview.
 - Open **Reading settings** (⋯) in a record. Choose Standard or Wide, place the reading column on the left, middle, or right, and choose vertical tabs or a top tab bar. This browser remembers the choices. Click outside the reader or press Escape to close it. On a phone, the reader fills the screen and has a Close button.
 - Drag a movable card toward a canvas edge to pan while you hold it. Escape cancels the drag and restores its starting position.

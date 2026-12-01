@@ -149,6 +149,13 @@ try:
     browser('fill','#palette-input','theme');browser('press','Escape')
     assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
 
+    browser('press','Control+k');browser('fill','#palette-input','progress technical details')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length')==2, 'Jump finds both nested headings with the same name'
+    browser('screenshot',str(args.output/'jump-sections.png'))
+    browser('press','ArrowDown');browser('press','Enter')
+    assert value('sectionAnchor?.el.textContent==="Technical details" && sectionAnchor.el.closest("details")?.open'), 'Jump reveals the exact nested heading'
+    assert value('sectionAnchor.el.closest(".reader-page").textContent.includes("Walkthrough")'), 'The historical result goes to the historical page'
+    browser('press','Escape')
     browser('click','[data-artifact="vision"]')
     original_position=value('JSON.stringify(position("brain"))')
     browser('click','[data-card-toggle="brain"]')
@@ -239,8 +246,13 @@ try:
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Vision', 'The record view names the record'
     assert value('JSON.stringify(!document.querySelector("#peek .detail-eyebrow,#peek .overview-seal,#peek .peek-tabs,#peek .peek-note,#peek .view-help"))') is True, 'No kicker, seal, tabs, hint line, or helper text'
     browser('click','.more-bar [data-peek-mode="document"]')
-    browser('click','#peek-content .reader-next')
+    assert 'Why we exist' in browser('get','text','.reader-continue')
+    browser('click','.reader-continue')
+    assert value('document.activeElement.matches(".reader-page:not([hidden])")'), 'Continue moves keyboard focus to the new page'
     assert value("document.querySelector('.reader-pages select').selectedIndex") == 1
+    browser('eval',"const pagePicker=document.querySelector('.reader-pages select');pagePicker.selectedIndex=pagePicker.options.length-1;pagePicker.dispatchEvent(new Event('change'))")
+    assert value('document.querySelector(".reader-continue").hidden'), 'The last page does not offer a dead end'
+    browser('eval',"pagePicker.selectedIndex=1;pagePicker.dispatchEvent(new Event('change'))")
     browser('click','#peek-content .reader-page:not([hidden]) summary')
     assert not value("document.querySelector('.reader-page:not([hidden]) details').open")
     browser('click','#peek-content .reader-prev');assert 'Actual source.' in browser('get','text','#peek-content'), 'The full document is one click away'
@@ -925,6 +937,9 @@ try:
         if t['id']=='contrast':browser('screenshot','--full',str(args.output/'theme-contrast-phone.png'))
     browser('eval','localStorage.removeItem("horsemen-style")')
     browser('set','viewport','1440','1100');browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
+    browser('eval', """records.structure.content+='\\n## Runtime path\\n```mermaid\\nflowchart LR\\n Operator --> Reader\\n Reader --> Store[Project records]\\n```';showCanvas('structure')""")
+    assert value('JSON.stringify([...document.querySelectorAll("[data-node=s-runtime-path] .system-route")].map(row=>row.textContent))')==['Operator→Reader','Reader→Project records']
+    browser('eval','showCanvas("home")')
     browser('dblclick','[data-artifact="vision"]');browser('press','Escape');browser('click','#menu-toggle');browser('click','#clear')
     browser('wait','--fn','document.body.dataset.state === "idle"')
     assert browser('get','text','#source-content').strip()==''

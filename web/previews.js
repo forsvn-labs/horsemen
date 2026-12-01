@@ -19,13 +19,19 @@
     const excerpt=b=>b?lines(b.body.join('\n')).slice(0,3).join('\n'):'';
     const from=(label,pattern)=>add(label,excerpt(section(pattern)));
     if(key==='vision'){
-      from('Purpose',/why|purpose|mission/i);from('For whom',/who|audience/i);from('Direction',/world|building|vision/i);
+      from('Direction',/world|building|^vision$|desired outcome/i);from('Purpose',/why|purpose|mission/i);from('For whom',/who|audience/i);
     }else if(key==='progress'){
       const latest=text.split(/^#{1,6}\s+(?:Historical|History|Upcoming roadmap)/mi)[0];
       add('Next action',latest.match(/^\s*(?:\*\*)?Next action:(?:\*\*)?\s*(.+)/mi)?.[1]);
-      from('Shipped',/^shipped$|^delivered$/i);from('Gates / blockers',/gates|blockers|blocked/i);
+      from('Needs attention',/decisions? needed|needs attention|blocked|blockers/i);
+      from('Shipped',/^shipped$|^delivered$/i);if(!items.some(i=>i.label==='Needs attention'))from('Gates / blockers',/gates/i);
       if(items.length<3)from('In progress',/in progress|up next|ready to/i);
     }else if(key==='brain'){
+      for(const [label,pattern] of [['Decisions',/decisions?/i],['Discussions',/discussions?|interviews?|meeting notes/i],['Assets',/assets?|recordings?|attachments?/i]]){
+        const block=section(pattern);if(!block)continue;
+        const rows=toolsTable(block.body.join('\n')).rows;
+        add(label,rows.length?rows.slice(0,3).map(row=>row[0]).join(' · '):excerpt(block));
+      }
       /* A provider table becomes its provider names, not raw table text. */
       const sources=section(/providers|destinations|sources/i),table=sources&&toolsTable(sources.body.join('\n'));
       if(table&&table.rows.length){const at=Math.max(0,table.headers.findIndex(h=>/provider|service|tool|source/i.test(h)));add('Knowledge sources',table.rows.map(r=>plain(r[at]||'')).filter(Boolean).join(' · '))}
@@ -36,6 +42,8 @@
       const map=section(/^map$|tree|layout|repository|structure/i),fence=map&&map.body.join('\n').match(/```[^\n]*\n([\s\S]*?)\n\s*```/);
       if(fence){const nodes=tree(fence[1]).map(n=>({...n,path:n.path.split(/\s+/)[0]})),depth=n=>n.guide.length,rooted=nodes.length>1&&!nodes[0].guide&&nodes.slice(1).every(n=>n.guide),rest=rooted?nodes.slice(1):nodes,top=Math.min(...rest.map(depth));add('Project map',rest.filter(n=>depth(n)===top).map(n=>n.path).join(' · '))}
       else from('Project map',/^map$|tree|layout|repository|structure/i);
+      const stack=section(/^tools$|^dependencies$|^tech stack$/i);
+      if(stack){const rows=toolsTable(stack.body.join('\n')).rows;if(rows.length)add('Stack',rows.slice(0,5).map(row=>row[0]).join(' · '))}
       from('Start here',/read before|entry|start/i);from('Commands',/commands/i);
     }else if(key==='changelog'){
       const release=blocks.find(b=>b.heading&&b.heading!==title&&b.body.some(l=>l.trim()));
@@ -399,13 +407,14 @@
 
     /* ---- BRAIN ---- */
     function brain(text,base){
-      const doc=scan(text),model={title:doc.title,lede:intro(doc),sourcesNote:null,providers:[],shelves:[],steps:[],saves:[],rules:[],questions:[],other:[],empty:true};
+      const doc=scan(text),model={title:doc.title,lede:intro(doc),sourcesNote:null,artifacts:[],providers:[],shelves:[],steps:[],saves:[],rules:[],questions:[],other:[],empty:true};
       const cards=(table)=>{
         const h=table.headers,role=col(h,/^role$/i),prov=col(h,/provider|service|tool|source/i),ver=col(h,/verified/i),title=prov>=0?prov:0;
         return table.rows.map(r=>({title:strip(r.cells[title]||''),role:role>=0?strip(r.cells[role]||''):null,verified:ver>=0?isoDate(r.cells[ver]):null,hasVerified:ver>=0,fields:h.map((label,k)=>({label,value:r.cells[k]||''})).filter((f,k)=>k!==title&&k!==role&&k!==ver&&f.value),line:r.line}));
       };
       for(const s of sections(doc).filter(s=>s.level===2)){
         const bs=blocks(doc,s.s,s.e),tables=bs.filter(b=>b.type==='table'),t=s.title;
+        if(/^(?:decisions?|discussions?|assets?|recordings?|attachments?|meeting notes)(?:$|\s)/i.test(t)){model.artifacts.push({title:t,raw:s.raw,line:s.line+1});continue}
         if(/provider|destination|source|where it lives|tools/i.test(t)&&!model.providers.length){
           const prose=bs.filter(b=>b.type==='para'||b.type==='label');if(prose.length)model.sourcesNote={text:prose.map(b=>b.raw).join('\n\n'),line:prose[0].line};
           model.providers=tables.length?tables.flatMap(cards):itemsOf(bs,base).map(item=>({title:strip(item.name||item.text.match(/\[([^\]]+)\]\(/)?.[1]||item.text.split(/[:.]/)[0]),role:null,verified:null,hasVerified:false,fields:[],text:item.text,line:item.line,proof:[]}));
@@ -416,7 +425,7 @@
         else if(/questions/i.test(t))model.questions=textOf(bs,base);
         else{model.other.push({title:t,raw:s.raw,line:s.line+1});continue}
       }
-      model.empty=!model.providers.length&&!model.sourcesNote&&!model.shelves.length&&!model.steps.length&&!model.rules.length;
+      model.empty=!model.artifacts.length&&!model.providers.length&&!model.sourcesNote&&!model.shelves.length&&!model.steps.length&&!model.rules.length;
       return model;
     }
 
@@ -433,12 +442,15 @@
         return node;
       });
     }
-    function flow(code){
-      const labels={},edges=[];const label=(id,text)=>{if(text)labels[id]=strip(text.replace(/<br\s*\/?>/gi,' · ').replace(/^["(\[{]+|["\])}]+$/g,''))};
+    function flow(code,limit=Infinity){
+      const labels=Object.create(null),edges=[];const label=(id,text)=>{if(text)labels[id]=strip(text.replace(/<br\s*\/?>/gi,' · ').replace(/^["(\[{]+|["\])}]+$/g,''))};
       for(const line of code.split('\n')){
-        const parts=line.trim().split(/\s*-{2,}>(?:\|[^|]*\|)?\s*|\s*-\.->\s*|\s*==>\s*/);if(parts.length<2)continue;
-        const ids=parts.map(p=>{const m=p.match(/^([\w-]+)\s*(?:\[\(?|\(\[?|\{)?(.*?)(?:\)?\]|\]?\)|\})?$/);if(!m)return null;label(m[1],m[2]);return m[1]});
-        for(let k=0;k<ids.length-1;k++)if(ids[k]&&ids[k+1])edges.push([ids[k],ids[k+1]]);
+        const parts=line.trim().replace(/;$/, '').split(/\s*(?:-{2,}>|-\.->|==>)\s*(?:\|[^|]*\|\s*)?/);
+        const nodes=parts.map(part=>part.trim().match(/^([\w-]+)\s*(\[.*\]|\(.*\)|\{.*\})?$/));
+        // Ignore unsupported statements as a whole so edge text cannot rename a node.
+        if(nodes.some(node=>!node))continue;
+        for(const [,id,text] of nodes)label(id,text);
+        for(let k=1;k<nodes.length&&edges.length<limit;k++)edges.push([nodes[k-1][1],nodes[k][1]]);
       }
       return edges.map(([a,b])=>[labels[a]||a,labels[b]||b]);
     }
@@ -588,7 +600,7 @@
       let html=open('progress','list','progress-list');
       if(m.next)html+=lead('Next action',inline(m.next.text,ctx.url),ctx,m.next.line);
       if(latest){
-        const now=[...latest.lanes.progress.map(i=>[i,'progress']),...latest.lanes.attention.map(i=>[i,'attention'])];
+        const now=[...latest.lanes.attention.map(i=>[i,'attention']),...latest.lanes.progress.map(i=>[i,'progress'])];
         if(now.length)html+=part('Now','<ul class="items">'+now.map(([i,l])=>progressItem(i,ctx,l,true)).join('')+'</ul>',ctx);
         if(latest.lanes.next.length)html+=part('Up next','<ul class="items">'+latest.lanes.next.map(i=>progressItem(i,ctx,'next',false)).join('')+'</ul>',ctx);
       }
@@ -678,7 +690,7 @@
       /* The purpose sentence leads: the declaration, or a short Why section. */
       if(m.declaration)html+=lead('',block(m.declaration.text,ctx.url),ctx,m.declaration.line,'Purpose');
       else if(S.why&&S.why.raw.trim().length<360){html+=lead('',block(S.why.raw,ctx.url),ctx,S.why.line,S.why.title);used.add('why')}
-      html+=prose('who')+prose('why')+prose('world')+list('beliefs',m.beliefs,'ol');
+      html+=prose('world')+prose('who')+prose('why')+list('beliefs',m.beliefs,'ol');
       if(S.path&&m.path.length){used.add('path');html+=part(S.path.title,'<ol class="items path">'+m.path.map(p=>'<li class="item">'+tag('plan',p.stage||'Step')+'<span class="item-line"><span class="item-text">'+inline(p.text,ctx.url)+'</span></span>'+meta(src(ctx,p.line))+'</li>').join('')+'</ol>',ctx,S.path.line)}else html+=prose('path');
       html+=list('never',m.never)+prose('sustain')+list('bets',m.bets)+list('questions',m.questions);
       if(S.changes){used.add('changes');html+=part(S.changes.title,m.changes.length?'<ul class="items">'+m.changes.map(c=>'<li class="item"><span class="item-line"><span class="item-text">'+inline(c.text,ctx.url)+'</span></span>'+meta(c.date?'<span class="when">'+time(c.date,ctx.now)+'</span>':'',src(ctx,c.line))+'</li>').join('')+'</ul>':'<div class="prose">'+block(S.changes.raw,ctx.url)+'</div>',ctx,S.changes.line)}
@@ -693,6 +705,7 @@
       const m=brain(record.content,ctx.url);if(m.empty)return null;
       const sources=list=>'<ul class="items sources">'+list.map(p=>sourceItem(p,ctx)).join('')+'</ul>';
       let html=open('brain','rich')+(m.lede?'<div class="intro prose">'+block(m.lede.text,ctx.url)+'</div>':'');
+      html+=generic(m.artifacts,ctx);
       if(m.providers.length||m.sourcesNote)html+=part('Sources',(m.sourcesNote?'<div class="prose">'+block(m.sourcesNote.text,ctx.url)+'</div>':'')+(m.providers.length?sources(m.providers):''),ctx);
       html+='<div data-connections-slot></div>';
       if(m.shelves.length)html+=part('What lives where',sources(m.shelves),ctx);
@@ -759,6 +772,6 @@
       if(mode==='list')return listView(key,record,ctx);
       return VIEWS[key]?VIEWS[key](record,ctx):null;
     }
-    return {isoDate,relative,proofKind,linksIn,sourceLink,prRef,progress,changelog,vision,brain,structure,techstack,readme,rows,render,layouts,defaultMode,withoutTitle};
+    return {flow,isoDate,relative,proofKind,linksIn,sourceLink,prRef,progress,changelog,vision,brain,structure,techstack,readme,rows,render,layouts,defaultMode,withoutTitle};
   }
 })(globalThis);

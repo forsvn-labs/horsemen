@@ -162,3 +162,13 @@ assert.equal(S.headingIndex(marked, marked[2].id, renamed), -1, 'a layout never 
 assert.equal(S.headingIndex(marked, marked[2].id, ['One', 'Two'], { byOrder: true }), -1);
 
 console.log('PASS: generated canvas rules (parsing, IDs, layout, card text, links, heading lookup)');
+{
+  const sections=require('../web/canvas-sections.js');
+  const board=sections.canvas('structure','# Anatomy\n## Runtime connections\n```mermaid\nflowchart LR\n User[Operator] --> UI[Reader]\n UI --> Store[GitHub]\n```');
+  assert.deepEqual(board.nodes[0].routes,[['Operator','Reader'],['Reader','GitHub']]);
+  assert.match(sections.cardHTML(board.nodes[0]),/system-route/);
+}
+assert.deepEqual(require('../web/previews.js').views.flow('flowchart LR\nA[Browser]\nA --> B --> C\nB[Reader]'),[['Browser','Reader'],['Reader','C']]);
+assert.deepEqual(require('../web/previews.js').views.flow(
+  'flowchart LR\nA[Browser] --> B[Reader]\nA -- sends request --> B\nB -.->|loads| C[Store]\nC ==>|reads| A'
+),[['Browser','Reader'],['Reader','Store'],['Store','Browser']]);

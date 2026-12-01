@@ -370,6 +370,12 @@ body[data-state=error] #scan-status{color:var(--vermilion)}
 .supporter.has-link-control .cardhead{padding-right:74px}
 .supporter .card-line{-webkit-line-clamp:2}
 .card-label{font-weight:600;color:var(--ink)}
+.record-cue{font:600 var(--fs-s)/1.1 var(--ui);color:var(--accent);margin-bottom:-4px}
+#map:not(.list) .card:has(.record-cue){background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,var(--surface)),var(--surface) 65%);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--surface) 78%,white),var(--shadow-card)}
+#map:not(.list) .card.canvas-selected:has(.record-cue){box-shadow:0 0 0 1px var(--signal)}
+.system-route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;font:500 var(--fs-s)/1.4 var(--ui)}
+.system-route span{padding:4px 6px;background:var(--surface-2);border:var(--bw) var(--bs) var(--line);border-radius:var(--radius-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.system-route i{color:var(--ink-2);font-style:normal}
 /* Section cards on a record canvas: the heading, a few source lines, and a quiet count at the foot. */
 .section-card .cardbody{flex:1}
 .section-card .card-line~.card-line{display:none}
@@ -528,7 +534,15 @@ dialog{color:var(--ink)}
 .pager{display:flex;justify-content:space-between;gap:12px;padding:8px 40px 40px}
 .pager-btn{display:inline-flex;align-items:center;gap:6px;max-width:48%;padding:8px;border:0;border-radius:var(--radius-s);background:none;color:var(--ink-2);font-size:.84375rem}
 .pager-btn:hover{background:var(--surface-2);color:var(--ink)}
-.pager-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pager-btn span,.reader-continue>span{display:grid;min-width:0;gap:2px;text-align:start}
+.pager-btn small,.reader-continue small{color:var(--ink-2);font:400 var(--fs-s)/1.3 var(--ui)}
+.pager-btn strong,.reader-continue strong{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+#peek-next span{text-align:end}
+.reader-continue{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:var(--bw) var(--bs) var(--line);border-radius:var(--radius-s);background:var(--surface-2);color:var(--ink)}
+.reader-continue[hidden]{display:none}
+.view-document+.connections-panel{margin-block-start:1.5rem}
+.reader-continue:hover{border-color:var(--line-strong)}
+.reader-page:focus-visible{outline:var(--focus-w) solid var(--focus);outline-offset:4px}
 #peek-next{margin-left:auto}
 .mode-bar,.more-bar{display:flex;align-items:baseline;gap:12px;margin:0 0 24px;font-size:.8125rem;color:var(--ink-2)}
 .more-bar{margin:40px 0 0;padding-top:20px;border-top:var(--bw) var(--bs) var(--line)}

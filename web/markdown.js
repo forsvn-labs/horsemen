@@ -52,7 +52,7 @@
     }
     return html;
   }
-  function render(text,base,depth=0){
+  function render(text,base,depth=0,markHeadings=false){
     const lines=String(text||'').replace(/<!--[^]*?-->/g,'\n\n').split('\n'),out=[];let para=[],open=0;
     const flush=()=>{
       if(!para.length)return;
@@ -74,7 +74,7 @@
       const summary=line.match(/^<summary>(.*?)<\/summary>\s*$/);
       if(summary&&open){flush();out.push('<summary>'+inline(summary[1],base)+'</summary>');continue}
       const heading=line.match(/^(#{1,6})\s+(.*)/);
-      if(heading){flush();out.push('<h'+heading[1].length+'>'+inline(heading[2].trim(),base)+'</h'+heading[1].length+'>');continue}
+      if(heading){flush();out.push('<h'+heading[1].length+(markHeadings?' data-reader-line="'+(i+1)+'"':'')+'>'+inline(heading[2].trim(),base)+'</h'+heading[1].length+'>');continue}
       if(RULE.test(line)){flush();out.push('<hr>');continue}
       if(line.includes('|')&&divider(lines[i+1])){
         flush();let html='<div class="table-wrap"><table><thead><tr>'+cells(line).map(c=>'<th>'+inline(c,base)+'</th>').join('')+'</tr></thead><tbody>';i++;
