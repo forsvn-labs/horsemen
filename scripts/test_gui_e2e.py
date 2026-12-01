@@ -149,6 +149,13 @@ try:
     browser('fill','#palette-input','theme');browser('press','Escape')
     assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
 
+    browser('press','Control+k');browser('fill','#palette-input','progress technical details')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length')==2, 'Jump finds both nested headings with the same name'
+    browser('screenshot',str(args.output/'jump-sections.png'))
+    browser('press','ArrowDown');browser('press','Enter')
+    assert value('sectionAnchor?.el.textContent==="Technical details" && sectionAnchor.el.closest("details")?.open'), 'Jump reveals the exact nested heading'
+    assert value('sectionAnchor.el.closest(".reader-page").textContent.includes("Walkthrough")'), 'The historical result goes to the historical page'
+    browser('press','Escape')
     browser('click','[data-artifact="vision"]')
     original_position=value('JSON.stringify(position("brain"))')
     browser('click','[data-card-toggle="brain"]')

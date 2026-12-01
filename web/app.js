@@ -40,7 +40,7 @@ function openDailyChanges(button){
   openPeek('changelog',button);
 }
 $('#daily-changes').onclick=()=>openDailyChanges($('#daily-changes'));
-function openPeek(key,button,section=null){const r=records[key];if(!r)return;opener=button;peekRequest++;peekTrail=[{key,record:r,nodeId:key}];peekMode=initialReaderMode(key);renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();$('.peek-content').focus({preventScroll:true});if(section)showSection(key,section);syncHash()}
+function openPeek(key,button,section=null,mode=initialReaderMode(key)){const r=records[key];if(!r)return;opener=button;peekRequest++;peekTrail=[{key,record:r,nodeId:key}];peekMode=mode;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();$('.peek-content').focus({preventScroll:true});if(section)showSection(key,section);syncHash()}
 /* A section card opens the reading view at its section: in the layout of the record when the layout names the section, else in the full document.
    Diagrams and images load after the text, so the section holds its place for a moment unless the reader moves. */
 let sectionAnchor=null;
@@ -51,7 +51,10 @@ function showSection(key,id){
     if(peekMode!=='document'){peekMode='document';renderPeek()}
     targets=[...$('#peek-content').querySelectorAll('.prose h2')];at=HorsemenSections.headingIndex(sections,id,targets.map(el=>el.textContent),{byOrder:true});
   }
-  const target=targets[at];if(!target)return;$('#peek-content').revealPage?.(target);
+  revealHeading(targets[at]);
+}
+function revealHeading(target){
+  if(!target)return;$('#peek-content').revealPage?.(target);
   for(let fold=target.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
   target.scrollIntoView({block:'start',behavior:'instant'});markOutline();sectionAnchor={el:target,until:performance.now()+2500};
 }
@@ -67,7 +70,8 @@ const documentBody=record=>{
   return /(?:^|\/)DESIGN\.md$/.test(record.path||record.name||'')
     ? text.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/, '') : text;
 };
-const documentHTML=record=>{const text=HorsemenViews.withoutTitle(documentBody(record));return '<div class="view view-document" data-layout="document">'+(text.trim()?'<div class="prose document">'+renderMarkdown(text,record.url)+'</div>':'<p class="empty-note">This record is empty.</p>')+'</div>'};
+const readerText=record=>HorsemenViews.withoutTitle(documentBody(record)).replace(/<!--[^]*?-->/g,'\n\n');
+const documentHTML=record=>{const text=readerText(record);return '<div class="view view-document" data-layout="document">'+(text.trim()?'<div class="prose document">'+HorsemenMarkdown.render(text,record.url,0,true)+'</div>':'<p class="empty-note">This record is empty.</p>')+'</div>'};
 function overviewHTML(key,record){return HorsemenViews.render(key,record,{mode:viewMode(key),progressRecord:records.progress,now:Date.now(),links:record.connections?.length||0})||documentHTML(record)}
 /* Stated facts ("Updated: 2026-11-18 · Stage: pilot") form the quiet line under the record name. Dates show as relative time. */
 function factsLine(record){
@@ -1131,6 +1135,23 @@ window.addEventListener('keydown',e=>{if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e
 
 /* Jump: one field that reaches every project, record, view, and theme. */
 const palette=$('#palette');let paletteShown=[],paletteAt=0;
+const headingIndex=new WeakMap();
+function headingCommands(key){
+  const record=records[key],cached=headingIndex.get(record);
+  if(cached&&cached.source===record.content)return cached.items;
+  const parents=[],items=[];
+  for(const heading of F.headings(readerText(record))){
+    parents.length=heading.level-1;
+    const label=HorsemenPreview.plain(heading.text);
+    const hint=[titles[key],...parents.filter(Boolean)].join(' › ');
+    items.push({group:'Document sections',icon:key,label,hint,searchText:(label+' '+hint).toLocaleLowerCase(),run:()=>{
+      openPeek(key,recordOpener(key),null,'document');
+      revealHeading($('#peek-content [data-reader-line="'+heading.line+'"]'));
+    }});
+    parents.push(label);
+  }
+  headingIndex.set(record,{source:record.content,items});return items;
+}
 function paletteItems(){
   const items=[],leave=()=>{if($('#peek').open)$('#peek').close()},list=world.classList.contains('list'),one=selected.size===1?[...selected][0]:null;
   if(records.changelog&&!records.changelog.error)items.push({group:'Views',icon:'changelog',label:'Daily changes',hint:'Changelog',run:()=>openDailyChanges(recordOpener('changelog'))});
@@ -1197,6 +1218,9 @@ function renderPalette(){
     const hay=(item.group+' '+item.label+' '+item.hint).toLocaleLowerCase();
     return words.every(word=>hay.includes(word));
   }):items;
+  if(words.length)for(const key of readable()){
+    for(const section of headingCommands(key))if(words.every(word=>section.searchText.includes(word)))paletteShown.push(section);
+  }
   paletteAt=0;selectedResult=null;resetResults(0);resultList.scrollTop=0;
   $('#palette-clear').hidden=!jumpInput.value;
   if(!paletteShown.length)resultList.append(Object.assign(document.createElement('p'),{className:'palette-empty',textContent:'No results. Try a project, record, or action.'}));

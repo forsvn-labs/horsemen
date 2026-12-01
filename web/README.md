@@ -35,6 +35,8 @@ and at least two core records. This mode reads working files, including new
 artifacts. Use Refresh GitHub in the account menu after an agent changes a file.
 GitHub source links resolve after the file reaches the remote default branch.
 
+Use **Jump** to search headings across the current project’s loaded records. Type a topic or combine the record name and heading, such as `Progress technical details`. Each result shows its parent headings. Enter opens that passage, including sections inside folded history.
+
 On Home, the four core cards lead with excerpts from the current project. Vision shows direction, Progress shows the next action and attention items, Brain surfaces documented decisions, discussions, and assets, and Anatomy shows the map and tools. Open the Anatomy canvas to see up to three explicit connections on a section with a Mermaid flowchart. Open the section to read the full diagram.
 
 Changelog opens in **Daily changes**. Other records start in **Full document**. Choose **Show overview** to use the record summaries. Use the page menu to jump to a section
