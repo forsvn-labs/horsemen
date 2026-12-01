@@ -353,6 +353,16 @@ try:
     browser('screenshot',str(args.output/'after-diagrams-bone.png'))
     browser('eval','document.querySelector(".md-image").scrollIntoView({block:"center"})')
     browser('screenshot',str(args.output/'after-images-bone.png'))
+    browser('eval', """const tallFixture=document.createElement('style');
+      tallFixture.textContent='.md-image img{height:1800px}';document.head.append(tallFixture);
+      const evidenceLink=document.querySelector('.connection-card');
+      evidenceLink.scrollIntoView({behavior:'instant',block:'center'});evidenceLink.focus({preventScroll:true});
+      window.returnOffset=document.querySelector('.peek-content').scrollTop;
+      window.returnId=evidenceLink.dataset.connection;evidenceLink.click()""")
+    browser('click','#peek-back')
+    assert value('document.activeElement.dataset.connection===window.returnId'), 'Image placeholders must preserve the activating link'
+    assert value('Math.abs(document.querySelector(".peek-content").scrollTop-window.returnOffset)<3'), 'Back restores a position below tall images'
+    browser('eval','tallFixture.remove()')
     # A theme change draws the diagrams again in the new colours.
     fill='JSON.stringify(getComputedStyle(document.querySelector("figure.diagram .diagram-canvas svg .node rect, figure.diagram .diagram-canvas svg .node path")).fill)'
     before_fill=value(fill);first_svg=value('JSON.stringify(document.querySelector("figure.diagram svg").id)')

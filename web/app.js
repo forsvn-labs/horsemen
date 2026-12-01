@@ -136,7 +136,7 @@ function installReaderPages(content) {
   show(0);
 }
 
-function renderPeek(){
+function renderPeek(savedMedia){
   const entry=peekTrail.at(-1);if(!entry)return;sectionAnchor=null;
   const r=entry.record,core=Object.hasOwn(names,entry.key);$('#peek').dataset.kind=entry.key;$('#peek-kind').innerHTML=icon(core?entry.key:kindIcon(entry.link?.kind||'document'));$('#peek-title').textContent=entryTitle(entry);
   /* One quiet line under the name: the file for linked documents, then the facts the record states. */
@@ -172,6 +172,10 @@ function renderPeek(){
   /* Code blocks get a Copy button. */
   for(const pre of content.querySelectorAll('.prose pre')){const b=document.createElement('button');b.type='button';b.className='copy';b.dataset.copy=pre.textContent.trim();b.setAttribute('aria-label','Copy code');b.textContent='Copy';pre.classList.add('has-copy');pre.append(b)}
   /* Diagrams and repository images: drawn and loaded after the content is in place. */
+  if(savedMedia)content.querySelectorAll(readerMedia).forEach((slot,i)=>{
+    const ready=savedMedia[i];
+    if(ready)slot.replaceWith(ready);
+  });
   HorsemenMedia.hydrate(content,{links:r.connections||[],loadImage:imageURL});
   /* The full document is one click away from an overview that is not already the document. */
   if(peekMode==='overview'&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
@@ -181,7 +185,7 @@ function renderPeek(){
 }
 // Keep a snapshot for this visit so changing reader modes does not clear its markers.
 let dailyVisit=null;
-$('#peek').addEventListener('close',()=>{dailyVisit=null});
+$('#peek').addEventListener('close',()=>{dailyVisit=null;for(const entry of peekTrail)delete entry.place});
 function markNewChanges(content){
   const project=projects[current];
   const key='horsemen-daily-seen:'+JSON.stringify([project.repo||project.id,project.root||'']);
@@ -304,13 +308,21 @@ $('#peek').addEventListener('keydown',e=>{
   if(peekTrail.length===1)stepRecord(prev?-1:1);
 });
 // A visit lasts only while this reader trail is open.
-const readerLinks='#peek-records button,#peek-content .connection-card,#peek-content a';
+const readerMedia='figure.diagram,.md-image';
+const readerTheme=()=>[root.dataset.style,root.dataset.mode,root.dataset.theme].join('/');
+function matchingReaderLinks(selector,key){
+  return $$(selector).filter(el=>(el.dataset.connection||el.href||el.title)===key);
+}
 function returnToDocument(index){
   peekRequest++;
   peekTrail.length=index+1;
   const place=peekTrail[index].place;
   peekMode=place?.mode||'overview';
-  renderPeek();
+  if(place&&place.theme!==readerTheme()){
+    for(const node of place.media)if(node?.matches('figure.diagram[data-state=drawn]'))delete node.dataset.state;
+  }
+  renderPeek(place?.media);
+  delete peekTrail[index].place;
   const content=$('#peek-content'),area=$('.peek-content');
   if(place){
     const page=content.querySelectorAll('.reader-page')[place.page];
@@ -321,7 +333,7 @@ function returnToDocument(index){
     area.scrollTo({top:place.scroll,behavior:'instant'});
     sizeOutline();markOutline();
   }
-  const target=place&&$$(readerLinks)[place.linkIndex];
+  const target=place&&matchingReaderLinks(place.selector,place.key)[place.occurrence];
   (target?.getClientRects().length?target:area).focus({preventScroll:true});
 }
 async function openConnection(link,parentId,trigger){
@@ -330,9 +342,14 @@ async function openConnection(link,parentId,trigger){
   const entry={key:existing?.[0]||'document',record:existing?.[1]||{name:link.title,error:link.kind==='document'?'Loading linked document…':null},link,nodeId};
   if(trigger&&peekTrail.length){
     const content=$('#peek-content');
-    peekTrail.at(-1).place={mode:peekMode,page:content.querySelector('.reader-pages select')?.selectedIndex,
+    const selector=trigger.matches('a')?'#peek-content a':trigger.matches('.connection-card')?'#peek-content .connection-card':'#peek-records button';
+    const key=trigger.dataset.connection||trigger.href||trigger.title;
+    const media=[...content.querySelectorAll(readerMedia)].map(el=>
+      ['shown','drawn','error'].includes(el.dataset.state)?el:null);
+    peekTrail.at(-1).place={media,theme:readerTheme(),selector,key,occurrence:matchingReaderLinks(selector,key).indexOf(trigger),mode:peekMode,page:content.querySelector('.reader-pages select')?.selectedIndex,
       folds:[...content.querySelectorAll('details')].map(fold=>fold.open),
-      scroll:$('.peek-content').scrollTop,linkIndex:$$(readerLinks).indexOf(trigger)};
+      scroll:$('.peek-content').scrollTop};
+    for(const el of media)el?.remove();
   }
   peekTrail.push(entry);peekMode='overview';const version=++peekRequest,projectVersion=request;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();
   if(existing||link.kind!=='document')return;
