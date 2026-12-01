@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Scan operator priorities on Home, see component connections on the Anatomy canvas, search record headings with Jump, and continue to the next named page at the end of a passage. [PR #60](https://github.com/forsvn-labs/horsemen/pull/60).
+
 - Follow a related file and use Back or a breadcrumb to resume reading where you left off. Phone page controls now fit on one row. [PR #59](https://github.com/forsvn-labs/horsemen/pull/59).
 
 - Jump opens faster in large workspaces. Press Arrow Up from the first result to reach the last without loading the full list. Search across all results, use Clear to start again, or tap Close on a phone. [PR #58](https://github.com/forsvn-labs/horsemen/pull/58).
