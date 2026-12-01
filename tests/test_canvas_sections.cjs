@@ -169,3 +169,6 @@ console.log('PASS: generated canvas rules (parsing, IDs, layout, card text, link
   assert.match(sections.cardHTML(board.nodes[0]),/system-route/);
 }
 assert.deepEqual(require('../web/previews.js').views.flow('flowchart LR\nA[Browser]\nA --> B --> C\nB[Reader]'),[['Browser','Reader'],['Reader','C']]);
+assert.deepEqual(require('../web/previews.js').views.flow(
+  'flowchart LR\nA[Browser] --> B[Reader]\nA -- sends request --> B\nB -.->|loads| C[Store]\nC ==>|reads| A'
+),[['Browser','Reader'],['Reader','Store'],['Store','Browser']]);
