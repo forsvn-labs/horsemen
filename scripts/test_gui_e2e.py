@@ -250,6 +250,7 @@ try:
     assert 'Why we exist' in browser('get','text','.reader-continue')
     bars='JSON.stringify([".reader-pages",".pager"].map(s=>document.querySelector(s).getBoundingClientRect().top))'
     browser('eval', 'document.querySelector(".reader-page:not([hidden])").style.minHeight="1800px"')
+    browser('wait','--fn','document.querySelector("#peek").getAnimations().every(a=>a.playState === "finished")')
     positions=value(bars)
     browser('eval','document.querySelector(".peek-content").scrollTo({top:500,behavior:"instant"})')
     assert value('document.querySelector(".peek-content").scrollTop')>=500 and value(bars)==positions, 'Both navigation bars stay in place while reading'
