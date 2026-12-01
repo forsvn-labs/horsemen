@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+
+- Browse themes with the arrow keys. The gallery uses the current theme’s fonts until you select another theme. Escape closes Jump after a search. [PR #56](https://github.com/forsvn-labs/horsemen/pull/56).
+
 ## 2026-11-28
 
 - Open Anatomy to read how the system works and how to test it. The old Structure commands and viewer links still work. [PR #53](https://github.com/forsvn-labs/horsemen/pull/53).
