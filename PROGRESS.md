@@ -13,6 +13,8 @@ The `horsemen-editor` app is retired: GitHub deleted it on 2026-12-02 (the API r
 
 ## Shipped
 
+- **Record dates across time zones** (2026-12-02): `horsemen check` accepts a record dated today in any time zone. A date that no time zone has reached is still an error. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63), with a [regression test](tests/test_record_dates.py) on the CI clock.
+
 - **One GitHub sign-in** (2026-12-02): One GitHub App signs you in for both reading and saving canvases. Installations approve Contents read and write once; there is no second editor app to install. Live on horsemen.forsvn.com.
 
 - **Reader alignment** (2026-12-01): Page controls and text keep their positions when you move between records with different metadata or related files. Arrow keys scroll a long subtitle while it has focus. Live on horsemen.forsvn.com.
@@ -32,8 +34,6 @@ The `horsemen-editor` app is retired: GitHub deleted it on 2026-12-02 (the API r
 - **Anatomy record** (2026-11-28): Open Anatomy for the system map and verification steps. Older Structure commands and viewer links remain compatible. Live on horsemen.forsvn.com.
 
 ## In progress
-
-- **Record dates across time zones** (started 2026-12-02): `horsemen check` accepts a record dated today in any time zone. Before the fix, a PROGRESS update dated in UTC+7 failed CI on a UTC runner. A [regression test](tests/test_record_dates.py) covers the CI clock.
 
 - **Stack evidence** (started 2026-11-28): Make Anatomy show the declared direct dependencies and verified versions instead of broad layers alone. Full checks compare documented JavaScript rows against tracked manifests and supported lockfiles; people still verify operational tools and live services. No hosted deployment or global skill refresh is part of this change.
 
