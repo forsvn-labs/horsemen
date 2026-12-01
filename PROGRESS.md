@@ -11,7 +11,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 
 ## Shipped
 
-- **Workspace navigation** (2026-12-01): Jump opens large result lists in batches. Search, clear the field, or close it on a phone. Live on horsemen.forsvn.com.
+- **Workspace navigation** (2026-12-01): Jump opens large result lists in batches. Arrow Up reaches the last result in one batch. Search, clear the field, or close it on a phone. Live on horsemen.forsvn.com.
 
 - **Reading workspace** (2026-12-01): The reader lists related files and offers column and tab settings. Canvas drags pan at the edge. The hosted account menu can switch GitHub identities. Live on horsemen.forsvn.com.
 
@@ -30,6 +30,7 @@ Next action: Use Daily changes and the canvas editor on real projects and note w
 | Item | Evidence |
 | --- | --- |
 | Workspace navigation | [PR #58](https://github.com/forsvn-labs/horsemen/pull/58), deployed commit `e1d2c27`, Worker `14628a1e-2f1c-4be0-b353-a391da11b024`. In the public workspace, Jump first mounted 16 of 41 results. Clear, keyboard wraparound, opening Vision, and Close at 390 px passed. [Local performance measurements](docs/product/design-audit.md#jump-and-the-project-switcher--2026-12-01). |
+| Reverse navigation | Deployed commit [8acf4c4](https://github.com/forsvn-labs/horsemen/commit/8acf4c4), Worker `8af09aae-7474-413e-965a-0ae5b4c9a236`. On the public workspace, Arrow Up mounted 16 of 41 results. Arrow Down returned to the first result and scrolling reached the preceding batch. Verified at 1440 px and 390 px. |
 | Reading workspace | [PR #57](https://github.com/forsvn-labs/horsemen/pull/57), Worker version `9691f7c7-e3f6-44c6-a5a0-703fcf5f76c6`. Live checks covered linked files, saved reader settings, backdrop dismissal, edge panning and cancel, phone width, and the GitHub chooser redirect. The full identity switch used a fictional provider. [Viewer guide](web/README.md), [local browser checks](scripts/test_gui_e2e.py), and [two-account browser check](scripts/test_hosted_e2e.py). |
 | Theme picker | [PR #56](https://github.com/forsvn-labs/horsemen/pull/56), Worker version `0629e16f-e1d9-410d-a26b-f123d7924cf1`. The public workspace passed checks for font requests, keyboard selection, and closing Jump at phone width. [Browser checks](scripts/test_gui_e2e.py) and [before and after measurements](docs/product/design-audit.md). |
 | Stack evidence | [Checker](horsemen/scripts/horsemen_core/stack_inventory.py) and [coverage tests](tests/test_stack_inventory.py). |
