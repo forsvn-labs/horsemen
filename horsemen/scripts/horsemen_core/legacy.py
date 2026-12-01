@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import unquote
 from pathlib import Path
 
@@ -69,6 +69,15 @@ CACHE_VERSION = 1
 
 def today():
     return os.environ.get("HORSEMEN_TODAY") or date.today().isoformat()
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def latest_date():
+    """The latest date anywhere now (UTC+14). A date after it is in the future for every author."""
+    return os.environ.get("HORSEMEN_TODAY") or (utc_now() + timedelta(hours=14)).date().isoformat()
 
 
 def read(path):
@@ -297,7 +306,7 @@ def check_progress(text, add):
     updated = re.search(rf"(?m)^\**Updated:?\**:?\s*({DATE})", snapshot)
     if not updated:
         add("error", "progress-updated-missing", "PROGRESS.md", "No `Updated: YYYY-MM-DD` line at the top.")
-    elif updated.group(1) > today():
+    elif updated.group(1) > latest_date():
         add("error", "progress-updated-future", "PROGRESS.md", f"Updated date {updated.group(1)} is in the future.")
     check_details(text, add)
     history = historical_ships(text)
@@ -306,7 +315,7 @@ def check_progress(text, add):
             add('error','progress-history-no-evidence','PROGRESS.md',
                 'Historical ship '+item.get('shipped','Unnamed')+' needs a delivery proof link or dated owner confirmation.')
         when=item.get('date','')
-        if re.fullmatch(DATE,when) and when > today():
+        if re.fullmatch(DATE,when) and when > latest_date():
             add('error','progress-history-future','PROGRESS.md','A historical ship is dated in the future.')
     found, rows, unnamed = bullet_items(snapshot)
     header, legacy = None, False
@@ -353,7 +362,7 @@ def check_progress(text, add):
         if header is not None and state == "shipped" and re.fullmatch(DATE, row["date"]) and row["date"] < stale_before:
             add("warning", "shipped-row-stale", "PROGRESS.md",
                 f"Shipped row \"{row['item'][:60]}\" is older than 14 days. Remove it; the log and CHANGELOG keep it.")
-        if row["date"] and re.fullmatch(DATE, row["date"]) and row["date"] > today() and state in {"shipped", "ready to ship"}:
+        if row["date"] and re.fullmatch(DATE, row["date"]) and row["date"] > latest_date() and state in {"shipped", "ready to ship"}:
             add("error", "progress-row-future", "PROGRESS.md", f"Row \"{row['item'][:60]}\" is dated in the future.")
     shipped_count = len([r for r in rows if norm_state(r["state"]) in SHIPPED])
     if found and shipped_count > SHIPPED_LIST_LIMIT:
@@ -368,7 +377,7 @@ def check_progress(text, add):
         add("warning", "log-duplicate", "PROGRESS.md", "A log date appears twice. Merge the entries.")
     if any(a < b for a, b in zip(dates, dates[1:])):
         add("warning", "log-order", "PROGRESS.md", "Log dates are not newest first.")
-    future = [d for d in dates if d > today()]
+    future = [d for d in dates if d > latest_date()]
     if future:
         add("warning", "log-future", "PROGRESS.md", f"Log date {future[0]} is in the future.")
     if len(dates) > LOG_LIMIT:
@@ -675,7 +684,7 @@ def check(root, top=None, fast=False, only=None, selected_text=None):
     if changelog is not None:
         for heading in re.findall(r"(?m)^##\s+(.*)$", changelog):
             for found in re.findall(DATE, heading):
-                if found > today():
+                if found > latest_date():
                     add("error", "changelog-future-date", "CHANGELOG.md", f"Entry dated {found} is in the future.")
             if "unreleased" in heading.lower():
                 add("warning", "changelog-planned-words", "CHANGELOG.md", "Unreleased section. Unshipped work belongs in PROGRESS.")
