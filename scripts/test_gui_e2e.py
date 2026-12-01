@@ -456,7 +456,7 @@ try:
     browser('wait','--fn','document.querySelector("[data-copy]").textContent === "Copied" || !document.querySelector("#toast").hidden')
     browser('press','Escape')
     browser('click','[data-artifact="vision"]');browser('wait','#peek[open]')
-    assert not value('document.querySelector("#peek-records").children.length'), 'A file with no links does not repeat the project list'
+    assert value('document.querySelector("#peek-records").textContent==="No related files" && !document.querySelector("#peek-records button")'), 'A file with no links does not repeat the project list'
     standard_width=value('document.querySelector("#peek-content").getBoundingClientRect().width')
     browser('click','#peek-more');browser('click','[data-reading-align="right"]')
     assert value('Math.abs(document.querySelector(".peek-content").getBoundingClientRect().right-document.querySelector("#peek-content").getBoundingClientRect().right)<2'), 'Right aligns the reading column'
