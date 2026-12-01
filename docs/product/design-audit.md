@@ -265,12 +265,15 @@ Detector findings (`impeccable detect` on `web/style.css` and
 - *Cream palette*, Engraved Bone: from before this change. Bone paper is the
   owner's chosen identity.
 
+December 1 follow-up: the gallery and Jump previews now use the active theme’s
+type. In a fresh local browser on the default theme, opening the gallery
+went from seven extra font requests (187,704 bytes) to zero. Arrow keys
+now follow rows and columns in the gallery.
+
 Open items:
 
 | # | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
-| 1 | P2 | The gallery loads the preview fonts of every theme the first time it opens (about 268 KB, then cached). | If this matters on slow links, draw previews in the active theme's fonts and show only colour and shape. |
-| 2 | P3 | Arrow keys move through the gallery in reading order, not by row and column. | Add 2-D arrow movement in `web/app.js` menu keys. |
 | 3 | P3 | The search field clear button in Jump keeps the browser's blue colour in every theme. | Style `::-webkit-search-cancel-button` from tokens. |
 | 4 | P3 | Terminal uses monospace as its identity. Impeccable's craft floor calls that a costume on working screens; the owner's brief asked for it. | Keep it as an option, not a default. |
 

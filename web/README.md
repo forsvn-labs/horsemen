@@ -368,7 +368,8 @@ labels only. Names and icons carry the same meaning without colour.
 ### Themes
 
 Open the account menu or Jump (Ctrl/Cmd + K) to choose a theme. Each tile
-shows a small card and a line of text in that theme's own fonts and colours.
+shows the theme’s colours, borders, and card shape. Use the arrow keys to move
+between tiles. Select a tile to see its fonts in the workspace.
 A theme applies at once. The browser saves it and applies it before first
 paint, so the page does not flash. Each theme sets its own fonts, corner
 radius, borders, shadows, spacing, canvas, accent, and focus ring.
