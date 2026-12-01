@@ -9,7 +9,7 @@ Updated: 2026-12-01 · Stage: live · Health: On track
 
 Next action: Use Daily changes and the canvas editor on real projects and note what to improve; the open audit items are in docs/product/design-audit.md. Still note which you open first: the canvas of a record or its reading view.
 
-The single GitHub App migration in [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) is on main but not active. The live Worker runs with `GITHUB_APP_MODE=legacy` because the `horsemen-viewer` installation on `forsvn-labs` still has Contents read only. To activate: approve Contents read and write on that app and its installation, run `cd worker && bunx wrangler deploy` (which uses `single` from `wrangler.jsonc`), then do one live canvas save before retiring the editor app. Until then, deploy with `--var GITHUB_APP_MODE:legacy`.
+The single GitHub App migration in [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) is live: Worker `c0baaec8-6011-40bd-b820-5c70d2922ebc` runs with `GITHUB_APP_MODE=single`, and the sign-in page shows "One GitHub sign-in". The `horsemen-viewer` app and its `forsvn-labs` installation have Contents read and write (checked with the GitHub API on 2026-12-02). Still open: one live canvas save in the fictional test repository `hungv47/horsemen-canvas-test`, after the owner accepts the new permission on any personal-account installation. Keep the `horsemen-editor` app until that save succeeds.
 
 ## Shipped
 
