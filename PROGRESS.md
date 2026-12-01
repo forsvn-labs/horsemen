@@ -9,6 +9,8 @@ Updated: 2026-12-01 · Stage: live · Health: On track
 
 Next action: Use Daily changes and the canvas editor on real projects and note what to improve; the open audit items are in docs/product/design-audit.md. Still note which you open first: the canvas of a record or its reading view.
 
+The single GitHub App migration in [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) needs a live canvas save after the installation owner approves Contents read and write access.
+
 ## Shipped
 
 - **Reader and canvas controls** (2026-12-01): A click opens a readable card. Page and record controls stay in place while the document scrolls. Related files show a loading indicator and reuse the loaded copy on return. Live on horsemen.forsvn.com.
