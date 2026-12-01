@@ -348,7 +348,7 @@ branch.
   documents open in the reader; a legacy Tech stack still has its compact table.
 - Dates show as relative time, such as "2 days ago". Hover shows the exact
   date. Each item has a small link to its source line (`L12`).
-- **Related files** lists repository files linked from the open file. Opening a linked file updates the list. **In this record** appears only for long
+- **Related files** lists repository files linked from the open file. Opening a linked file updates the list. On desktop the sidebar keeps its width even when a file has no links. **In this record** appears only for long
   records. The path above the page appears when you open a linked document;
   each step returns to the page, folded headings, and scroll position you left. Back also returns keyboard focus to the link. This history lasts until the reader closes. Use **Previous page** and **Next page** inside a document. At the end of a page, choose **Next page** to continue at the start of the named section. The separate record buttons at the bottom name the destination. Arrow keys turn pages in a paged document
   and switch records in its overview.

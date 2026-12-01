@@ -242,6 +242,18 @@ try:
     assert value('JSON.stringify([document.querySelector("#workspace-pop").hidden,document.activeElement.id])')==[True,'workspace-toggle'], 'Escape closes the project list and keeps focus on the switcher'
     browser('click','[data-artifact="vision"]');browser('wait','#peek[open]')
     assert value('document.querySelector("#peek-content").dataset.mode === "document"'), 'New readers open a paged document'
+    def reader_bounds():
+        browser('wait','--fn','document.querySelector("#peek").getAnimations().every(a=>a.playState==="finished")')
+        return value('JSON.stringify([".reader-toolbar",".pager","#peek-content"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width)]}))')
+    vision_bounds=reader_bounds()
+    browser('screenshot',str(args.output/'vision-frame.png'))
+    browser('click','#peek-next')
+    assert reader_bounds()==vision_bounds, 'Switching from Vision to Progress keeps the controls and text aligned'
+    select_record('brain')
+    assert value('document.querySelectorAll("#peek-records button").length')>0
+    assert reader_bounds()==vision_bounds, 'A sidebar with related files keeps the same reading column as an empty sidebar'
+    browser('click','#peek-prev');browser('click','#peek-prev')
+
     browser('click','.mode-bar [data-peek-mode="overview"]')
     assert 'Help small teams' in browser('get','text','#peek-content')
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Vision', 'The record view names the record'

@@ -300,7 +300,12 @@ function renderPeekNav(){
     button.onclick=()=>openConnection(link,entry.nodeId,button);
     list.append(button);
   }
-  list.parentElement.hidden=!list.children.length;
+  if(!list.children.length){
+    const empty=document.createElement('p');
+    empty.className='related-empty';
+    empty.textContent=entry?.loading?'Loading…':'No related files';
+    list.append(empty);
+  }
   const order=readable(),at=order.indexOf(root);
   for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden){b.querySelector('small').textContent=delta<0?'Previous record':'Next record';b.querySelector('strong').textContent=titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}}
   const outline=$('#peek-outline');outline.replaceChildren();

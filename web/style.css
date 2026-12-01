@@ -505,7 +505,9 @@ dialog{color:var(--ink)}
 .peek-kind .icon{width:20px;height:20px}
 .peek-name{flex:1;min-width:0}
 #peek-title{margin:0;font:var(--display-weight) var(--fs-m)/1.2 var(--display);letter-spacing:var(--display-track);text-transform:var(--display-case);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#peek-sub{display:flex;flex-wrap:wrap;gap:0 14px;margin:2px 0 0;font-size:.8125rem;color:var(--ink-2)}
+.peek-name:has(#peek-sub[hidden])::after{content:"";display:block;height:1.3rem;margin-top:2px}
+#peek-sub{display:flex;height:1.3rem;line-height:1.3rem;overflow-x:auto;scrollbar-width:none;white-space:nowrap;gap:0 14px;margin:2px 0 0;font-size:.8125rem;color:var(--ink-2)}
+#peek-sub span{flex:none}
 #peek-sub .path{font:400 var(--fs-s)/1.6 var(--mono)}
 .peek-actions{display:flex;align-items:center;gap:2px}
 .peek-actions .share-record span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -936,8 +938,7 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 :root[data-reading-align=left] :is(#peek-content,#source-content,.peek-meta,.pager){margin-inline:0 auto}
 :root[data-reading-align=right] :is(#peek-content,#source-content,.peek-meta,.pager){margin-inline:auto 0}
 .peek-record{overflow-wrap:anywhere}
-.peek-body:has(.peek-nav>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){grid-template-columns:minmax(0,1fr)}
-.peek-nav:has(>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){display:none}
+.related-empty{margin:0 10px;color:var(--ink-2);font-size:.8125rem}
 @media(min-width:641px){
   :root:not([data-workspace-tabs=top]) .rail-bottom{margin-top:auto}
   :root[data-workspace-tabs=top] .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -957,13 +958,11 @@ time[title]{text-decoration:underline dotted var(--line-strong);text-underline-o
 #peek-menu .reading-options .icon{display:none}
 #peek-menu{width:min(290px,calc(100vw - 24px));right:10px}
 :root[data-workspace-tabs=top] .peek-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-:root[data-workspace-tabs=top] .peek-nav{display:flex;gap:4px;overflow:auto;max-height:25dvh;border-right:0;border-bottom:var(--bw) var(--bs) var(--line);padding:6px 12px}
-:root[data-workspace-tabs=top] .peek-nav nav{display:flex;align-items:center;gap:8px}
+:root[data-workspace-tabs=top] .peek-nav{display:flex;flex-direction:row;align-items:center;gap:12px;overflow-x:auto;height:3rem;white-space:nowrap;border-right:0;border-bottom:var(--bw) var(--bs) var(--line);padding:6px 12px}
+:root[data-workspace-tabs=top] .peek-nav nav{flex:none;display:flex;align-items:center;gap:8px}
 :root[data-workspace-tabs=top] .peek-nav .navlabel{margin:0;flex:none}
 :root[data-workspace-tabs=top] :is(#peek-records,#peek-outline){display:flex;gap:4px}
 :root[data-workspace-tabs=top] .peek-nav button{width:auto;white-space:nowrap}
-:root[data-workspace-tabs=top] .peek-nav:has(>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){display:none}
-:root[data-workspace-tabs=top] .peek-body:has(.peek-nav>nav:first-child[hidden]):has(#peek-outline-nav[hidden]){grid-template-rows:minmax(0,1fr)}
 
 /* Only the document scrolls. Page and record controls keep their screen positions. */
 .reader-frame{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;overflow:hidden}
