@@ -1234,8 +1234,10 @@ def scenario_pointer(env):
     write(root, {"PROGRESS.md": progress(extra=f"\nGates: {gate}\n")})
     text = pointer(env, root)
     record("PT1 the pointer is 700 characters or less", 0 < len(text) <= POINTER_LIMIT, f"{len(text)}: {text}")
+    root_label = str(root) if len(str(root)) <= 100 else "…" + str(root)[-99:]
     record("PT1 the pointer names the root, the records, and the next action",
-           str(root) in text and all(name in text for name in ("VISION.md", "BRAIN.md", "PROGRESS.md", "STRUCTURE.md"))
+           text.startswith(f"Horsemen records for {root_label}: ")
+           and all(name in text for name in ("VISION.md", "BRAIN.md", "PROGRESS.md", "STRUCTURE.md"))
            and "Next action: Hung finishes the editor." in text, text)
     record("PT1 the pointer names the read tool and the show command", "`read`" in text and "horsemen show" in text, text)
     record("PT1 the pointer does not inject the snapshot", "Consultants can write notes" not in text and "| Item | Evidence |" not in text, text)
@@ -1278,6 +1280,7 @@ def scenario_pointer(env):
     files["VISION.md"] = VISION.replace("Confirmed: 2026-10-20", "Confirmed: unconfirmed")
     write(big, files)
     text = pointer(env, big)
+    record("PT5 a long root shows its last 99 characters", text.startswith(f"Horsemen records for …{str(big)[-99:]}: "), text)
     record("PT5 the pointer stays in 700 characters with a long path, 20 canvases, a long next action, and many problems",
            0 < len(text) <= POINTER_LIMIT, f"{len(text)}: {text}")
     record("PT5 a full pointer keeps the gates, the read line, and all four record names",
