@@ -47,7 +47,16 @@
     if(id==='engraved'){const palette=resolve(saved.theme,saved.prefersDark);return {style:id,theme:palette,mode:themes.find(t=>t.id===palette).scheme}}
     return {style:id,theme:null,mode:resolveMode(id,saved.mode,saved.prefersDark)};
   }
-  const api={styles,themes,resolve,resolveStyle,resolveMode,preloads,attributes};
+  // Return the next tile, or an adjacent index outside the gallery at its top or bottom.
+  function galleryStep(index,key,count){
+    const column=index%2;
+    if(key==='ArrowLeft')return index-column;
+    if(key==='ArrowRight')return Math.min(index-column+1,count-1);
+    if(key==='ArrowUp')return Math.max(-1,index-2);
+    const nextRow=index-column+2;
+    return nextRow>=count?count:Math.min(nextRow+column,count-1);
+  }
+  const api={galleryStep,styles,themes,resolve,resolveStyle,resolveMode,preloads,attributes};
   if(typeof module!=='undefined'){module.exports=api;return}
   root.HorsemenThemes=api;
   const html=document.documentElement,read=key=>{try{return localStorage.getItem(key)}catch{return null}};

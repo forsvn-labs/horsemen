@@ -13,11 +13,11 @@ import subprocess
 import threading
 import time
 from urllib.parse import parse_qs, quote, urlsplit
-from .legacy import sections
+from .legacy import anatomy_conflict, is_anatomy_pointer, sections
 from .gui_links import canvas_links, connections
 
 FILES = {'vision': 'VISION.md', 'progress': 'PROGRESS.md', 'brain': 'BRAIN.md',
-         'structure': 'STRUCTURE.md', 'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'techstack': 'TECHSTACK.md'}
+         'structure': 'ANATOMY.md', 'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'design-doc': 'DESIGN.md', 'techstack': 'TECHSTACK.md'}
 EXCLUDED = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor'}
 MAX_FILE = 512 * 1024
 
@@ -123,7 +123,7 @@ def gh_json(path, paginate=False):
     return data
 
 def discover_roots(entries):
-    reverse = {v:k for k,v in FILES.items()}; reverse['STATUS.md'] = 'progress'
+    reverse = {v:k for k,v in FILES.items()}; reverse['STATUS.md'] = 'progress'; reverse['STRUCTURE.md'] = 'structure'
     roots = {}
     for entry in entries:
         path = PurePosixPath(entry['path'])
@@ -133,7 +133,13 @@ def discover_roots(entries):
         files = roots.setdefault(root, {})
         key = reverse[path.name]
         if key == 'progress' and key in files and path.name == 'STATUS.md': continue
-        files[key] = {k:entry.get(k) for k in ('path','sha','size')}
+        info = {k:entry.get(k) for k in ('path','sha','size')}
+        if key == 'structure' and key in files:
+            if path.name == 'STRUCTURE.md':
+                files[key]['legacy'] = info
+                continue
+            info['legacy'] = files[key]
+        files[key] = info
     return {root:files for root,files in roots.items()
             if len(set(files) & {'vision','progress','brain','structure'}) >= 2
             and ('vision' in files or 'progress' in files)}
@@ -239,6 +245,16 @@ class GitHubReader:
             content = base64.b64decode(encoded, validate=True)
             if len(content) > MAX_FILE: raise ProviderError('Record exceeds the size limit.', 413)
             text = content.decode('utf-8-sig')
+            if key == 'structure':
+                if name == 'STRUCTURE.md' and is_anatomy_pointer(text):
+                    raise ProviderError('ANATOMY.md is missing; STRUCTURE.md is only a pointer.')
+                old = file.get('legacy')
+                if old and old['sha'] != file['sha']:
+                    previous = self.load_record({**project, 'files': {'legacy': old}}, 'legacy', 'STRUCTURE.md')
+                    if 'error' in previous:
+                        raise ProviderError('Could not verify legacy STRUCTURE.md.')
+                    if anatomy_conflict(text, previous['content']):
+                        raise ProviderError('ANATOMY.md and STRUCTURE.md differ. Reconcile them before using the record.')
             rec.update(content=text, sections=dict(sections(text)), connections=connections(text,path,project["repo"],project["revision"]))
         except ProviderError as error: rec['error'] = str(error)
         except (ValueError, UnicodeError, KeyError): rec['error'] = 'Record could not be decoded as UTF-8 Markdown.'
@@ -408,7 +424,7 @@ ASSET_TYPES={'.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.t
 
 # Repository images show as blob: URLs. Script stays same-origin only, with no eval.
 # frame-src: the players that a canvas link card loads after a click (web/canvas-embeds.js has the same list).
-PAGE_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://www.figma.com https://docs.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+PAGE_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: https:; media-src https:; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://www.figma.com https://docs.google.com https://drive.google.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 # Image bytes never run as a document, even an SVG opened on its own.
 IMAGE_CSP="default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
@@ -442,6 +458,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200,image['bytes'],image['type'],IMAGE_CSP)
             if path=='/api/table':
                 return self.respond(200,self.server.state.load_table(query.get('id',[''])[0],query.get('link',[''])[0]))
+            if path=='/api/issue':
+                from .issue_preview import issue_preview
+                return self.respond(200, issue_preview(query.get('url', [''])[0]))
             if path=='/api/pr':
                 project=self.server.state.project(query.get('project',[''])[0])
                 generation=self.server.state.generation

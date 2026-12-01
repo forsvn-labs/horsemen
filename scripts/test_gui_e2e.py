@@ -86,6 +86,12 @@ def value(code):
     result=json.loads(browser('eval',code))
     return json.loads(result) if isinstance(result,str) else result
 
+def select_record(key):
+    for _ in range(10):
+        if value('JSON.stringify(document.querySelector("#peek").dataset.kind)')==key:return
+        browser('click','#peek-next')
+    raise AssertionError('Could not reach '+key)
+
 def location_ends(browser,tail):
     return json.loads(browser('eval','location.hash')).endswith(tail)
 
@@ -112,7 +118,46 @@ try:
     assert value('JSON.stringify(document.querySelectorAll(".topbar button,.topbar a").length)')<=3, 'The header has at most three actions'
     assert value('JSON.stringify(document.querySelector(".project-search").hidden)') is True, 'Project search appears only for long lists'
     assert value('JSON.stringify(!document.body.innerText.match(/Conquest|Famine|Campaign|pinned/))') is True, 'Cards carry no rider lore or Git jargon'
+    assert value('document.querySelectorAll("#projects [data-project]").length')==0, 'Closed project switcher builds no project buttons during scan'
+    browser('eval','document.fonts.ready.then(()=>performance.clearResourceTimings())')
+    browser('click','#menu-toggle')
+    browser('eval','document.querySelector(".theme-preview").offsetWidth;document.fonts.ready.then(()=>true)')
+    assert value('performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".woff2")).length')==0, 'Opening the theme gallery fetches no extra fonts'
+    browser('press','ArrowDown')
+    assert value('JSON.stringify(document.activeElement.dataset.styleChoice)')=='editorial', 'Down keeps the gallery column'
+    browser('press','Escape')
+    browser('press','Control+k');browser('fill','#palette-input','theme')
+    browser('eval','document.querySelector(".theme-chip").offsetWidth;document.fonts.ready.then(()=>true)')
+    assert value('performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".woff2")).length')==0, 'Theme search fetches no extra fonts'
+    browser('fill','#palette-input','not-a-real-project')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length')==0
+    assert not value('document.querySelector("#palette-input").hasAttribute("aria-activedescendant")')
+    browser('click','#palette-clear')
+    assert value('document.activeElement.id==="palette-input" && document.querySelector("#palette-input").value===""')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length') < value('paletteShown.length'), 'Jump mounts the first group of results on demand'
+    browser('press','ArrowUp')
+    assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant") === "palette-option-"+(paletteShown.length-1)'), 'Up wraps to the last result, including deferred items'
+    assert value('resultList.querySelectorAll("[role=option]").length')<=16, 'Wrapping backwards mounts only the last batch'
+    browser('press','ArrowDown')
+    assert value('document.querySelector("#palette-input").getAttribute("aria-activedescendant")==="palette-option-0"')
+    browser('press','ArrowUp')
+    browser('eval','resultList.scrollTop=0')
+    browser('wait','--fn','document.querySelectorAll("#palette-list [role=option]").length>16')
+    assert value('JSON.stringify([...resultList.querySelectorAll("[role=option]")].map(row=>Number(row.dataset.index)).every((index,i,rows)=>!i||index===rows[i-1]+1))'), 'Reverse scrolling loads consecutive earlier results'
+    browser('eval','for(let i=0;i<18;i++)jumpInput.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}))')
+    assert value('jumpInput.getAttribute("aria-activedescendant")==="palette-option-"+(paletteShown.length-19)'), 'Keyboard navigation crosses the last batch boundary'
+    browser('fill','#palette-input','theme');browser('press','Escape')
+    assert not value('document.querySelector("#palette").open'), 'Escape closes Jump with a search term'
+
+    browser('press','Control+k');browser('fill','#palette-input','progress technical details')
+    assert value('document.querySelectorAll("#palette-list [role=option]").length')==2, 'Jump finds both nested headings with the same name'
+    browser('screenshot',str(args.output/'jump-sections.png'))
+    browser('press','ArrowDown');browser('press','Enter')
+    assert value('sectionAnchor?.el.textContent==="Technical details" && sectionAnchor.el.closest("details")?.open'), 'Jump reveals the exact nested heading'
+    assert value('sectionAnchor.el.closest(".reader-page").textContent.includes("Walkthrough")'), 'The historical result goes to the historical page'
+    browser('press','Escape')
     browser('click','[data-artifact="vision"]')
+    browser('wait','#peek[open]');browser('press','Escape')
     original_position=value('JSON.stringify(position("brain"))')
     browser('click','[data-card-toggle="brain"]')
     assert browser('get','attr','[data-card-toggle="brain"]','aria-expanded').strip()=='true'
@@ -125,9 +170,9 @@ try:
     assert browser('eval','document.querySelector("[data-card-toggle]").closest("[data-artifact]") === null').strip()=='true', 'Controls are not nested inside card buttons'
 
     browser('click','[data-artifact="vision"]')
-    assert browser('eval','document.querySelector("#peek").open').strip()=='false', 'Single click selects without opening'
+    assert browser('eval','document.querySelector("#peek").open').strip()=='true', 'Single click opens a card'
     assert browser('eval','selected.has("vision")').strip()=='true'
-    browser('press','Enter');browser('wait','#peek[open]');browser('press','Escape')
+    browser('press','Escape');browser('press','Enter');browser('wait','#peek[open]');browser('press','Escape')
 
     boxes=value('JSON.stringify(["vision","progress"].map(id=>{const r=document.querySelector(`[data-artifact=${id}]`).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}))')
     drag_points((min(b['x'] for b in boxes)-10,min(b['y'] for b in boxes)-10),(max(b['x']+b['w'] for b in boxes)+10,max(b['y']+b['h'] for b in boxes)+10))
@@ -158,13 +203,25 @@ try:
     drag_points((box['x']+40,box['y']+40),(box['x']+60,box['y']+60))
     browser('eval','document.querySelector("[data-artifact=vision]").dispatchEvent(new KeyboardEvent("keyup",{key:" ",code:"Space",bubbles:true}))')
     assert value('JSON.stringify(position("vision"))')==before and value('camera.x')>camera_before['x'], 'Space pans even when an artifact has focus'
+    browser('click','[data-card-toggle=brain]');browser('wait','.wires path')
     browser('click','#fit')
     box=value('JSON.stringify((()=>{const r=document.querySelector("[data-artifact=vision]").getBoundingClientRect();return {x:r.x,y:r.y}})())')
     browser('mouse','move',str(round(box['x']+40)),str(round(box['y']+40)));browser('mouse','down','left')
     browser('mouse','move',str(round(box['x']+80)),str(round(box['y']+70)))
     assert value('JSON.stringify(position("vision"))')!=before
+    browser('eval','renderPositions()')
+    browser('mouse','move',str(round(box['x']+100)),str(round(box['y']+80)))
+    browser('eval','new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))')
+    assert value('(()=>{const r=cardOf("vision").getBoundingClientRect(),w=world.getBoundingClientRect(),p=position("vision");return Math.abs(r.x-w.x-p[0]*camera.z)<1 && Math.abs(r.y-w.y-p[1]*camera.z)<1})()'), 'A redraw during a drag keeps the card at its connector position'
+    edge=value('JSON.stringify((r=>[Math.floor(r.right-4),Math.floor(r.top+r.height/2)])(document.querySelector(".canvas").getBoundingClientRect()))')
+    browser('eval','window.testDragEdge=document.querySelector(".wires path")')
+    start_pan=value('camera.x')
+    browser('mouse','move',str(edge[0]),str(edge[1]))
+    browser('wait','--fn',f'camera.x<{start_pan}-15')
+    assert value('Boolean(window.testDragEdge?.isConnected)'), 'Dragging reuses the rendered connectors'
     browser('press','Escape');browser('mouse','up','left')
     assert value('JSON.stringify(position("vision"))')==before, 'Escape cancels an unfinished drag'
+    browser('click','[data-card-toggle=brain]')
 
 
     assert value('JSON.stringify([document.querySelector("#workspace-name").textContent,document.querySelector("#workspace-repo").textContent,document.querySelector("#workspace-pop").hidden])')==['alpha','example/alpha',True], 'The switcher names the open project; its list is closed'
@@ -183,19 +240,70 @@ try:
     assert value('JSON.stringify(document.querySelector(".project-search").hidden)') is True, 'Search hides again when the query is empty'
     browser('focus','#workspace-toggle');browser('press','Escape')
     assert value('JSON.stringify([document.querySelector("#workspace-pop").hidden,document.activeElement.id])')==[True,'workspace-toggle'], 'Escape closes the project list and keeps focus on the switcher'
-    browser('dblclick','[data-artifact="vision"]');browser('wait','#peek[open]')
+    browser('click','[data-artifact="vision"]');browser('wait','#peek[open]')
+    assert value('document.querySelector("#peek-content").dataset.mode === "document"'), 'New readers open a paged document'
+    browser('click','.mode-bar [data-peek-mode="overview"]')
     assert 'Help small teams' in browser('get','text','#peek-content')
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Vision', 'The record view names the record'
     assert value('JSON.stringify(!document.querySelector("#peek .detail-eyebrow,#peek .overview-seal,#peek .peek-tabs,#peek .peek-note,#peek .view-help"))') is True, 'No kicker, seal, tabs, hint line, or helper text'
-    browser('click','.more-bar [data-peek-mode="document"]');assert 'Actual source.' in browser('get','text','#peek-content'), 'The full document is one click away'
+    browser('click','.more-bar [data-peek-mode="document"]')
+    assert 'Why we exist' in browser('get','text','.reader-continue')
+    bars='JSON.stringify([".reader-pages",".pager"].map(s=>document.querySelector(s).getBoundingClientRect().top))'
+    browser('eval', 'document.querySelector(".reader-page:not([hidden])").style.minHeight="1800px"')
+    browser('wait','--fn','document.querySelector("#peek").getAnimations().every(a=>a.playState === "finished")')
+    positions=value(bars)
+    browser('eval','document.querySelector(".peek-content").scrollTo({top:500,behavior:"instant"})')
+    assert value('document.querySelector(".peek-content").scrollTop')>=500 and value(bars)==positions, 'Both navigation bars stay in place while reading'
+    browser('screenshot',str(args.output/'fixed-navigation.png'))
+    browser('eval','document.querySelector(".reader-page:not([hidden])").style.minHeight=""')
+
+    browser('click','.reader-continue')
+    assert value('document.activeElement.matches(".reader-page:not([hidden])")'), 'Continue moves keyboard focus to the new page'
+    assert value("document.querySelector('.reader-pages select').selectedIndex") == 1
+    browser('eval',"const pagePicker=document.querySelector('.reader-pages select');pagePicker.selectedIndex=pagePicker.options.length-1;pagePicker.dispatchEvent(new Event('change'))")
+    assert value('document.querySelector(".reader-continue").hidden'), 'The last page does not offer a dead end'
+    browser('eval',"pagePicker.selectedIndex=1;pagePicker.dispatchEvent(new Event('change'))")
+    browser('click','#peek-content .reader-page:not([hidden]) summary')
+    assert not value("document.querySelector('.reader-page:not([hidden]) details').open")
+    browser('click','.reader-pages .reader-prev');assert 'Actual source.' in browser('get','text','#peek-content'), 'The full document is one click away'
     browser('click','#peek-more');browser('click','#show-source');assert '# Record' in browser('get','text','#source-content')
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="rich"]')
     assert value('JSON.stringify(Boolean(document.querySelector("#peek-content [data-layout=brief]")))') is True, 'The menu returns to the record layout'
     browser('press','Escape')
-    browser('dblclick','[data-artifact="brain"]')
+    browser('click','[data-artifact="brain"]')
     assert browser('eval','Boolean(document.querySelector("[data-layout=library]"))').strip()=='true'
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     browser('screenshot',str(args.output/'brain-peek.png'))
+    browser('click','#peek-more');browser('click','#show-document')
+    browser('click','.reader-next')
+    browser('set','viewport','390','844')
+    assert value('JSON.stringify([...document.querySelector(".reader-pages").children].map(el=>{const r=el.getBoundingClientRect();return [Math.round(r.top),r.height]}).every(([top,height],i,all)=>top===all[0][0]&&height>=44))'), 'Phone page navigation fits one row with touch targets'
+    browser('screenshot',str(args.output/'reader-phone.png'))
+    browser('set','viewport','1440','1000')
+    browser('click','#peek-content .reader-page:not([hidden]) summary')
+    browser('eval', """window.fileReads=0;const originalFetch=window.fetch;window.fetch=async (...args)=>{
+        if(String(args[0]).startsWith('/api/document?')){
+            window.fileReads++;
+            if(window.fileReads===1)await new Promise(resolve=>window.releaseFile=resolve);
+        }
+        return originalFetch(...args)
+    }""")
+    browser('click','#peek-records button:first-child')
+    browser('wait','.reader-loading[role=status]')
+    browser('eval','window.releaseFile()')
+    browser('wait','--fn','document.querySelector("#peek-content").innerText.includes("Operators need a clear next step.")')
+    browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
+    browser('click','#peek-back')
+    assert value('document.querySelector("#peek-content").dataset.mode==="document" && document.querySelector(".reader-pages select").selectedIndex===1'), 'Back restores the original document page'
+    assert not value('document.querySelector(".reader-page:not([hidden]) details").open'), 'Back preserves folded headings'
+    assert value('document.activeElement.matches("#peek-records button")'), 'Focus returns to the related file'
+    browser('click','#peek-records button:first-child')
+    browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
+    assert value('window.fileReads')==1, 'Reopening the linked file uses the loaded copy'
+    browser('eval','window.fetch=originalFetch;true')
+    browser('click','#peek-meta button')
+    assert value('document.querySelector(".reader-pages select").selectedIndex===1 && document.activeElement.matches("#peek-records button")'), 'Breadcrumbs restore the same place as Back'
+    browser('click','.mode-bar [data-peek-mode="overview"]')
     browser('click','.connection-grid li:first-child .connection-card')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     assert 'Operators need a clear next step.' in browser('get','text','#peek-content')
@@ -209,7 +317,7 @@ try:
     browser('click','#peek-back')
     browser('click','.connections-heading button')
     assert browser('eval','document.querySelectorAll(".connected-node").length').strip()=='2'
-    browser('click','[data-artifact="brain"]');browser('click','[data-card-toggle="brain"]')
+    browser('click','[data-card-toggle="brain"]')
     assert browser('eval','document.querySelectorAll(".connected-node:not([hidden])").length').strip()=='0'
     browser('click','[data-card-toggle="brain"]')
     assert browser('eval','document.querySelectorAll(".connected-node:not([hidden])").length').strip()=='2'
@@ -227,21 +335,33 @@ try:
     browser('click','#fit');browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     browser('screenshot',str(args.output/'expanded.png'))
 
-    browser('dblclick','.connected-node[data-document-path="docs/research.md"]')
+    browser('click','.connected-node[data-document-path="docs/research.md"]')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     browser('press','Escape')
-    browser('dblclick','[data-artifact="readme"]');assert 'missing' in browser('get','text','#peek-content')
+    browser('click','[data-artifact="readme"]');assert 'missing' in browser('get','text','#peek-content')
     browser('press','Escape')
     for key,layout in [('vision','brief'),('progress','progress-list'),('structure','map'),('changelog','timeline'),('techstack','tools')]:
-        browser('dblclick',f'[data-artifact="{key}"]')
+        browser('click',f'[data-artifact="{key}"]')
         assert browser('eval',f'Boolean(document.querySelector("[data-layout={layout}]"))').strip()=='true'
         browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
         browser('screenshot',str(args.output/(key+'-peek.png')))
         if key=='techstack':assert browser('eval','document.querySelectorAll(".tool-row").length').strip()=='2', 'Tech stack is a compact table'
         browser('press','Escape')
+    browser('click','#daily-changes')
+    assert 'Invite three operators' in browser('get','text','#peek-content .lead')
+    assert 'Search reached' in browser('get','text','.daily-bullets')
+    browser('click','.daily-history summary')
+    assert 'First walkthrough delivered' in browser('get','text','.daily-history details[open]')
+    assert 'record' in browser('get','text','#peek-next')
+    browser('press','Escape')
+    browser('eval',"""records.changelog.content=records.changelog.content.replace('## 2026-11-18','## 2026-11-18\\n- Second update today.')""")
+    browser('click','#daily-changes')
+    assert value('document.querySelectorAll(".daily-bullets .daily-new").length')==1
+    assert 'Second update today' in browser('get','text','.daily-bullets li:has(.daily-new)')
+    browser('press','Escape')
     # Diagrams and images: Mermaid loads only for a page with a diagram, draws under the CSP, and falls back to code.
     browser('eval','applyTheme({style:"engraved",theme:"bone"})')
-    browser('dblclick','[data-artifact="techstack"]');browser('wait','#peek[open]')
+    browser('click','[data-artifact="techstack"]');browser('wait','#peek[open]')
     browser('wait','--fn','document.querySelectorAll("figure.diagram[data-state=drawn]").length === 3 && document.querySelectorAll("figure.diagram[data-state=error]").length === 1')
     assert value('JSON.stringify([...document.querySelectorAll(".md-image")].map(s=>s.dataset.state))')==['waiting']*3, 'Images below the fold wait until they come near the view'
     browser('eval','document.querySelector(".md-image").scrollIntoView({block:"center"})')
@@ -267,6 +387,16 @@ try:
     browser('screenshot',str(args.output/'after-diagrams-bone.png'))
     browser('eval','document.querySelector(".md-image").scrollIntoView({block:"center"})')
     browser('screenshot',str(args.output/'after-images-bone.png'))
+    browser('eval', """const tallFixture=document.createElement('style');
+      tallFixture.textContent='.md-image img{height:1800px}';document.head.append(tallFixture);
+      const evidenceLink=document.querySelector('.connection-card');
+      evidenceLink.scrollIntoView({behavior:'instant',block:'center'});evidenceLink.focus({preventScroll:true});
+      window.returnOffset=document.querySelector('.peek-content').scrollTop;
+      window.returnId=evidenceLink.dataset.connection;evidenceLink.click()""")
+    browser('click','#peek-back')
+    assert value('document.activeElement.dataset.connection===window.returnId'), 'Image placeholders must preserve the activating link'
+    assert value('Math.abs(document.querySelector(".peek-content").scrollTop-window.returnOffset)<3'), 'Back restores a position below tall images'
+    browser('eval','tallFixture.remove()')
     # A theme change draws the diagrams again in the new colours.
     fill='JSON.stringify(getComputedStyle(document.querySelector("figure.diagram .diagram-canvas svg .node rect, figure.diagram .diagram-canvas svg .node path")).fill)'
     before_fill=value(fill);first_svg=value('JSON.stringify(document.querySelector("figure.diagram svg").id)')
@@ -283,7 +413,7 @@ try:
     browser('eval','localStorage.removeItem("horsemen-style");localStorage.removeItem("horsemen-theme");localStorage.removeItem("horsemen-mode");applyTheme()')
     browser('press','Escape')
     # Artifact views: status board, proof links, exact dates, source lines, and a saved list choice.
-    browser('dblclick','[data-artifact="progress"]');browser('wait','#peek[open]')
+    browser('click','[data-artifact="progress"]');browser('wait','#peek[open]')
     order=value('JSON.stringify([...document.querySelectorAll("#peek-content .lead, #peek-content .part-title")].map(e=>e.textContent.replace(/L[0-9]+$/,"").trim().slice(0,12)))')
     assert order[:4]==['Next actionI','Now','Up next','Shipped'], 'Progress reads: next action, now, up next, shipped ('+str(order)+')'
     assert 'Export' in value('JSON.stringify(document.querySelector("#peek-content [data-outline=Now]").textContent)'), 'Now holds work in progress'
@@ -295,27 +425,44 @@ try:
     assert value('JSON.stringify(document.querySelector("#peek-content .lane[data-status=shipped] .chip.pr").getAttribute("href"))')=='https://github.com/example/alpha/pull/12', 'Shipped items link to their PR'
     assert value('JSON.stringify(document.querySelector("#peek-content .lane[data-status=progress] time").getAttribute("title"))')=='2026-11-12', 'Relative dates keep the exact date'
     assert value('JSON.stringify([...document.querySelectorAll("#peek-content a.src")].every(a=>/[?]plain=1#L[0-9]+$/.test(a.href)))') is True, 'Source links point to exact lines'
-    browser('press','Escape');browser('dblclick','[data-artifact="progress"]');browser('wait','#peek[open]')
+    browser('press','Escape');browser('click','[data-artifact="progress"]');browser('wait','#peek[open]')
     assert value('Boolean(document.querySelector("#peek-content .board4"))') is True, 'The board choice is saved'
-    browser('click','[data-record="vision"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
+    select_record('vision');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
     assert value('Boolean(document.querySelector("#peek-content .items.path"))') is True, 'Each record type keeps its own choice'
     assert 'Pricing for teams' in value('JSON.stringify(document.querySelector("#peek-content [data-outline=\'Open questions\']").textContent)'), 'Vision shows open questions'
-    browser('click','[data-record="progress"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
+    select_record('progress');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="list"]')
     assert value('localStorage.getItem("horsemen-peek-views")')=={'vision':'rich','progress':'list'}, 'The browser saves one layout choice for each record type'
-    browser('click','#peek-more');browser('click','#show-document');assert 'Search is available to the pilot group.' in browser('get','text','#peek-content')
+    browser('click','#peek-more');browser('click','#show-document');browser('click','.reader-next');assert 'Search is available to the pilot group.' in browser('get','text','#peek-content')
     browser('click','#peek-more');browser('click','#show-source');assert '<summary>Latest day' in browser('get','text','#source-content'), 'Markdown source stays exact'
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="list"]')
-    browser('click','[data-record="structure"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Structure"')
+    select_record('structure');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
     assert value('JSON.stringify(document.querySelector("[data-copy]").dataset.copy)')=='python3 scripts/serve_gui.py'
     assert value('JSON.stringify(document.querySelector(".tree-path a").getAttribute("href"))')=='https://github.com/example/alpha/tree/'+'a'*40+'/app/', 'Tree paths open on GitHub'
     assert value('JSON.stringify(document.querySelector(".tree .tag.start").textContent)')=='start here'
     browser('click','[data-copy]')
     browser('wait','--fn','document.querySelector("[data-copy]").textContent === "Copied" || !document.querySelector("#toast").hidden')
     browser('press','Escape')
-    browser('dblclick','[data-artifact="vision"]');browser('wait','#peek[open]')
-    assert value('JSON.stringify(document.querySelector("#peek-records [aria-current=page]").dataset.record)')=='vision', 'The record list marks the open record'
-    assert value('JSON.stringify(document.querySelector("#peek-records").textContent)')=='VisionProgressBrainStructureREADMEChangelogTech stack', 'The record list is compact: names only'
+    browser('click','[data-artifact="vision"]');browser('wait','#peek[open]')
+    assert not value('document.querySelector("#peek-records").children.length'), 'A file with no links does not repeat the project list'
+    standard_width=value('document.querySelector("#peek-content").getBoundingClientRect().width')
+    browser('click','#peek-more');browser('click','[data-reading-align="right"]')
+    assert value('Math.abs(document.querySelector(".peek-content").getBoundingClientRect().right-document.querySelector("#peek-content").getBoundingClientRect().right)<2'), 'Right aligns the reading column'
+
+    browser('click','#peek-more');browser('click','[data-reading-width="wide"]')
+    assert value('document.querySelector("#peek-content").getBoundingClientRect().width')>standard_width, 'Wide increases the reading measure'
+    browser('click','#peek-more');browser('click','[data-workspace-tabs="top"]')
+    assert value('document.querySelector(".rail").getBoundingClientRect().bottom<=document.querySelector(".main").getBoundingClientRect().top+1'), 'The top bar sits above the workspace'
+    browser('click','#peek-more');browser('screenshot',str(args.output/'reading-settings.png'));browser('press','Escape')
+
+    assert value('JSON.stringify([document.documentElement.dataset.readingAlign,document.documentElement.dataset.readingWidth,document.documentElement.dataset.workspaceTabs])')==['right','wide','top']
+    browser('mouse','move','2','2');browser('mouse','down','left');browser('mouse','up','left')
+    assert not value('document.querySelector("#peek").open'), 'An outside click closes the reader'
+    browser('reload');browser('wait','--fn','document.body.dataset.state==="ready"')
+    assert value('JSON.stringify([document.documentElement.dataset.readingAlign,document.documentElement.dataset.readingWidth,document.documentElement.dataset.workspaceTabs])')==['right','wide','top']
+    browser('click','[data-artifact="vision"]')
+    for selector in ['[data-reading-align="center"]','[data-reading-width="standard"]','[data-workspace-tabs="side"]']:
+        browser('click','#peek-more');browser('click',selector)
     browser('set','viewport','1440','520');browser('wait','--fn','!document.querySelector("#peek-outline-nav").hidden')
     assert value('document.querySelectorAll("#peek-outline button").length')>=4, 'A long record lists its sections'
     assert value('JSON.stringify(document.querySelector("#peek-outline [aria-current]")===document.querySelector("#peek-outline button"))') is True, 'The outline starts on the first section'
@@ -323,9 +470,9 @@ try:
     assert value('JSON.stringify(location.hash)').endswith('&r=vision'), 'The address keeps the open record'
     browser('press','ArrowRight');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Progress"')
     browser('click','#peek-prev');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
-    browser('click','[data-record="structure"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Structure"')
+    select_record('structure');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
     assert value('JSON.stringify([...document.querySelectorAll(".tree-line")].map(e=>e.querySelector(".tree-note").textContent))')==['operator workspace','decisions and references','verification'], 'The map shows paths with their notes'
-    browser('click','[data-record="brain"]');browser('click','.connection-grid li:first-child .connection-card')
+    select_record('brain');browser('screenshot',str(args.output/'related-files.png'));browser('click','#peek-records button')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     browser('click','#peek-meta button');assert 'Brain' in browser('get','text','#peek-title'), 'A path step goes back to that document'
     browser('press','Escape')
@@ -356,6 +503,7 @@ try:
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     browser('screenshot',str(args.output/'canvas-progress.png'))
     browser('click','[data-node="s-gates"]')
+    browser('wait','#peek[open]');browser('press','Escape')
     assert value(shown)==['progress',['s-gates'],False] and value(place)=='&c=progress&n=s-gates', 'One click selects a card and the address names it'
     spot=value('JSON.stringify(position("s-gates"))');camera_before=value('JSON.stringify(camera)')
     box=value('JSON.stringify((()=>{const r=document.querySelector("[data-node=s-gates]").getBoundingClientRect();return {x:r.x,y:r.y}})())')
@@ -365,7 +513,7 @@ try:
     browser('focus','[data-node="s-gates"]');browser('press','ArrowRight')
     assert value('JSON.stringify(position("s-gates"))')==spot, 'Arrow keys do not move a section card'
     browser('click','#fit')
-    browser('dblclick','[data-node="s-gates"]');browser('wait','#peek[open]')
+    browser('click','[data-node="s-gates"]');browser('wait','#peek[open]')
     assert value('JSON.stringify([document.querySelector("#peek-title").textContent,document.querySelector("#peek-content").dataset.mode])')==['Progress','document'], 'A section the layout does not name opens in the full document'
     assert at_section('Gates') is True, 'The reading view opens at the section'
     assert value(place)=='&c=progress&n=s-gates&r=progress', 'The address keeps the canvas, the card, and the open record'
@@ -373,7 +521,7 @@ try:
     browser('screenshot',str(args.output/'canvas-reading-view.png'))
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-gates" && !location.hash.includes("&r=")')
     assert value('JSON.stringify(location.hash.endsWith("&c=progress&n=s-gates"))') is True, 'Closing returns focus to the card and the address to the canvas'
-    browser('dblclick','[data-node="s-shipped"]');browser('wait','#peek[open]')
+    browser('click','[data-node="s-shipped"]');browser('wait','#peek[open]')
     assert value('JSON.stringify(document.querySelector("#peek-content").dataset.mode)')=='overview' and at_section('Shipped') is True, 'A section the layout names opens in that layout'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-shipped" && !location.hash.includes("&r=")')
     # Keyboard: a canvas from the rail, then a card. Enter selects; Enter again opens; Escape returns.
@@ -398,14 +546,14 @@ try:
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-why-we-exist" && !location.hash.includes("&r=")');browser('click','#canvas-view')
     assert value('JSON.stringify([...document.querySelectorAll(".section-card")].every(e=>{const r=e.getBoundingClientRect(),c=document.querySelector(".canvas").getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=c.top&&r.bottom<=c.bottom}))') is True, 'A canvas first seen as a list fits the screen when it opens'
     # Links: a reload returns to the same canvas, card, and record. A link from before canvases still opens its record on Home.
-    browser('click','[data-canvas="progress"]');browser('click','[data-node="s-shipped"]')
+    browser('click','[data-canvas="progress"]');browser('click','[data-node="s-shipped"]');browser('press','Escape')
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
     assert value(shown)==['progress',['s-shipped'],False] and value('JSON.stringify(document.querySelector("#project-name").textContent)')=='Progress', 'A reload returns to the canvas and the card'
     assert value('JSON.stringify(document.activeElement.dataset.node)')=='s-shipped', 'The card a link names has focus'
     browser('press','Enter');browser('wait','#peek[open]')
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"');browser('wait','#peek[open]')
     assert value(shown)==['progress',['s-shipped'],True] and at_section('Shipped') is True, 'A reload returns to the open section'
-    browser('click','[data-record="brain"]');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Brain"')
+    select_record('brain');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Brain"')
     assert value(place)=='&c=progress&n=s-shipped&r=brain', 'Another record can open over a canvas'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-shipped" && !location.hash.includes("&r=")')
     pid=value('JSON.stringify(projects[current].id)')
@@ -426,7 +574,7 @@ try:
     browser('click','#workspace-toggle');browser('click','[data-project]:not(.active)');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/alpha"')
     assert value('JSON.stringify(canvasKey)')=='brain', 'A project opens on its last canvas'
     browser('click','[data-canvas="home"]')
-    assert value('JSON.stringify([canvasKey,recordCards.every(e=>!e.hidden),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
+    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===(e.dataset.artifact==="design-doc")),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
 
     # Canvas files (.horsemen/canvas): boards in the rail, the elements of a file over the generated canvas, and a message for a file that is not valid.
     assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','brain','structure','changelog','techstack','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'
@@ -438,14 +586,15 @@ try:
     assert nodes=={'s-map':['section','BUTTON',True],'s-read-before-changing':['section','BUTTON',False],'s-commands':['section','BUTTON',False],'note-risk':['note','DIV',True],'g-proof':['group','DIV',True],
                    'img-board':['image','DIV',True],'img-logo':['image','DIV',True],'link-survey':['link','DIV',True],'ref-shipped':['section','BUTTON',True],'doc-research':['document','BUTTON',True],
                    'sheet-signups':['table','DIV',True],'to-launch':['portal','BUTTON',True],'odd':['unknown','DIV',True]}, 'Each element of the file shows with its kind; each section that the file does not place is a generated card'
-    assert value('JSON.stringify([document.querySelector("#project-name").textContent,document.querySelector("#project-description").textContent.startsWith("3 sections · 11 elements from structure.canvas · example/alpha"),document.querySelector("#canvas-notice").hidden])')==['Structure',True,True], 'The header counts the sections and the elements of the file; a valid file has no message'
+    assert value('JSON.stringify([document.querySelector("#project-name").textContent,document.querySelector("#project-description").textContent.startsWith("3 sections · 11 elements from structure.canvas · example/alpha"),document.querySelector("#canvas-notice").hidden])')==['Anatomy',True,True], 'The header counts the sections and the elements of the file; a valid file has no message'
     assert value('JSON.stringify((e=>[position("s-map"),e.offsetWidth,e.offsetHeight,e.dataset.tone,e.innerText.includes("operator workspace")])(document.querySelector("[data-node=s-map]")))')==[[0,0],320,220,'4',True], 'A saved section card keeps its place, size, and colour, and shows the text of the record'
     assert value('JSON.stringify((()=>{const cards=[...document.querySelectorAll(".canvas-node:not(.group)")].map(e=>({id:e.dataset.node,x:position(e.dataset.node)[0],y:position(e.dataset.node)[1],w:e.offsetWidth,h:e.offsetHeight}));const hits=[];for(const a of cards)for(const b of cards)if(a.id<b.id&&HorsemenCanvas.overlaps(a,b,0))hits.push(a.id+"/"+b.id);return hits})())')==[], 'Generated cards do not overlap saved elements'
     assert value('JSON.stringify([...document.querySelectorAll(".canvas-node")].every(e=>{const r=e.getBoundingClientRect(),c=document.querySelector(".canvas").getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=c.top&&r.bottom<=c.bottom}))') is True, 'A canvas with a file fits the screen'
     assert value('JSON.stringify((g=>[getComputedStyle(g).zIndex,g.querySelector(".group-label").textContent,[...document.querySelectorAll(".canvas-node:not(.group)")].every(e=>getComputedStyle(e).zIndex!=="0")])(document.querySelector("[data-node=g-proof]")))')==['0','Proof for the pilot',True], 'A group is a frame behind the other elements'
     # Hostile text in a note is text. A relative link goes to GitHub at the loaded commit; a script address is not a link.
-    note=value('JSON.stringify((n=>[n.querySelector("strong").textContent,n.innerText.includes("<script>window.pwned=1</script>"),n.querySelectorAll("script,img,[onerror]").length,[...n.querySelectorAll("a")].map(a=>[a.textContent,a.href,a.target,a.rel]),n.dataset.tone])(document.querySelector("[data-node=note-risk]")))')
+    note=value('JSON.stringify((n=>[n.querySelector("strong").textContent,n.innerText.includes("<script>window.pwned=1</script>"),n.querySelectorAll("script,img,[onerror]").length,[...n.querySelectorAll(".note-body a")].map(a=>[a.textContent,a.href,a.target,a.rel]),n.dataset.tone])(document.querySelector("[data-node=note-risk]")))')
     assert note==['Risk:',True,0,[['Research','https://github.com/example/alpha/blob/'+'a'*40+'/docs/research.md','_blank','noopener noreferrer']],'1'], 'A note shows Markdown from the safe renderer'
+    assert value('document.querySelector("[data-node=note-risk] .card-links a").hash.endsWith("&c=structure&n=s-map")')
     # Images come from blob: addresses through the reader. The SVG has a script; nothing runs.
     browser('wait','--fn','document.querySelectorAll(".file-node.image .md-image[data-state=shown] img").length === 2')
     assert value('JSON.stringify([...document.querySelectorAll(".file-node.image img")].map(i=>[i.alt,i.src.startsWith("blob:"),i.naturalWidth>0,i.closest("[data-node]").dataset.node]))')==[['Pilot board',True,True,'img-board'],['Pilot logo',True,True,'img-logo']], 'Repository images load as blob: images with their alternative text'
@@ -474,13 +623,13 @@ try:
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
     assert value(shown)==['structure',['img-board'],False] and value('JSON.stringify(document.activeElement.dataset.node)')=='img-board', 'A reload returns to the canvas and the element'
     # A section of another record opens that record at the section. The link keeps the canvas, the card, and the record.
-    browser('dblclick','[data-node="ref-shipped"]');browser('wait','#peek[open]')
+    browser('click','[data-node="ref-shipped"]');browser('wait','#peek[open]')
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Progress' and at_section('Shipped') is True and value(place)=='&c=structure&n=ref-shipped&r=progress', 'A section card of another record opens that record at the section'
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"');browser('wait','#peek[open]')
     assert value(shown)==['structure',['ref-shipped'],True] and value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='Progress' and at_section('Shipped') is True, 'A reload returns to the section of the other record'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "ref-shipped"')
     # A document card opens the document in the reading view.
-    browser('dblclick','[data-node="doc-research"]');browser('wait','--fn','document.querySelector("#peek").open && document.querySelector("#peek-content").innerText.includes("Operators need a clear next step.")')
+    browser('click','[data-node="doc-research"]');browser('wait','--fn','document.querySelector("#peek").open && document.querySelector("#peek-content").innerText.includes("Operators need a clear next step.")')
     assert value('JSON.stringify(document.querySelector("#peek-title").textContent)')=='research.md', 'A document card opens its document'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open')
     # List view: the same elements in reading order, with the connectors as text. A section opens with one click; a note does not.
@@ -509,7 +658,7 @@ try:
     assert value(shown)==['launch-plan',['constructor'],False] and value('JSON.stringify([document.querySelector("#selection-label").textContent,document.querySelector("[data-node=constructor]").dataset.tone,getComputedStyle(document.querySelector("[data-node=constructor]")).getPropertyValue("--tone")])')==['Ask two partners for a quote. selected.','hex','#33407A'], 'An element with the ID of a built-in key works; a hex colour is set as a value'
     assert value('JSON.stringify([(e=>[e.tagName,e.innerText.includes("Canvas not found")])(document.querySelector("[data-node=to-nowhere]")),(e=>[e.tagName,e.innerText.includes("Section not found. The heading is not in Progress now.")])(document.querySelector("[data-node=ref-gone]"))])')==[['DIV',True],['BUTTON',True]], 'A portal to a canvas that is not there says so; a section card whose heading is gone says so'
     browser('screenshot',str(args.output/'canvas-file-board.png'))
-    browser('dblclick','[data-node="to-structure"]');browser('wait','--fn','canvasKey === "structure"')
+    browser('click','[data-node="to-structure"]');browser('wait','--fn','canvasKey === "structure"')
     # A file that is not valid: a message, and the generated canvas of the record.
     browser('click','[data-canvas="brain"]')
     assert value('JSON.stringify([document.querySelector("#canvas-notice").hidden,document.querySelector("#canvas-notice").dataset.level,document.querySelector("#canvas-notice p").textContent,document.querySelector("#canvas-notice a").href])')==[False,'error','brain.canvas is not a valid canvas file: file is not valid JSON. The canvas shows the sections of the record.','https://github.com/example/alpha/blob/'+'a'*40+'/.horsemen/canvas/brain.canvas'], 'A file that is not JSON gives a clear message with a link to the file'
@@ -626,7 +775,7 @@ try:
     calls=len(server.state.reader.api.calls)
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
     assert not any('/git/trees/' in p for p in server.state.reader.api.calls[calls:])
-    browser('dblclick','[data-artifact="brain"]');browser('click','.connection-grid li:first-child .connection-card')
+    browser('click','[data-artifact="brain"]');browser('click','.connection-grid li:first-child .connection-card')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     browser('eval','document.querySelector(".connection-card").scrollIntoView({block:"center"})')
     browser('click','.connection-card')
@@ -644,6 +793,8 @@ try:
     browser('screenshot','--full',str(args.output/'mobile-list.png'))
     rail=value('JSON.stringify((()=>{const row=document.querySelector("#canvases"),r=document.querySelector(".rail");return [document.documentElement.scrollWidth<=innerWidth,r.scrollWidth<=r.clientWidth+1,row.scrollWidth>=row.clientWidth,getComputedStyle(row).overflowX]})())')
     assert rail==[True,True,True,'auto'], 'On a phone the canvases are one row that scrolls inside the rail'
+    assert value('document.querySelector(".stage").getBoundingClientRect().bottom<=innerHeight+1'), 'The phone workspace keeps its controls inside the viewport'
+
     browser('eval','document.querySelector("[data-canvas=progress]").scrollIntoView({inline:"center",block:"nearest"})');browser('click','[data-canvas="progress"]')
     assert value('JSON.stringify([canvasKey,document.querySelector("#map").classList.contains("list"),document.querySelectorAll(".section-card").length,document.documentElement.scrollWidth<=innerWidth])')==['progress',True,7,True], 'On a phone a canvas opens as a list of its sections'
     assert value('JSON.stringify([...document.querySelectorAll(".section-card")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&e.scrollWidth<=e.clientWidth+1}))') is True, 'Section cards fit a phone'
@@ -664,7 +815,7 @@ try:
     browser('click','#canvas-view');browser('click','#fit')
     assert browser('eval','document.documentElement.scrollWidth <= innerWidth').strip()=='true'
     browser('screenshot','--full',str(args.output/'mobile.png'))
-    browser('dblclick','[data-artifact="brain"]')
+    browser('click','[data-artifact="brain"]')
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     assert value('JSON.stringify((r=>[Math.round(r.width),Math.round(r.height)])(document.querySelector("#peek").getBoundingClientRect()))')==[390,844], 'On a phone the record view fills the screen'
     browser('screenshot',str(args.output/'mobile-brain-peek.png'))
@@ -681,7 +832,7 @@ try:
             browser('screenshot',str(args.output/'mobile-progress-peek.png'))
         browser('press','Escape')
     browser('set','viewport','1440','1100');browser('click','#fit');browser('screenshot',str(args.output/'desktop.png'))
-    # Themes: one gallery in the account menu. Each tile previews its theme in that theme's own fonts and colours.
+    # Themes: one gallery in the account menu. Each tile previews its theme in that theme's colours.
     styles=value('JSON.stringify(HorsemenThemes.styles)')
     ids=[t['id'] for t in styles]
     assert len(ids)>=7 and ids[0]=='engraved', 'At least seven themes; Engraved is the default'
@@ -694,8 +845,8 @@ try:
     assert [p[0] for p in previews]==ids, 'Previews follow the theme order'
     assert len({tuple(p[1:]) for p in previews})==len(ids), 'Each preview looks different'
     for p,t in zip(previews,styles):
-        display=value(f'JSON.stringify(getComputedStyle(document.querySelector(".theme-preview[data-style={t["id"]}]")).getPropertyValue("--display").split(",")[0].trim())')
-        assert p[1]==display, t['id']+' preview uses its own display font'
+        display=value('JSON.stringify(getComputedStyle(document.documentElement).getPropertyValue("--display").split(",")[0].trim())')
+        assert p[1]==display, t['id']+' preview uses the active display font'
     scheme=value('JSON.stringify(getComputedStyle(document.documentElement).colorScheme)')
     other='ember' if scheme=='light' else 'pale'
     assert browser('get','attr','[data-theme-choice="system"]','aria-checked').strip()=='true'
@@ -811,7 +962,10 @@ try:
         if t['id']=='contrast':browser('screenshot','--full',str(args.output/'theme-contrast-phone.png'))
     browser('eval','localStorage.removeItem("horsemen-style")')
     browser('set','viewport','1440','1100');browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
-    browser('dblclick','[data-artifact="vision"]');browser('press','Escape');browser('click','#menu-toggle');browser('click','#clear')
+    browser('eval', """records.structure.content+='\\n## Runtime path\\n```mermaid\\nflowchart LR\\n Operator --> Reader\\n Reader --> Store[Project records]\\n```';showCanvas('structure')""")
+    assert value('JSON.stringify([...document.querySelectorAll("[data-node=s-runtime-path] .system-route")].map(row=>row.textContent))')==['Operator→Reader','Reader→Project records']
+    browser('eval','showCanvas("home")')
+    browser('click','[data-artifact="vision"]');browser('press','Escape');browser('click','#menu-toggle');browser('click','#clear')
     browser('wait','--fn','document.body.dataset.state === "idle"')
     assert browser('get','text','#source-content').strip()==''
     assert browser('get','text','#peek-content').strip()==''

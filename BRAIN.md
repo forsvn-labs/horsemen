@@ -4,6 +4,16 @@ Brain: None for this public project · Access verified: 2026-11-13 (local source
 
 Visibility: public
 
+## Project routes
+
+| Need | Authoritative source |
+| --- | --- |
+| Why this project exists | [VISION.md](VISION.md) |
+| Current work and release evidence | [PROGRESS.md](PROGRESS.md) |
+| System, test and release map | [ANATOMY.md](ANATOMY.md), which links the full stack |
+| Viewer design | [DESIGN.md](DESIGN.md); [product design records](docs/product/) |
+| Getting started and shipped changes | [README.md](README.md) and [CHANGELOG.md](CHANGELOG.md) |
+
 ## Providers
 
 No external knowledge provider has been selected for this standalone project.

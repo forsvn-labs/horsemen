@@ -1,8 +1,34 @@
 # Changelog
 
+## 2026-12-01
+
+- Open readable canvas cards with one click. Page and record controls stay fixed while the document scrolls. Related files show loading feedback and reopen from memory. [PR #61](https://github.com/forsvn-labs/horsemen/pull/61).
+
+- Scan operator priorities on Home, see component connections on the Anatomy canvas, search record headings with Jump, and continue to the next named page at the end of a passage. [PR #60](https://github.com/forsvn-labs/horsemen/pull/60).
+
+- Follow a related file and use Back or a breadcrumb to resume reading where you left off. Phone page controls now fit on one row. [PR #59](https://github.com/forsvn-labs/horsemen/pull/59).
+
+- Jump opens faster in large workspaces. Press Arrow Up from the first result to reach the last without loading the full list. Search across all results, use Clear to start again, or tap Close on a phone. [PR #58](https://github.com/forsvn-labs/horsemen/pull/58).
+
+- Follow related files from the reader, choose the reading width, column alignment, and tab position, or click outside to close. Drag a card to the canvas edge to pan. Use Add account in the hosted account menu to choose another GitHub identity. [PR #57](https://github.com/forsvn-labs/horsemen/pull/57).
+
+- Browse themes with the arrow keys. The gallery uses the current theme’s fonts until you select another theme. Escape closes Jump after a search. [PR #56](https://github.com/forsvn-labs/horsemen/pull/56).
+
+## 2026-11-28
+
+- Open Anatomy to read how the system works and how to test it. The old Structure commands and viewer links still work. [PR #53](https://github.com/forsvn-labs/horsemen/pull/53).
+
+## 2026-11-24
+
+- Open Daily changes for the next action and the latest project update. Expand a date to read older changes. In the reader, Next page stays in the current record and Next record opens the following record.
+
 ## 2026-11-21
 
-- The repository moved to the FORSVN organization: [forsvn-labs/horsemen](https://github.com/forsvn-labs/horsemen). Old `hungv47/horsemen` links and clones redirect. Links on the site, in the docs, and in the records now use the new address. Install with `npx skills add forsvn-labs/horsemen --skill horsemen`.
+- Horsemen moved to [forsvn-labs/horsemen](https://github.com/forsvn-labs/horsemen). The old address redirects. Install with `npx skills add forsvn-labs/horsemen --skill horsemen`.
+
+- Read records by page, fold headings, and follow canvas connectors. Preview working files from localhost or paste a Drive or media link into the hosted editor. [Session workspace release](https://github.com/forsvn-labs/horsemen/pull/51).
+
+- Refresh the Horsemen skill for shorter updates. Progress starts with the next action. Each changelog bullet says what people can now do or what works again.
 
 - Fixed the Editorial theme: the paper grain behind the canvas now loads on horsemen.forsvn.com. It was an inline image that the content security policy blocked. [PR #47](https://github.com/forsvn-labs/horsemen/pull/47).
 

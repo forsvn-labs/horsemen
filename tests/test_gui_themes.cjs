@@ -161,4 +161,15 @@ for (const file of ['style.css', 'canvas-editor.css']) {
 }
 // Motion stops when the device asks for reduced motion.
 assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\*,\*:before,\*:after\{animation:none!important;transition:none!important/);
+
+
+// Gallery arrows follow the two visible columns. Crossing a vertical edge
+// reaches the adjacent menu control, including when the last row is short.
+const {galleryStep} = require('../web/theme.js');
+for (const [at,key,count,expected] of [
+  [0,'ArrowDown',8,2],[3,'ArrowUp',8,1],[0,'ArrowRight',8,1],
+  [0,'ArrowLeft',8,0],[1,'ArrowRight',8,1],[3,'ArrowLeft',8,2],
+  [1,'ArrowUp',8,-1],[6,'ArrowDown',8,8],[7,'ArrowDown',8,8],
+  [5,'ArrowDown',7,6],[6,'ArrowRight',7,6],[0,'ArrowDown',1,1],
+]) assert.equal(galleryStep(at,key,count),expected,`tile ${at} of ${count}, ${key}`);
 console.log('PASS: ' + styles.length + ' themes, ' + variants.length + ' theme and mode variants: every token, a distinct style, readable contrast, and licensed fonts');

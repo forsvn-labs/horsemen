@@ -400,6 +400,8 @@ try:
 
     # Slice 4b: drop an image, paste a video address, paste a CSV table, then save one commit with all files.
     image, table = png(48, 32, (200, 90, 40)), 'stop,minutes\nHarbour gate,4\nOld mill,12\n'
+    # Apply the fixture override after the viewer has loaded the preceding save.
+    until("document.querySelector('#project-description').textContent.includes(" + json.dumps(world['rev'][:7]) + ")", 20)
     browser('eval', 'projects[current].private = false')  # The warning reads the project; the fake repository stays private.
     drop(['Harbour route.png'], [image])
     until("document.querySelector('#edit-dialog').open && document.querySelector('#edit-dialog').innerText.includes('Add a file to a public repository?')", 10)
@@ -459,7 +461,7 @@ try:
     browser('eval', "applyTheme({style:'engraved'})")
     assert value("(e => (dispatchEvent(e), e.defaultPrevented))(new Event('beforeunload', {cancelable: true}))"), 'the page warns before it closes with an unsaved draft'
     browser('click', '#edit-done'); answer('keep')  # Leave edit mode; the draft stays in this tab.
-    until("document.querySelector('#edit-bar').hidden && Object.keys(sessionStorage).some(k => k.startsWith('horsemen.draft.v1:example/alpha::progress'))")
+    until("document.querySelector('#edit-bar').hidden && Object.keys(sessionStorage).some(k => k === HorsemenHosted.editor.draftPrefix + JSON.stringify(['example/alpha','','progress']))")
     browser('eval', 'location.reload()')
     until("typeof canvasKey !== 'undefined' && document.body.dataset.state === 'ready' && canvasKey === 'progress' && !document.querySelector('#edit-canvas').hidden", 20)
     until("document.querySelector('#scan-status').textContent.includes('Checked') && document.querySelector('#project-description').textContent.includes(" + json.dumps(world['rev'][:7]) + ") && document.body.dataset.state === 'ready'", 20)

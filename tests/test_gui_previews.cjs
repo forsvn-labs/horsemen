@@ -66,3 +66,6 @@ assert.equal(lede('# Progress\n\nUpdated: 2026-11-18 · Stage: pilot\n\nA short 
 assert.equal(lede('# Progress\nNext action: Review\n## Shipped'),'Next action: Review');
 assert.equal(lede('## Only sections'),'');
 console.log('PASS: stated facts, tidy sections, subsections, and directory trees');
+assert.deepEqual(preview('brain','# Brain\n## Decisions\n- Keep the local reader\n## Discussions\n- Pilot interview\n## Assets\n- Prototype.mov').items.map(i=>i.label),['Decisions','Discussions','Assets']);
+assert.equal(preview('vision','# Vision\n## Who we build for\nOperators\n## The world we are building\nOne shared record').items[0].text,'One shared record');
+assert.equal(preview('progress','# Progress\n## Decisions needed\nApprove launch\n## Shipped\nPilot ready').items[0].text,'Approve launch');

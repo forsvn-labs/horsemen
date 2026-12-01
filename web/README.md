@@ -1,6 +1,6 @@
 # Local GitHub workspace
 
-Open real Horsemen projects as a calm canvas. Double-click a record to read it
+Open real Horsemen projects as a calm canvas. Click a record to read it
 or inspect its exact Markdown. Each record also opens as a canvas of its
 sections. The local app reads GitHub; it does not edit files.
 
@@ -22,6 +22,30 @@ The same app also runs as a hosted viewer with GitHub sign-in. It is
 read-only, unless the site offers the optional editor app for canvas files
 (see [edit a canvas](#edit-a-canvas-hosted)).
 See [the hosted viewer](../worker/README.md).
+
+
+Design appears when the project has a root DESIGN.md. Tech stack belongs in
+Anatomy; the viewer still opens legacy TECHSTACK.md links.
+
+## Discuss a working copy
+
+Run `python3 scripts/serve_gui.py --project /path/to/project` from this source checkout.
+Open the loopback address printed by the server. The project needs a GitHub origin
+and at least two core records. This mode reads working files, including new
+artifacts. Use Refresh GitHub in the account menu after an agent changes a file.
+GitHub source links resolve after the file reaches the remote default branch.
+
+Use **Jump** to search headings across the current project’s loaded records. Type a topic or combine the record name and heading, such as `Progress technical details`. Each result shows its parent headings. Enter opens that passage, including sections inside folded history.
+
+On Home, the four core cards lead with excerpts from the current project. Vision shows direction, Progress shows the next action and attention items, Brain surfaces documented decisions, discussions, and assets, and Anatomy shows the map and tools. Open the Anatomy canvas to see up to three explicit connections on a section with a Mermaid flowchart. Open the section to read the full diagram.
+
+Changelog opens in **Daily changes**. Other records start in **Full document**. Choose **Show overview** to use the record summaries. Use the page menu to jump to a section
+and select a heading to fold its contents. In canvas List view, follow a
+connector to its target. To add an external file, paste its Drive link or HTTPS media address in the hosted canvas editor. In a local session, ask the agent to add the link card to the canvas file and refresh the viewer. Select Load
+on its card to preview it. The host controls access and the browser must
+support the format. Tracker issue links work the same way as bookmarks.
+To read a Linear issue title and state locally, start the server with
+`LINEAR_API_KEY` in its environment, then select **Read Linear issue**.
 
 ## Reading and navigation
 
@@ -75,7 +99,7 @@ A [canvas file](#canvas-files) can add elements to it.
 - The layout is fixed. The same record gives the same canvas to each person,
   and a new last section does not move the cards before it. You cannot move
   a section card; a drag that starts on a card moves the canvas.
-- Click selects a card. Enter or double-click opens the reading view at that
+- A click opens the reading view at that
   section, over the canvas. The view uses the layout of the record when the
   layout names the section; if not, it uses the full document. Close the
   view to return to the same card.
@@ -101,7 +125,7 @@ can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
 [the canvas workspace design](../docs/product/canvas-workspace.md#canvas-file-format).
 
 - **Which canvas.** A file with the name of a record (`vision`, `progress`,
-  `brain`, `structure`, `readme`, `changelog`, `techstack`) belongs to the
+  `brain`, `structure`, `readme`, `changelog`, `design-doc`, `techstack`) belongs to the
   canvas of that record. A file with another name is a board. The rail lists
   the boards after the records, in name order, with the name in title case
   (`launch-plan` shows as "Launch plan"). A project can have 20 canvas files.
@@ -114,9 +138,9 @@ can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
   | Element | In the file | Shows as |
   | --- | --- | --- |
   | Note | `text` node | Markdown from the same safe renderer as the records. |
-  | Section card | `file` node with a `.md` file and a `subpath` (`#Heading`) | The live text of that section. A card of another record says "from Progress". Enter or double-click opens the reading view of that record at the section. |
+  | Section card | `file` node with a `.md` file and a `subpath` (`#Heading`) | The live text of that section. A card of another record says "from Progress". Click or Enter opens the reading view of that record at the section. |
   | Record or document | `file` node with a `.md` file and no `subpath` | A card that opens the record or the document in the reading view. |
-  | Portal | `file` node with a `.canvas` file of the same project | "Open canvas". Enter or double-click opens that canvas. |
+  | Portal | `file` node with a `.canvas` file of the same project | "Open canvas". Click or Enter opens that canvas. |
   | Image | `file` node with a PNG, JPEG, GIF, WebP, or SVG file | The image, from a `blob:` address, with its `alt` text. The limit is 1 MiB for a file and 100 images for a canvas. |
   | Table | `file` node with a CSV or TSV file | A table: the first row is the header, then the first 200 rows and 30 columns. A long or wide table scrolls in its card. The limit is 1 MiB for a file and 20 tables for a canvas. |
   | Other file | `file` node with another file, such as XLSX | A file card with a link to the file on GitHub. |
@@ -139,7 +163,7 @@ can [edit a canvas](#edit-a-canvas-hosted). The format and its limits are in
 - **Section not found.** A section card whose heading is not in the record
   now says "Section not found". The card still opens the record. A portal to
   a canvas that the project does not have says "Canvas not found".
-- **Selection and links.** Click selects an element. Enter selects the
+- **Selection and links.** Click opens a readable element. Shift-click selects it. Enter selects the
   element that has focus; Enter again opens it when it can open. An element
   has a fixed place: a drag that starts on it moves the canvas. The address
   names the canvas and the selected element, such as
@@ -175,6 +199,7 @@ table. The rules are in `web/canvas-embeds.js` and `web/canvas-table.js`.
   | Provider | Addresses | Frame |
   | --- | --- | --- |
   | YouTube | `youtube.com/watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, `/live/`; a `t` or `start` time | `www.youtube-nocookie.com/embed/<ID>` |
+  | Google Drive | `drive.google.com/file/d/<ID>/view` | `drive.google.com/file/d/<ID>/preview` |
   | Vimeo | `vimeo.com/<ID>`, `vimeo.com/<ID>/<hash>`, `vimeo.com/channels/<name>/<ID>`, `player.vimeo.com/video/<ID>` | `player.vimeo.com/video/<ID>?dnt=1` |
   | Loom | `loom.com/share/<ID>`, `loom.com/embed/<ID>` | `www.loom.com/embed/<ID>` |
   | Figma | `figma.com/file`, `/design`, `/proto`, `/board`, `/slides`, or `/deck` with a file key; a `node-id` | `www.figma.com/embed?embed_host=horsemen&url=…` |
@@ -245,7 +270,7 @@ read-only and do not load the edit code.
 
 The draft stays in this browser tab until you save or discard it; **Done**
 asks first. The page warns before it closes with an unsaved draft, and
-sign-out removes drafts. **Stop editing on this site** in Jump signs out of
+sign-out removes the active account’s drafts. Older drafts without an owner stay in the tab until it closes. **Stop editing on this site** in Jump signs out of
 the editor app only.
 
 Files that you add (slice 4b):
@@ -276,13 +301,13 @@ branch.
 - Each card shows the record name and a few key lines from the source. These
   are excerpts, not generated claims. The icon has the colour of the record.
   Open the card for full context.
-- Click to select; Shift-click adds or removes a card. Drag an empty area to
+- Shift-click adds or removes a card from the selection. Drag an empty area to
   select several cards, then drag the selection to move it together.
 - Press `V` for the Select tool and `H` for the Hand tool. Space + drag pans
   even over a card. Middle or right mouse drag also pans. Scroll pans;
   Ctrl/Cmd + scroll or pinch zooms. The zoom control in the corner zooms and
   fits the map.
-- Enter or double-click opens the selected card. Arrow keys move selected
+- Click a card to open it, or press Enter on the selected card. Arrow keys move selected
   cards by one pixel; Shift + arrows moves them by ten. Escape cancels an
   unfinished drag or clears the selection. Shift + 1 fits the map; Shift + 2
   fits the selection. `0` resets zoom to 100%.
@@ -294,7 +319,7 @@ branch.
   so cards do not overlap. Cards you moved keep their place. Reset layout (in
   Jump) arranges all links again. Deeper exploration reveals the ancestor
   path.
-- List view keeps single-click opening. These controls follow the navigation
+- Both Canvas and List open cards with one click. These controls follow the navigation
   pattern in [Excalidraw](https://plus.excalidraw.com/changelog); this app does
   not include freehand drawing, shape editing, or the Excalidraw editor.
 - On a screen 640px wide or less, the app opens in List view, so cards stay
@@ -303,6 +328,7 @@ branch.
 
 ### Record view
 
+- Page controls stay at the top and record controls stay at the bottom while the document scrolls. A linked file shows a loading indicator on its first visit. Opening it again uses the copy held for the current project.
 - A record opens as one reading column of about 70 characters. The header
   shows the record name and the facts that the record states, such as
   "Updated yesterday" and "Stage: pilot". Header actions: Copy link (hosted
@@ -316,16 +342,19 @@ branch.
   need attention), Up next, and shipped work by day, newest first. Proof
   links are small chips. The board is the second layout. Vision: the purpose
   sentence, then simple sections. Brain: the sources, each with its access
-  line. Structure: the tree, with Copy buttons for commands. Changelog: a
-  dated list. Tech stack: a compact table. README and linked documents: the
-  rendered document.
+  line. Anatomy: the tree and verification commands, with Copy buttons. The
+  document holds the stack. Changelog shows the latest day as bullets and
+  earlier dates in a table. Open a date for details. Design, README, and linked
+  documents open in the reader; a legacy Tech stack still has its compact table.
 - Dates show as relative time, such as "2 days ago". Hover shows the exact
   date. Each item has a small link to its source line (`L12`).
-- The left column lists the records. "On this page" appears only for long
+- **Related files** lists repository files linked from the open file. Opening a linked file updates the list. **In this record** appears only for long
   records. The path above the page appears when you open a linked document;
-  each step goes back. Use the left and right arrow keys, or the arrows at
-  the end of the page, to change record.
-- On a phone, the record view fills the screen.
+  each step returns to the page, folded headings, and scroll position you left. Back also returns keyboard focus to the link. This history lasts until the reader closes. Use **Previous page** and **Next page** inside a document. At the end of a page, choose **Next page** to continue at the start of the named section. The separate record buttons at the bottom name the destination. Arrow keys turn pages in a paged document
+  and switch records in its overview.
+- Open **Reading settings** (⋯) in a record. Choose Standard or Wide, place the reading column on the left, middle, or right, and choose vertical tabs or a top tab bar. This browser remembers the choices. Click outside the reader or press Escape to close it. On a phone, the reader fills the screen and has a Close button.
+- Drag a movable card toward a canvas edge to pan while you hold it. Escape cancels the drag and restores its starting position.
+- In the hosted account menu, **Add account** opens GitHub’s account chooser. After signing in, use **Switch to** to return to a remembered username. GitHub confirms the active identity. Sign out removes the current username from this browser’s list.
 - The address keeps the selected project, the open canvas, the selected
   section card, and the open record. A reload returns to the same place.
 - Linked repository Markdown opens inside the app at the same scanned commit.
@@ -339,13 +368,14 @@ branch.
 
 The default look is a calm reading desk: bone paper, ink, and one pigment
 for each record. Vision is gilt, Progress is vermilion, Brain is indigo, and
-Structure is verdigris. The pigment appears on the record icon and a few
+Anatomy is verdigris. The pigment appears on the record icon and a few
 labels only. Names and icons carry the same meaning without colour.
 
 ### Themes
 
 Open the account menu or Jump (Ctrl/Cmd + K) to choose a theme. Each tile
-shows a small card and a line of text in that theme's own fonts and colours.
+shows the theme’s colours, borders, and card shape. Use the arrow keys to move
+between tiles. Select a tile to see its fonts in the workspace.
 A theme applies at once. The browser saves it and applies it before first
 paint, so the page does not flash. Each theme sets its own fonts, corner
 radius, borders, shadows, spacing, canvas, accent, and focus ring.
@@ -378,8 +408,8 @@ larger. Motion stops when the system asks for reduced motion.
 ### Fonts
 
 The browser downloads only the fonts of the active theme, and theme.js
-preloads only its main files. The theme gallery shows a live preview of each
-theme, so the first time it opens, it loads one or two fonts for each theme.
+preloads only its main files. The gallery and Jump previews use the active
+theme’s fonts. On the default theme, opening the gallery loads no extra fonts.
 Fonts come from [fontzz](https://fontzz.vercel.app) and are served locally.
 See [the font notice](assets/fonts/NOTICE.txt) and
 [their licence](assets/fonts/OFL.txt). Icons, seals, and the app icon are
@@ -403,7 +433,7 @@ than 512 KiB is not requested. An SVG image shows only as an image from a
 address as a page. The app reads only the files that a loaded canvas names.
 A table cell is always text. A player frame loads only after a click, from an
 address that the app builds, and the content security policy allows frames
-from five origins only (see [players and tables](#players-and-tables)).
+from six origins only (see [players and tables](#players-and-tables)).
 
 Discovery reads default branches, including archived repositories. A project
 needs at least two core records and either VISION or PROGRESS (legacy STATUS

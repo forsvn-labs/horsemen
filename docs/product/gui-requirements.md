@@ -21,12 +21,12 @@ the editing boundary, or whether public shares are snapshots or live views.
 | Surface | Required behavior |
 | --- | --- |
 | Portfolio | List discovered projects, reported health, next action, source revision, and last successful sync. Distinguish missing records from failed access. |
-| Canvas | Start with the four records arranged clearly, then allow free artifact movement on an infinite canvas. Use click-to-select, double-click/Enter-to-open, group dragging, marquee selection, Hand/Space pan, and modified-wheel zoom. Support expand/collapse for linked branches, Fit, Reset, saved per-project layouts, search, and a list alternative. |
+| Canvas | Start with the four records arranged clearly, then allow free artifact movement on an infinite canvas. Use one click to open a readable card, Shift-click to select, Enter to open the selected card, group dragging, marquee selection, Hand/Space pan, and modified-wheel zoom. Support expand/collapse for linked branches, Fit, Reset, saved per-project layouts, search, and a list alternative. |
 | Peek | Open any artifact without losing canvas position. Support deep links, keyboard close, readable full content, source view, and return focus. |
 | Vision | Show purpose, audience, boundaries, and unresolved owner decisions. |
 | Progress | Show next action, shipped outcomes, ready work, blockers, and linked proof. Preserve the difference between ready and shipped. |
 | Brain | Show knowledge destinations and access boundaries. A link is not access to its contents. |
-| Structure | Show navigable paths, entry points, and commands. |
+| Anatomy | Show architecture, paths, entry points, commands, and the tech stack. |
 | Supporters | Render README as a guide, CHANGELOG as release history with delivery evidence, PR/commit references, and before/after PR screenshots, and TECHSTACK as components and their roles. Unknown artifacts keep a readable source view. |
 | Public share | Preview the exact included artifacts and linked assets before publishing. Make removal possible. Exclude private source data from public responses. |
 
