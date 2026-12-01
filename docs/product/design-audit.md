@@ -265,19 +265,50 @@ Detector findings (`impeccable detect` on `web/style.css` and
 - *Cream palette*, Engraved Bone: from before this change. Bone paper is the
   owner's chosen identity.
 
+December 1 follow-up: the gallery and Jump previews now use the active theme’s
+type. In a fresh local browser on the default theme, opening the gallery
+went from seven extra font requests (187,704 bytes) to zero. Arrow keys
+now follow rows and columns in the gallery.
+
 Open items:
 
 | # | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
-| 1 | P2 | The gallery loads the preview fonts of every theme the first time it opens (about 268 KB, then cached). | If this matters on slow links, draw previews in the active theme's fonts and show only colour and shape. |
-| 2 | P3 | Arrow keys move through the gallery in reading order, not by row and column. | Add 2-D arrow movement in `web/app.js` menu keys. |
-| 3 | P3 | The search field clear button in Jump keeps the browser's blue colour in every theme. | Style `::-webkit-search-cancel-button` from tokens. |
 | 4 | P3 | Terminal uses monospace as its identity. Impeccable's craft floor calls that a costume on working screens; the owner's brief asked for it. | Keep it as an option, not a default. |
 
 Evidence: `node tests/test_gui_themes.cjs` (16 theme and mode variants),
 `python3 scripts/test_gui_e2e.py --output <dir>` (each theme applied,
 reloaded, font check, overflow check at 1440px and 390px, and screenshots
 `theme-<id>-home.png` and `theme-<id>-progress.png`).
+
+## Jump and the project switcher · 2026-12-01
+
+Jump builds the first 16 options when it opens. Scrolling and keyboard
+navigation reach the rest. An unsuccessful search offers Clear and keeps focus in
+the field after clearing. A visible Close button works with touch. The
+closed project switcher skips building project buttons during a scan.
+
+Median local Chromium times with 1,000 fictional projects, four warmups and
+11 measured runs. Each sample includes layout. Run
+`python3 -B scripts/bench_jump.py` to repeat.
+
+| Interaction | Before | After |
+| --- | ---: | ---: |
+| Open Jump | 28.1 ms | 1.3 ms |
+| Filter and clear | 25.6 ms | 0.9 ms |
+| Move through 12 results with the keyboard | 2.7 ms | 0.6 ms |
+| Initially mounted options | 1,031 | 16 |
+
+A separate reverse-navigation check starts each sample with Jump open on
+its first result. Pressing Arrow Up to wrap to the last result took 22.9 ms
+before the reverse-navigation fix and 0.6 ms after it (1,000 fictional
+projects). The keypress mounted 16 options instead of the full 1,031.
+Scrolling up from the tail loads the preceding results in order.
+
+Impeccable reported 78 source findings before and 44 after documenting the
+default palette, type scale, and corner radii. The remaining findings cover
+type sizes (29), fonts (8), radii (5), a border (1), and overflow (1).
+The rendered workspace at 390 × 844 had zero findings in both runs.
 
 ## Reproduce
 

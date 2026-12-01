@@ -4,7 +4,7 @@
    Card text is a source excerpt only; nothing is inferred. */
 (function(root){
   const P=typeof module!=='undefined'&&module.exports?require('./previews.js'):root.HorsemenPreview;
-  const TITLES={vision:'Vision',progress:'Progress',brain:'Brain',structure:'Structure',readme:'README',changelog:'Changelog',techstack:'Tech stack'};
+  const TITLES={vision:'Vision',progress:'Progress',brain:'Brain',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design',techstack:'Tech stack (legacy)'};
   /* The ID rule of the canvas file format: a section card is "s-" plus the heading slug. */
   const NODE_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
   const CARD={width:320,height:196},PITCH={x:360,y:248},COLUMNS=3,SLUG_MAX=56;
@@ -50,19 +50,25 @@
     const meta=shape.count<2?'':shape.kind==='list'?shape.count+' items':shape.kind==='table'?shape.count+' rows':'';
     return {lead:clip(lines[0]||''),lines:lines.slice(1,3).map(clip),meta,empty:!lines.length};
   }
+  // Preview explicit flowchart edges. Other Mermaid syntax stays in the full reader.
+  function systemRoutes(body){
+    const diagram=body.match(/^\s*```mermaid[^\S\n]*\n[ \t]*(?:graph|flowchart) (?:LR|RL|TD|TB|BT)\s*\n([\s\S]*?)^\s*```/mi);
+    return diagram?P.views.flow(diagram[1],3):[];
+  }
   /* The canvas of one record. A record without sections is one card for the whole record. */
   function canvas(key,markdown){
     if(!Object.hasOwn(TITLES,key))return {key,nodes:[],edges:[]};
     const text=String(markdown??''),sections=parse(text);
-    const cards=sections.length?sections.map(s=>({id:s.id,kind:'section',title:s.title,line:s.line,...excerpt(s.body,s.title)}))
+    const cards=sections.length?sections.map(s=>({id:s.id,kind:'section',title:s.title,line:s.line,...excerpt(s.body,s.title),routes:key==='structure'?systemRoutes(s.body):[]}))
       :text.trim()?[{id:'r-'+key,kind:'record',title:TITLES[key],line:1,...excerpt(text.split('\n').filter(line=>!/^#\s/.test(line)).join('\n'))}]:[];
     const spots=layout(cards.length);
     return {key,nodes:cards.map((card,i)=>({...card,x:spots[i][0],y:spots[i][1],width:CARD.width,height:CARD.height})),edges:[]};
   }
   /* The inside of a card button. Record text is escaped; only the tags written here reach the page. */
   function cardHTML(node){
-    const body=node.empty?'<span class="card-note">'+(node.kind==='record'?'This record is empty.':'No text under this heading.')+'</span>'
-      :'<span class="card-lead">'+esc(node.lead)+'</span>'+node.lines.map(line=>'<span class="card-line">'+esc(line)+'</span>').join('')+(node.meta?'<span class="card-meta">'+esc(node.meta)+'</span>':'');
+    const flow=node.routes?.map(([from,to])=>'<span class="system-route"><span>'+esc(from)+'</span><i aria-hidden="true">→</i><span>'+esc(to)+'</span></span>').join('');
+    const body=flow|| (node.empty?'<span class="card-note">'+(node.kind==='record'?'This record is empty.':'No text under this heading.')+'</span>'
+      :'<span class="card-lead">'+esc(node.lead)+'</span>'+node.lines.map(line=>'<span class="card-line">'+esc(line)+'</span>').join('')+(node.meta?'<span class="card-meta">'+esc(node.meta)+'</span>':''));
     return '<span class="cardhead"><b>'+esc(node.title)+'</b></span><span class="cardbody">'+body+'</span>';
   }
   const cardLabel=node=>node.kind==='record'?'Open '+node.title:'Open section: '+node.title;
@@ -75,7 +81,7 @@
     return {canvas,node};
   }
   /* The local app keeps the place in the address hash: #p=<project>&c=<canvas>&n=<element>&r=<record>. */
-  const HASH=/^#p=([a-f0-9]{24})(?:&c=([a-z0-9-]+))?(?:&n=([A-Za-z0-9_-]+))?(?:&r=([a-z]+))?$/;
+  const HASH=/^#p=([a-f0-9]{24})(?:&c=([a-z0-9-]+))?(?:&n=([A-Za-z0-9_-]+))?(?:&r=([a-z-]+))?$/;
   function parseHash(hash){
     const m=String(hash||'').match(HASH);if(!m)return null;
     const view=viewLink({canvas:m[2],node:m[3]});

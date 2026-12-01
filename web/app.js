@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const names={vision:'VISION.md',progress:'PROGRESS.md',brain:'BRAIN.md',structure:'STRUCTURE.md',readme:'README.md',changelog:'CHANGELOG.md',techstack:'TECHSTACK.md'};
+const names={vision:'VISION.md',progress:'PROGRESS.md',brain:'BRAIN.md',structure:'ANATOMY.md',readme:'README.md',changelog:'CHANGELOG.md','design-doc':'DESIGN.md',techstack:'TECHSTACK.md'};
 let projects=[],current=0,zoom=1,records={},opener=null,request=0,scanRun=0;
 /* Canvases: Home shows the records. Each record has a canvas of its sections; a canvas file
    (.horsemen/canvas/<name>.canvas) adds its elements at their saved places. A file with another name is a board.
@@ -9,7 +9,7 @@ let projects=[],current=0,zoom=1,records={},opener=null,request=0,scanRun=0;
 let canvasKey='home',needsFit=false,shownProject=null,canvasFiles=new Map(),canvasView=null,recordsLoaded=false;const sectionSpots=new Map(),sectionNodes=new Map(),lastCanvas=new Map(),cameras=new Map();
 const F=HorsemenCanvasFormat,V=HorsemenCanvasView;
 const session=$('meta[name="horsemen-session"]').content;
-const titles={vision:'Vision',progress:'Progress',brain:'Brain',structure:'Structure',readme:'README',changelog:'Changelog',techstack:'Tech stack'};
+const titles={vision:'Vision',progress:'Progress',brain:'Brain',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design',techstack:'Tech stack (legacy)'};
 const icon=(name,cls='icon')=>'<svg class="'+cls+'" aria-hidden="true"><use href="/assets/icons/'+(name.startsWith('seal-')?'seals':'icons')+'.svg#'+name+'"/></svg>';
 const kindIcon=kind=>kind==='document'?'document':kind==='external'?'external':'link';
 const {escapeHTML,safeURL}=HorsemenMarkdown;
@@ -30,11 +30,17 @@ function syncHash(){
   if(location.hash!==hash)try{history.replaceState(null,'',hash||location.pathname)}catch{}
 }
 function initialReaderMode(key){
+  if(key==='changelog')return 'overview';
   try {return localStorage.getItem('horsemen-reader-start') === 'overview' || Object.hasOwn(viewChoices(),key) ? 'overview' : 'document'}
   catch {return 'document'}
 }
 function setPeekMode(mode){if(mode==='overview'){try{localStorage.setItem('horsemen-reader-start','overview')}catch{}}peekMode=mode;renderPeek();$('.peek-content').focus({preventScroll:true})}
-function openPeek(key,button,section=null){const r=records[key];if(!r)return;opener=button;peekRequest++;peekTrail=[{key,record:r,nodeId:key}];peekMode=initialReaderMode(key);renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();$('.peek-content').focus({preventScroll:true});if(section)showSection(key,section);syncHash()}
+function openDailyChanges(button){
+  if(viewMode('changelog')!=='rich')setViewMode('changelog','rich');
+  openPeek('changelog',button);
+}
+$('#daily-changes').onclick=()=>openDailyChanges($('#daily-changes'));
+function openPeek(key,button,section=null,mode=initialReaderMode(key)){const r=records[key];if(!r)return;opener=button;peekRequest++;peekTrail=[{key,record:r,nodeId:key}];peekMode=mode;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();$('.peek-content').focus({preventScroll:true});if(section)showSection(key,section);syncHash()}
 /* A section card opens the reading view at its section: in the layout of the record when the layout names the section, else in the full document.
    Diagrams and images load after the text, so the section holds its place for a moment unless the reader moves. */
 let sectionAnchor=null;
@@ -45,7 +51,10 @@ function showSection(key,id){
     if(peekMode!=='document'){peekMode='document';renderPeek()}
     targets=[...$('#peek-content').querySelectorAll('.prose h2')];at=HorsemenSections.headingIndex(sections,id,targets.map(el=>el.textContent),{byOrder:true});
   }
-  const target=targets[at];if(!target)return;$('#peek-content').revealPage?.(target);
+  revealHeading(targets[at]);
+}
+function revealHeading(target){
+  if(!target)return;$('#peek-content').revealPage?.(target);
   for(let fold=target.closest('details');fold;fold=fold.parentElement?.closest('details'))fold.open=true;
   target.scrollIntoView({block:'start',behavior:'instant'});markOutline();sectionAnchor={el:target,until:performance.now()+2500};
 }
@@ -56,11 +65,17 @@ const viewChoices=()=>{try{const saved=JSON.parse(localStorage.getItem('horsemen
 const viewMode=key=>['rich','list'].includes(viewChoices()[key])?viewChoices()[key]:HorsemenViews.defaultMode(key);
 function setViewMode(key,mode){const saved=viewChoices();saved[key]=mode==='list'?'list':'rich';try{localStorage.setItem('horsemen-peek-views',JSON.stringify(saved))}catch{}}
 /* A record that does not follow its template reads as its own document. */
-const documentHTML=record=>{const text=HorsemenViews.withoutTitle(record.content||'');return '<div class="view view-document" data-layout="document">'+(text.trim()?'<div class="prose document">'+renderMarkdown(text,record.url)+'</div>':'<p class="empty-note">This record is empty.</p>')+'</div>'};
-function overviewHTML(key,record){return HorsemenViews.render(key,record,{mode:viewMode(key),now:Date.now(),links:record.connections?.length||0})||documentHTML(record)}
+const documentBody=record=>{
+  const text=record.content||'';
+  return /(?:^|\/)DESIGN\.md$/.test(record.path||record.name||'')
+    ? text.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/, '') : text;
+};
+const readerText=record=>HorsemenViews.withoutTitle(documentBody(record)).replace(/<!--[^]*?-->/g,'\n\n');
+const documentHTML=record=>{const text=readerText(record);return '<div class="view view-document" data-layout="document">'+(text.trim()?'<div class="prose document">'+HorsemenMarkdown.render(text,record.url,0,true)+'</div>':'<p class="empty-note">This record is empty.</p>')+'</div>'};
+function overviewHTML(key,record){return HorsemenViews.render(key,record,{mode:viewMode(key),progressRecord:records.progress,now:Date.now(),links:record.connections?.length||0})||documentHTML(record)}
 /* Stated facts ("Updated: 2026-11-18 · Stage: pilot") form the quiet line under the record name. Dates show as relative time. */
 function factsLine(record){
-  const facts=HorsemenPreview.facts(record.content||'');
+  const facts=HorsemenPreview.facts(documentBody(record));
   return facts.map(f=>{const m=f.value.match(/^(\d{4}-\d{2}-\d{2})\b\s*(.*)$/),r=m&&HorsemenViews.relative(m[1]);return {text:r?f.label+' '+r.text.toLocaleLowerCase()+(m[2]?' '+m[2]:''):f.label+': '+f.value,title:r?r.iso:''}});
 }
 const entryTitle=entry=>Object.hasOwn(titles,entry.key)?titles[entry.key]:entry.record?.name||entry.link?.title||'Document';
@@ -103,29 +118,48 @@ function installReaderPages(content) {
   const nav = document.createElement('nav');
   nav.className = 'reader-pages';
   nav.setAttribute('aria-label', 'Document pages');
-  nav.innerHTML = '<button type="button" class="reader-prev">Previous</button><select aria-label="Document page"></select><button type="button" class="reader-next">Next</button>';
+  nav.innerHTML = '<button type="button" class="reader-prev" aria-label="Previous page" title="Previous page">'+icon('chevron-right')+'</button><select aria-label="Document page"></select><button type="button" class="reader-next" aria-label="Next page" title="Next page">'+icon('chevron-right')+'</button>';
   const [prev, select, next] = nav.children;
-  pages.forEach((el, i) => select.add(new Option((i + 1) + ' / ' + pages.length + ' · ' + (el.querySelector(headings)?.textContent || (i ? 'Continued' : 'Introduction')), i)));
-  function show(i) {
+  const pageTitles=pages.map((el,i)=>el.querySelector(headings)?.textContent || (i?'Continued':'Introduction'));
+  const continuation=document.createElement('button');
+  continuation.type='button';continuation.className='reader-continue';
+  continuation.innerHTML='<span><small>Next page</small><strong></strong></span>'+icon('chevron-right');
+  doc.after(continuation);
+  pages.forEach((el,i)=>{
+    el.tabIndex=-1;el.setAttribute('aria-label',pageTitles[i]);
+    select.add(new Option((i+1)+' / '+pages.length+' · '+pageTitles[i],i));
+  });
+  continuation.onclick=()=>{
+    const i=select.selectedIndex+1;
+    if(i>=pages.length)return;
+    show(i);
+    pages[i].focus({preventScroll:true});
+    pages[i].scrollIntoView({block:'start',behavior:'instant'});
+  };
+  function show(i, fromControl=false) {
     pages.forEach((el, n) => { el.hidden = n !== i; });
+    if (fromControl) $('.peek-content').scrollTo({top:0,behavior:'instant'});
     select.selectedIndex = i;
     prev.disabled = !i;
     next.disabled = i === pages.length - 1;
+    continuation.hidden=next.disabled;
+    continuation.querySelector('strong').textContent=pageTitles[i+1]||'';
     sizeOutline();
     markOutline();
   }
-  select.onchange = () => show(select.selectedIndex);
-  prev.onclick = () => show(select.selectedIndex - 1);
-  next.onclick = () => show(select.selectedIndex + 1);
+  select.onchange = () => show(select.selectedIndex,true);
+  prev.onclick = () => show(select.selectedIndex - 1,true);
+  next.onclick = () => show(select.selectedIndex + 1,true);
   content.revealPage = el => {
     const index = pages.findIndex(page => page.contains(el));
     if (index >= 0) show(index);
   };
-  doc.before(nav);
+  $('.reader-toolbar').append(nav);
   show(0);
 }
 
-function renderPeek(){
+function renderPeek(savedMedia){
+  $('.reader-toolbar').replaceChildren();
   const entry=peekTrail.at(-1);if(!entry)return;sectionAnchor=null;
   const r=entry.record,core=Object.hasOwn(names,entry.key);$('#peek').dataset.kind=entry.key;$('#peek-kind').innerHTML=icon(core?entry.key:kindIcon(entry.link?.kind||'document'));$('#peek-title').textContent=entryTitle(entry);
   /* One quiet line under the name: the file for linked documents, then the facts the record states. */
@@ -137,14 +171,15 @@ function renderPeek(){
   renderPeekPath();renderPeekMenu(entry);
   const href=r.url||entry.link?.href,open=$('#peek-open');
   if(href&&safeURL(href,location.href)){open.href=href;open.hidden=false;const label=entry.link?.kind==='external'?'Open link':'Open on GitHub';open.setAttribute('aria-label',label);open.title=label}else{open.removeAttribute('href');open.hidden=true}
-  $('#source-content').textContent=r.content||r.error||'This external document has not been loaded.';
+  $('#source-content').textContent=r.content||r.error||(entry.loading?'Loading document…':'')||'This external document has not been loaded.';
   $('#peek-content').hidden=peekMode==='source';$('#source-content').hidden=peekMode!=='source';
   const content=$('#peek-content');delete content.revealPage;content.replaceChildren();content.dataset.mode=peekMode;$('.peek-content').scrollTo({top:0,behavior:'instant'});
   if(entry.link&&entry.link.kind!=='document'){
     const ref=HorsemenViews.proofKind(entry.link.href),pr=HorsemenViews.prRef(entry.link.href),kinds={pr:'Pull request',commit:'Commit',release:'Release',checks:'Checks',issue:'Issue'};
     content.innerHTML='<div class="external-document">'+(ref&&kinds[ref.kind]?'<p><span class="chip '+ref.kind+'">'+escapeHTML(ref.label)+'</span></p>':'')+'<p>'+escapeHTML(kinds[ref?.kind]||'A link')+' from '+escapeHTML(entry.link.source)+'. Horsemen does not load its contents.</p><p class="external-address">'+escapeHTML(entry.link.href)+'</p></div>';
     if(pr&&pr.repo===projects[current]?.repo){const area=document.createElement('section');area.className='part evidence-block';area.innerHTML='<h3 class="part-title">Pull request details</h3><p class="quiet">Load the title, merge state, and description from GitHub. A merged pull request alone does not prove delivery.</p>';area.append(prButton(area,pr.number));content.firstChild.append(area)}
-  }else if(r.error)content.innerHTML='<div class="callout">'+escapeHTML(r.error)+'</div>';
+  }else if(entry.loading)content.innerHTML='<div class="reader-loading" role="status">Loading document…</div>';
+  else if(r.error)content.innerHTML='<div class="callout">'+escapeHTML(r.error)+'</div>';
   else if(peekMode==='document')content.innerHTML=documentHTML(r);
   else content.innerHTML=overviewHTML(entry.key,r);
   if(peekMode==='document')content.insertAdjacentHTML('afterbegin','<p class="mode-bar">Full document <button type="button" class="link-btn" data-peek-mode="overview">Show overview</button></p>');
@@ -153,30 +188,87 @@ function renderPeek(){
     panel.dataset.outline='Linked documents';panel.innerHTML='<div class="connections-heading"><h3 class="part-title">Linked documents</h3></div><ul class="connection-grid"></ul>';
     const graph=document.createElement('button');graph.className='link-btn';graph.textContent='Show on canvas';graph.onclick=()=>{showCanvas('home');expandConnections(entry.nodeId,r);$('#peek').close();fitCanvas()};panel.querySelector('.connections-heading').append(graph);
     if(expandedConnections.has(entry.nodeId)){const collapse=document.createElement('button');collapse.className='link-btn';collapse.textContent='Hide on canvas';collapse.onclick=()=>{expandedConnections.delete(entry.nodeId);refreshGraph();renderPeek()};panel.querySelector('.connections-heading').append(collapse)}
-    for(const link of r.connections){const li=document.createElement('li'),b=document.createElement('button');b.className='connection-card';b.dataset.connection=link.id;b.innerHTML=icon(kindIcon(link.kind))+'<strong>'+escapeHTML(link.title)+'</strong><small>'+escapeHTML(link.path||new URL(link.href).hostname)+'</small>';b.onclick=()=>openConnection(link,entry.nodeId);li.append(b);panel.querySelector('.connection-grid').append(li)}
+    for(const link of r.connections){const li=document.createElement('li'),b=document.createElement('button');b.className='connection-card';b.dataset.connection=link.id;b.innerHTML=icon(kindIcon(link.kind))+'<strong>'+escapeHTML(link.title)+'</strong><small>'+escapeHTML(link.path||new URL(link.href).hostname)+'</small>';b.onclick=()=>openConnection(link,entry.nodeId,b);li.append(b);panel.querySelector('.connection-grid').append(li)}
     const slot=content.querySelector('[data-connections-slot]');if(slot)slot.replaceWith(panel);else content.append(panel);
-    content.querySelectorAll('a').forEach(a=>{const link=r.connections.find(l=>l.href===a.href);if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId)}});
+    content.querySelectorAll('a').forEach(a=>{const link=r.connections.find(l=>l.href===a.href);if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId,a)}});
   }else content.querySelector('[data-connections-slot]')?.remove();
   if(entry.key==='changelog'&&!r.error&&peekMode==='overview')addEvidence(r);
   /* Code blocks get a Copy button. */
   for(const pre of content.querySelectorAll('.prose pre')){const b=document.createElement('button');b.type='button';b.className='copy';b.dataset.copy=pre.textContent.trim();b.setAttribute('aria-label','Copy code');b.textContent='Copy';pre.classList.add('has-copy');pre.append(b)}
   /* Diagrams and repository images: drawn and loaded after the content is in place. */
+  if(savedMedia)content.querySelectorAll(readerMedia).forEach((slot,i)=>{
+    const ready=savedMedia[i];
+    if(ready)slot.replaceWith(ready);
+  });
   HorsemenMedia.hydrate(content,{links:r.connections||[],loadImage:imageURL});
   /* The full document is one click away from an overview that is not already the document. */
-  if(peekMode==='overview'&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
+  if(peekMode==='overview'&&!entry.loading&&!r.error&&!(entry.link&&entry.link.kind!=='document')&&!content.querySelector('[data-layout=document],[data-layout=guide]'))content.insertAdjacentHTML('beforeend','<p class="more-bar"><button type="button" class="link-btn" data-peek-mode="document">Read the full document</button></p>');
+  if(content.querySelector('.daily-bullets'))markNewChanges(content);
   installReaderPages(content);
   renderPeekNav();
+}
+// Keep a snapshot for this visit so changing reader modes does not clear its markers.
+let dailyVisit=null;
+$('#peek').addEventListener('close',()=>{dailyVisit=null;for(const entry of peekTrail)delete entry.place});
+function markNewChanges(content){
+  const project=projects[current];
+  const key='horsemen-daily-seen:'+JSON.stringify([project.repo||project.id,project.root||'']);
+  const items=[...content.querySelectorAll('[data-change-day]')];
+  try{
+    if(dailyVisit?.key!==key){
+      const saved=JSON.parse(localStorage.getItem(key)||'null');
+      dailyVisit={key,previous:Array.isArray(saved)?new Set(saved):null};
+    }
+    const ids=items.map(item=>{
+      // Store fingerprints only. Source links can change whenever the repository revision changes.
+      const copy=item.cloneNode(true);
+      copy.querySelectorAll('.item-meta').forEach(el=>el.remove());
+      let hash=2166136261;
+      for(const char of copy.textContent)hash=Math.imul(hash^char.codePointAt(0),16777619);
+      return item.dataset.changeDay+':'+(hash>>>0);
+    });
+    items.forEach((item,i)=>{
+      if(!dailyVisit.previous||dailyVisit.previous.has(ids[i]))return;
+      const marker=document.createElement('small');
+      marker.className='daily-new';marker.textContent='New';
+      item.prepend(marker,' ');
+      const row=item.closest('details');
+      if(row&&!row.querySelector('summary .daily-new'))row.querySelector('summary').append(' ',marker.cloneNode(true));
+    });
+    localStorage.setItem(key,JSON.stringify(ids));
+  }catch{/* The daily view also works with browser storage disabled. */}
+}
+const readingPreferences=[
+  {key:'readingWidth',attribute:'data-reading-width',title:'Reading width',choices:[['standard','Standard'],['wide','Wide']]},
+  {key:'readingAlign',attribute:'data-reading-align',title:'Reading column',choices:[['center','Middle'],['left','Left'],['right','Right']]},
+  {key:'workspaceTabs',attribute:'data-workspace-tabs',title:'Workspace tabs',choices:[['side','Vertical tabs'],['top','Top tab bar']]},
+];
+for(const pref of readingPreferences){
+  let value;
+  try{value=localStorage.getItem('horsemen-'+pref.key)}catch{}
+  document.documentElement.dataset[pref.key]=pref.choices.find(([id])=>id===value)?.[0]||pref.choices[0][0];
 }
 /* The ⋯ menu: the layouts for this record, the full document, and the Markdown source. */
 function renderPeekMenu(entry){
   const menu=$('#peek-menu'),r=entry.record,core=Object.hasOwn(names,entry.key)&&!entry.link;menu.replaceChildren();
-  const add=(label,on,run,attrs={})=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',on);b.innerHTML='<span>'+escapeHTML(label)+'</span>'+icon('check');for(const [k,v] of Object.entries(attrs))b.setAttribute(k,v);b.onclick=()=>{toggleMenu(menu,false);run()};menu.append(b)};
+  const add=(label,on,run,attrs={})=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',on);b.innerHTML='<span>'+escapeHTML(label)+'</span>'+icon('check');for(const [k,v] of Object.entries(attrs))b.setAttribute(k,v);b.onclick=()=>{toggleMenu(menu,false);run()};menu.append(b);return b};
   const group=label=>menu.append(Object.assign(document.createElement('span'),{className:'menu-label',textContent:label}));
   group('Show as');
   if(core&&!r.error){const l=HorsemenViews.layouts(entry.key),mode=viewMode(entry.key);for(const v of [l.first,l.first==='list'?'rich':'list'])add(l[v],peekMode==='overview'&&mode===v,()=>{setViewMode(entry.key,v);setPeekMode('overview')},{'data-view-choice':v})}
   else add('Overview',peekMode==='overview',()=>setPeekMode('overview'),{'data-peek-mode':'overview'});
   add('Full document',peekMode==='document',()=>setPeekMode('document'),{id:'show-document','data-peek-mode':'document'});
   add('Markdown source',peekMode==='source',()=>setPeekMode('source'),{id:'show-source','data-peek-mode':'source'});
+  for(const pref of readingPreferences){
+    group(pref.title);
+    const row=document.createElement('div');row.className='reading-options';
+    row.setAttribute('role','group');row.setAttribute('aria-label',pref.title);menu.append(row);
+    for(const [id,label] of pref.choices)row.append(add(label,document.documentElement.dataset[pref.key]===id,()=>{
+      document.documentElement.dataset[pref.key]=id;
+      try{localStorage.setItem('horsemen-'+pref.key,id)}catch{}
+      renderPeekMenu(entry);$('#peek-more').focus();
+    },{[pref.attribute]:id}));
+  }
+
 }
 /* The path to this document. It appears only below the first level; each earlier step is a way back. */
 function renderPeekPath(){
@@ -184,24 +276,33 @@ function renderPeekPath(){
   peekTrail.forEach((e,i)=>{
     if(i)path.append(Object.assign(document.createElement('span'),{className:'sep',textContent:'/'}));
     const last=i===peekTrail.length-1,el=document.createElement(last?'span':'button');el.textContent=entryTitle(e);
-    if(last)el.className='here';else el.onclick=()=>{peekRequest++;peekTrail.length=i+1;peekMode='overview';renderPeek()};path.append(el);
+    if(last)el.className='here';else el.onclick=()=>returnToDocument(i);path.append(el);
   });
 }
-const readable=()=>Object.keys(names).filter(key=>records[key]&&!records[key].error);
+/* Keep old direct links valid without listing a migrated stack twice. */
+const stackRedirect=()=>!!records.structure?.content&&/^See \[ANATOMY\.md → Tech stack\]\(ANATOMY\.md#tech-stack\)\.$/.test(records.techstack?.content?.trim()||'');
+const listable=key=>key!=='techstack'||!stackRedirect();
+const readable=()=>Object.keys(names).filter(key=>listable(key)&&records[key]&&!records[key].error);
 /* Where focus returns when a record closes: its Home card, or on a record canvas the card or control that opened the reading view. */
 const recordOpener=key=>{const card=recordCards.find(b=>b.dataset.artifact===key);return card&&!card.hidden?card:opener?.isConnected&&!opener.hidden?opener:$('[data-canvas="'+canvasKey+'"]')};
 function stepRecord(delta){const order=readable(),at=order.indexOf(peekTrail[0]?.key);if(order.length<2)return;const key=order[(Math.max(at,0)+delta+order.length)%order.length];openPeek(key,recordOpener(key))}
 let outlineTargets=[];
 function renderPeekNav(){
   const list=$('#peek-records'),root=peekTrail[0]?.key;list.replaceChildren();
-  for(const key of Object.keys(names)){
-    const r=records[key],b=document.createElement('button');b.className='peek-record '+key+(r?.error?' missing':'');b.dataset.record=key;b.disabled=!r||!!r.error;
-    b.innerHTML=icon(key)+'<span>'+escapeHTML(titles[key])+'</span>';if(r?.error)b.title=names[key]+' is missing or unreadable';
-    if(key===root)b.setAttribute('aria-current',peekTrail.length===1?'page':'true');
-    b.onclick=()=>openPeek(key,recordOpener(key));list.append(b);
+  const entry=peekTrail.at(-1),seen=new Set();
+  for(const link of entry?.record.connections||[]){
+    if(!link.path||link.kind==='external'||link.path===entry.record.path||seen.has(link.path))continue;
+    seen.add(link.path);
+    const button=document.createElement('button');
+    button.type='button';button.className='peek-record';button.title=link.path;
+    button.innerHTML=icon(kindIcon(link.kind));
+    button.append(document.createTextNode(link.path));
+    button.onclick=()=>openConnection(link,entry.nodeId,button);
+    list.append(button);
   }
+  list.parentElement.hidden=!list.children.length;
   const order=readable(),at=order.indexOf(root);
-  for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden)b.querySelector('span').textContent=titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}
+  for(const [id,delta] of [['#peek-prev',-1],['#peek-next',1]]){const b=$(id);b.hidden=order.length<2||peekTrail.length>1;if(!b.hidden){b.querySelector('small').textContent=delta<0?'Previous record':'Next record';b.querySelector('strong').textContent=titles[order[(Math.max(at,0)+delta+order.length)%order.length]]}}
   const outline=$('#peek-outline');outline.replaceChildren();
   const content=$('#peek-content'),marked=content.querySelectorAll('[data-outline]');
   outlineTargets=peekMode==='source'?[]:[...(marked.length?marked:content.querySelectorAll('.prose h2,.prose h3'))];
@@ -224,18 +325,73 @@ new ResizeObserver(()=>sizeOutline()).observe($('.peek-content'));
 $('#peek-prev').onclick=()=>stepRecord(-1);$('#peek-next').onclick=()=>stepRecord(1);
 $('#peek').addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,.table-wrap,pre,[role=menu]'))return;
-  e.preventDefault();stepRecord(e.key==='ArrowLeft'?-1:1);
+  const prev=e.key==='ArrowLeft';
+  e.preventDefault();
+  const pageButton=$('.reader-toolbar .reader-'+(prev?'prev':'next'));
+  if(pageButton&&peekMode==='document'){pageButton.click();return}
+  if(peekTrail.length===1)stepRecord(prev?-1:1);
 });
-async function openConnection(link,parentId){
+// A visit lasts only while this reader trail is open.
+const readerMedia='figure.diagram,.md-image';
+const readerTheme=()=>[root.dataset.style,root.dataset.mode,root.dataset.theme].join('/');
+function matchingReaderLinks(selector,key){
+  return $$(selector).filter(el=>(el.dataset.connection||el.href||el.title)===key);
+}
+function returnToDocument(index){
+  peekRequest++;
+  peekTrail.length=index+1;
+  const place=peekTrail[index].place;
+  peekMode=place?.mode||'overview';
+  if(place&&place.theme!==readerTheme()){
+    for(const node of place.media)if(node?.matches('figure.diagram[data-state=drawn]'))delete node.dataset.state;
+  }
+  renderPeek(place?.media);
+  delete peekTrail[index].place;
+  const content=$('#peek-content'),area=$('.peek-content');
+  if(place){
+    const page=content.querySelectorAll('.reader-page')[place.page];
+    if(page)content.revealPage?.(page);
+    content.querySelectorAll('details').forEach((fold,i)=>{
+      if(i<place.folds.length)fold.open=place.folds[i];
+    });
+    area.scrollTo({top:place.scroll,behavior:'instant'});
+    sizeOutline();markOutline();
+  }
+  const target=place&&matchingReaderLinks(place.selector,place.key)[place.occurrence];
+  (target?.getClientRects().length?target:area).focus({preventScroll:true});
+}
+async function openConnection(link,parentId,trigger){
   const nodeId=ensureConnectionNode(parentId,link,false),existing=Object.entries(records).find(([,r])=>r.path===link.path);
   if(peekTrail.length>=32){showToast('Return to an earlier document before going deeper.');return}
-  const entry={key:existing?.[0]||'document',record:existing?.[1]||{name:link.title,error:link.kind==='document'?'Loading linked document…':null},link,nodeId};
+  const cached=existing?.[1]||connectionNodes.get(nodeId)?.record;
+  const entry={key:existing?.[0]||'document',record:cached||{name:link.title},loading:!cached&&link.kind==='document',link,nodeId};
+  if(trigger&&peekTrail.length){
+    const content=$('#peek-content');
+    const selector=trigger.matches('a')?'#peek-content a':trigger.matches('.connection-card')?'#peek-content .connection-card':'#peek-records button';
+    const key=trigger.dataset.connection||trigger.href||trigger.title;
+    const media=[...content.querySelectorAll(readerMedia)].map(el=>
+      ['shown','drawn','error'].includes(el.dataset.state)?el:null);
+    peekTrail.at(-1).place={media,theme:readerTheme(),selector,key,occurrence:matchingReaderLinks(selector,key).indexOf(trigger),mode:peekMode,page:$('.reader-pages select')?.selectedIndex,
+      folds:[...content.querySelectorAll('details')].map(fold=>fold.open),
+      scroll:$('.peek-content').scrollTop};
+    for(const el of media)el?.remove();
+  }
   peekTrail.push(entry);peekMode='overview';const version=++peekRequest,projectVersion=request;renderPeek();if(!$('#peek').open)$('#peek').showModal();markOutline();
-  if(existing||link.kind!=='document')return;
-  try{const record=await api('/api/document?id='+projects[current].id+'&link='+link.id);if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;entry.record=record;const node=connectionNodes.get(nodeId);if(node)node.record=record;renderPeek()}
-  catch(e){if(version!==peekRequest||projectVersion!==request)return;entry.record={name:link.title,error:e.message};renderPeek()}
+  if(!entry.loading)return;
+  try{
+    const record=await api('/api/document?id='+projects[current].id+'&link='+link.id);
+    if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;
+    entry.record=record;
+    const node=connectionNodes.get(nodeId);
+    if(node&&!record.error)node.record=record;
+  }catch(error){
+    if(version!==peekRequest||projectVersion!==request||!$('#peek').open)return;
+    entry.record={name:link.title,error:error.message};
+  }
+  entry.loading=false;
+  renderPeek();
 }
-$('#peek-back').onclick=()=>{peekRequest++;peekTrail.pop();peekMode='overview';renderPeek()};
+$('#peek-back').onclick=()=>returnToDocument(peekTrail.length-2);
 
 /* Repository images: the app's reader returns the bytes of a registered image link; the page shows them as a blob: URL.
    URLs are kept for the open project and released when the records change. */
@@ -300,11 +456,23 @@ $('#peek-content').addEventListener('click',e=>{
   const copy=e.target.closest('[data-copy]');
   if(copy){const text=copy.dataset.copy;Promise.resolve(navigator.clipboard?.writeText(text)).then(()=>{if(!navigator.clipboard)throw Error();copy.textContent='Copied';setTimeout(()=>{copy.textContent='Copy'},1600)}).catch(()=>showToast('Copy is not available. Select the text and copy it.'))}
 });
+// Only a press and release on the backdrop dismisses a dialog. Selecting text
+// inside and releasing outside must leave the reader open.
+for(const dialog of document.querySelectorAll('#peek,#palette,#shortcuts')){
+  let backdropPress=false;
+  const outside=e=>{
+    const r=dialog.getBoundingClientRect();
+    return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);
+  };
+  dialog.addEventListener('pointerdown',e=>{backdropPress=e.button===0&&outside(e)});
+  dialog.addEventListener('pointerup',e=>{if(backdropPress&&outside(e))dialog.close();backdropPress=false});
+  dialog.addEventListener('pointercancel',()=>{backdropPress=false});
+}
 $('#close-peek').onclick=()=>$('#peek').close();$('#peek').addEventListener('close',()=>{peekRequest++;toggleMenu($('#peek-menu'),false);opener?.focus({preventScroll:true});syncHash()});
 $('#peek-more').onclick=()=>toggleMenu($('#peek-menu'));
 const recordCards=$$('[data-artifact]');for(const b of recordCards){b.disabled=true;bindArtifact(b)}
 const waiting='<span class="waiting">Waiting for source…</span>';
-function clearRecords(){request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
+function clearRecords(){$('#daily-changes').hidden=true;request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','.reader-toolbar','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
 /* The quiet line under the project name: where it lives, when Progress says it was updated, and the commit read. */
 function projectMeta(p){
   const updated=records.progress&&!records.progress.error?HorsemenPreview.facts(records.progress.content).find(f=>/^updated$/i.test(f.label)):null,r=updated&&HorsemenViews.relative(updated.value.slice(0,10));
@@ -316,7 +484,7 @@ function setPrivacy(p){$('#privacy').hidden=!p?.private||p.working_copy;$('#priv
 const isRecordKey=key=>Object.hasOwn(names,key);
 const hasCanvas=key=>key==='home'||(isRecordKey(key)?!!records[key]&&!records[key].error:canvasFiles.has(key)&&!F.reserved(key));
 const boardKeys=()=>[...canvasFiles.keys()].filter(name=>!F.reserved(name)).sort();
-const canvasKeys=()=>projects[current]?['home',...Object.keys(names).filter(hasCanvas),...boardKeys()]:[];
+const canvasKeys=()=>projects[current]?['home',...Object.keys(names).filter(key=>listable(key)&&hasCanvas(key)),...boardKeys()]:[];
 const canvasTitle=key=>key==='home'?'Home':isRecordKey(key)?titles[key]:V.title(key);
 /* The card of an ID on the open canvas. A canvas element can have the ID of a record ("progress"); the hidden Home card is not it. */
 const cardOf=id=>$((canvasKey==='home'?'':'.canvas-node')+'[data-artifact="'+id+'"]');
@@ -343,10 +511,25 @@ function renderNotice(){
 }
 /* One element of a canvas. A card that opens something is a button. A note, a link card, an image, a file card, and a group
    can hold links, so they are not buttons: they take focus and selection, and Enter selects them. */
+/* cn/lite 0.5.2, MIT. See vendor/cn.LICENSE.txt. */
+const cn = function() {
+	let str = "";
+	for (let i = 0; i < arguments.length; i++) {
+		const tmp = arguments[i];
+		if (tmp && typeof tmp === "string") {
+			if (str) str += " ";
+			str += tmp;
+		}
+	}
+	return str;
+};
+
 function nodeElement(n){
   const open=V.openable(n),card=n.kind==='section'||n.kind==='record',el=document.createElement(open?'button':'div');
   if(open)el.type='button';else{el.tabIndex=0;el.setAttribute('role','group')}
-  el.className='artifact canvas-node '+(card?'card section-card '+(n.record||''):'file-node '+n.kind+(['note','group'].includes(n.kind)||(n.kind==='image'&&n.load)?'':' card'))+(n.saved?' saved':'')+(n.missing||n.exists===false?' missing':'');
+  const fileCard=!card&&!['note','group'].includes(n.kind)&&!(n.kind==='image'&&n.load);
+  el.className=cn('artifact canvas-node',card&&'card section-card',card&&n.record,
+    !card&&'file-node',!card&&n.kind,fileCard&&'card',n.saved&&'saved',(n.missing||n.exists===false)&&'missing');
   el.dataset.artifact=n.id;el.dataset.node=n.id;el.dataset.kind=n.kind;
   el.innerHTML=V.cardHTML(n)+V.linksHTML(n);el.setAttribute('aria-label',V.cardLabel(n));
   for(const [i, line] of [...el.querySelectorAll('.card-links .card-line')].entries()){
@@ -388,7 +571,7 @@ function setTone(el,color){const tone=V.tone(color);if(tone?.preset)el.dataset.t
 function buildCanvas(){
   for(const el of $$('.canvas-node'))el.remove();sectionSpots.clear();sectionNodes.clear();canvasView=null;
   const home=canvasKey==='home',p=projects[current];
-  for(const el of recordCards)el.hidden=!home;world.dataset.canvas=canvasKey;
+  for(const el of recordCards)el.hidden=!home||(el.dataset.artifact==="design-doc"&&!records["design-doc"]?.path||!listable(el.dataset.artifact));world.dataset.canvas=canvasKey;
   if(!home&&p){
     /* In edit mode (hosted, canvas-editor.js) the draft of this canvas shows in place of its file. */
     const file=window.HorsemenEditor?.file(canvasKey)??canvasFiles.get(canvasKey)??null;
@@ -432,6 +615,7 @@ async function selectProject(index){
   syncHash();document.body.dataset.state='loading';loadCanvas();
   try{
     const data=await api('/api/project?id='+p.id);if(version!==request)return;records=data.records;recordsLoaded=true;
+    $('#daily-changes').hidden=!records.changelog||!!records.changelog.error;
     /* Canvas files: the reader gives the text; the format reader checks it once. A file that was not read keeps its error. */
     canvasFiles=new Map();
     for(const [name,file] of Object.entries(data.canvases||{}))if(F.validName(name)&&file)canvasFiles.set(name,{name,path:file.path,url:file.url,blob:typeof file.blob==='string'?file.blob:null,error:typeof file.content==='string'?null:String(file.error||'The canvas file could not be read.'),parsed:typeof file.content==='string'?F.parse(file.content):null,links:Array.isArray(file.connections)?file.connections:[]});
@@ -452,14 +636,17 @@ function previewHTML(key,record,short){
   if(record.error)return '<span class="card-note">Not available. '+escapeHTML(record.error)+'</span>';
   const items=HorsemenPreview.preview(key,record.content).items.slice(0,short?1:3);
   if(!items.length)return '<span class="card-note">This record is empty.</span>';
-  return items.map((item,i)=>'<span class="'+(i||short?'card-line':'card-lead')+'">'+(i&&!short?'<span class="card-label">'+escapeHTML(item.label)+'</span> ':'')+escapeHTML(item.text)+'</span>').join('');
+  const cue=short?'':'<span class="record-cue">'+escapeHTML(items[0].label)+'</span>';
+  return cue+items.map((item,i)=>'<span class="'+(i||short?'card-line':'card-lead')+'">'+(i&&!short?'<span class="card-label">'+escapeHTML(item.label)+'</span> ':'')+escapeHTML(item.text)+'</span>').join('');
 }
 /* The project list. Search appears only when the list is long. */
 const SEARCH_FROM=9;
 function renderProjects(){
   const nav=$('#projects'),query=$('#project-search').value;nav.replaceChildren();let shown=0;
   $('.project-search').hidden=projects.length<SEARCH_FROM&&!query&&document.activeElement!==$('#project-search');
-  const twins=new Set(projects.map(p=>p.name).filter((n,i,all)=>all.indexOf(n)!==i));
+  if(workspacePop.hidden){renderRail();return}
+  const seen=new Set(),twins=new Set();
+  for(const {name} of projects){if(seen.has(name))twins.add(name);else seen.add(name)}
   projects.forEach((p,i)=>{
     if(!HorsemenPreview.matchesProject(p,query))return;shown++;
     const b=document.createElement('button');b.className='project';b.dataset.project=i;b.title=p.repo+(p.root?' / '+p.root:'');
@@ -546,8 +733,8 @@ async function clearWorkspace(){
 }
 $('#connect').onclick=()=>{closeMenus();scan()};$('#clear').onclick=()=>{closeMenus();clearWorkspace()};
 const canvas=$('.canvas'), world=$('#map');
-const defaults={vision:[0,0],progress:[360,0],brain:[0,248],structure:[360,248],readme:[0,496],changelog:[233,496],techstack:[466,496]};
-let layouts={},camera={x:30,y:30,z:1},gesture=null,spaceDown=false,suppressClick=null,pinch=null;
+const defaults={vision:[0,0],progress:[360,0],brain:[0,248],structure:[360,248],readme:[0,496],changelog:[233,496],'design-doc':[466,496],techstack:[699,496]};
+let layouts={},camera={x:30,y:30,z:1},gesture=null,spaceDown=false,suppressClick=false,pinch=null;
 const pointers=new Map();let highestLayer=2;
 let selected=new Set(),tool='select';const expandedConnections=new Map(),baseRelations=[],loadingLinks=new Set();
 try{const saved=JSON.parse(localStorage.getItem('horsemen-local-layouts-v1')||'{}');for(const [id,layout] of Object.entries(saved)){const clean={};for(const key of Object.keys(layout)){if(!Object.hasOwn(defaults,key)&&!/^link-[a-f0-9]{24}$/.test(key))continue;const pos=layout[key];if(Array.isArray(pos)&&pos.length===2&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<1e7))clean[key]=pos}layouts[id]=clean}}catch{}
@@ -633,23 +820,53 @@ async function toggleConnections(id){
 }
 
 const svgNode=(name,attrs={})=>{const el=document.createElementNS(wires.namespaceURI,name);for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);return el};
+// Keep each connector's DOM nodes while dragging. Only its endpoints can
+// change its geometry, so unrelated edges need no layout reads or SVG writes.
+const edgeUpdates=new Map();
+function bindEdge(from,to,update){
+  for(const id of [from,to]){
+    if(!edgeUpdates.has(id))edgeUpdates.set(id,new Set());
+    edgeUpdates.get(id).add(update);
+  }
+  update();
+}
 function drawWires(){
-  wires.replaceChildren();if(world.classList.contains('list'))return;
-  /* A canvas file: each connector is a curve between the borders of two elements, with an arrow and its label. */
+  edgeUpdates.clear();wires.replaceChildren();if(world.classList.contains('list'))return;
   if(canvasKey!=='home'){
     for(const edge of canvasView?.edges||[]){
       const a=sectionNodes.get(edge.from),b=sectionNodes.get(edge.to);if(!a||!b)continue;
-      const shape=V.edgeGeometry(a,b,edge),group=svgNode('g',{class:'edge','data-edge':edge.id});setTone(group,edge.color);
-      const path=svgNode('path',{d:shape.d});path.append(Object.assign(svgNode('title'),{textContent:edge.label||'Connector'}));group.append(path);
-      for(const points of shape.heads)group.append(svgNode('polygon',{points}));
-      if(edge.label)group.append(Object.assign(svgNode('text',{x:shape.mid[0],y:shape.mid[1]}),{textContent:edge.label.length>48?edge.label.slice(0,47).trimEnd()+'…':edge.label}));
+      const group=svgNode('g',{class:'edge','data-edge':edge.id});setTone(group,edge.color);
+      const path=svgNode('path');
+      path.append(Object.assign(svgNode('title'),{textContent:edge.label||'Connector'}));group.append(path);
+      const heads=V.edgeGeometry(a,b,edge).heads.map(()=>svgNode('polygon'));
+      group.append(...heads);
+      const label=edge.label?Object.assign(svgNode('text'),{textContent:edge.label.length>48?edge.label.slice(0,47).trimEnd()+'…':edge.label}):null;
+      if(label)group.append(label);
       wires.append(group);
+      bindEdge(edge.from,edge.to,()=>{
+        const shape=V.edgeGeometry(a,b,edge);path.setAttribute('d',shape.d);
+        heads.forEach((head,i)=>head.setAttribute('points',shape.heads[i]));
+        if(label){label.setAttribute('x',shape.mid[0]);label.setAttribute('y',shape.mid[1])}
+      });
     }
     return;
   }
-  for(const [a,b,label] of relations){const ea=cardOf(a),eb=cardOf(b);if(!ea||!eb||ea.hidden||eb.hidden)continue;const pa=position(a),pb=position(b);const ca={x:pa[0]+ea.offsetWidth/2,y:pa[1]+ea.offsetHeight/2},cb={x:pb[0]+eb.offsetWidth/2,y:pb[1]+eb.offsetHeight/2};const horizontal=Math.abs(cb.x-ca.x)>Math.abs(cb.y-ca.y);const x1=ca.x+(horizontal?Math.sign(cb.x-ca.x)*ea.offsetWidth/2:0),y1=ca.y+(horizontal?0:Math.sign(cb.y-ca.y)*ea.offsetHeight/2),x2=cb.x-(horizontal?Math.sign(cb.x-ca.x)*eb.offsetWidth/2:0),y2=cb.y-(horizontal?0:Math.sign(cb.y-ca.y)*eb.offsetHeight/2);const path=document.createElementNS(wires.namespaceURI,'path');path.setAttribute('d',horizontal?`M ${x1} ${y1} C ${(x1+x2)/2} ${y1}, ${(x1+x2)/2} ${y2}, ${x2} ${y2}`:`M ${x1} ${y1} C ${x1} ${(y1+y2)/2}, ${x2} ${(y1+y2)/2}, ${x2} ${y2}`);const title=document.createElementNS(wires.namespaceURI,'title');title.textContent=label;path.append(title);wires.append(path);for(const [x,y] of [[x1,y1],[x2,y2]]){const dot=document.createElementNS(wires.namespaceURI,'circle');dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r',3.5);wires.append(dot)}}
+  for(const [a,b,label] of relations){
+    const ea=cardOf(a),eb=cardOf(b);if(!ea||!eb||ea.hidden||eb.hidden)continue;
+    const path=svgNode('path'),start=svgNode('circle',{r:3.5}),end=svgNode('circle',{r:3.5});
+    path.append(Object.assign(svgNode('title'),{textContent:label}));wires.append(path,start,end);
+    bindEdge(a,b,()=>{
+      const pa=position(a),pb=position(b),aw=ea.offsetWidth,ah=ea.offsetHeight,bw=eb.offsetWidth,bh=eb.offsetHeight;
+      const ax=pa[0]+aw/2,ay=pa[1]+ah/2,bx=pb[0]+bw/2,by=pb[1]+bh/2;
+      const horizontal=Math.abs(bx-ax)>Math.abs(by-ay);
+      const x1=ax+(horizontal?Math.sign(bx-ax)*aw/2:0),x2=bx-(horizontal?Math.sign(bx-ax)*bw/2:0);
+      const y1=ay+(horizontal?0:Math.sign(by-ay)*ah/2),y2=by-(horizontal?0:Math.sign(by-ay)*bh/2);
+      path.setAttribute('d',horizontal?`M ${x1} ${y1} C ${(x1+x2)/2} ${y1}, ${(x1+x2)/2} ${y2}, ${x2} ${y2}`:`M ${x1} ${y1} C ${x1} ${(y1+y2)/2}, ${x2} ${(y1+y2)/2}, ${x2} ${y2}`);
+      start.setAttribute('cx',x1);start.setAttribute('cy',y1);end.setAttribute('cx',x2);end.setAttribute('cy',y2);
+    });
+  }
 }
-function renderPositions(){for(const el of $$('[data-artifact]')){const p=position(el.dataset.artifact);el.style.left=p[0]+'px';el.style.top=p[1]+'px'}drawWires();renderCardToggles()}
+function renderPositions(){for(const el of $$('[data-artifact]')){el.style.translate='';const p=position(el.dataset.artifact);el.style.left=p[0]+'px';el.style.top=p[1]+'px'}drawWires();renderCardToggles()}
 function renderCamera(){const list=world.classList.contains('list');world.style.transform=list?'none':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;zoom=camera.z;$('#zoom-label').textContent=Math.round(zoom*100)+'%';$('#zoom-out').disabled=list||zoom<=.15;$('#zoom-in').disabled=list||zoom>=3.5;$('#fit').disabled=list;canvas.style.backgroundSize=`${24*zoom}px ${24*zoom}px`;canvas.style.backgroundPosition=`${camera.x}px ${camera.y}px`}
 function zoomAt(next,x=canvas.clientWidth/2,y=canvas.clientHeight/2){next=Math.max(.15,Math.min(3.5,next));const wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={x:x-wx*next,y:y-wy*next,z:next};renderCamera()}
 function fitCanvas(onlySelected=false){if(world.classList.contains('list'))return;const nodes=$$('[data-artifact]').filter(e=>!e.hidden&&(!onlySelected||selected.has(e.dataset.artifact)));if(!nodes.length)return;const minX=Math.min(...nodes.map(e=>position(e.dataset.artifact)[0])),minY=Math.min(...nodes.map(e=>position(e.dataset.artifact)[1])),maxX=Math.max(...nodes.map(e=>position(e.dataset.artifact)[0]+e.offsetWidth)),maxY=Math.max(...nodes.map(e=>position(e.dataset.artifact)[1]+e.offsetHeight));const top=32,bottom=76,room=Math.max(120,canvas.clientHeight-top-bottom),z=Math.max(.15,Math.min(1,(canvas.clientWidth-60)/(maxX-minX),room/(maxY-minY)));/* Keep clear of the zoom control. */camera={x:(canvas.clientWidth-(maxX-minX)*z)/2-minX*z,y:top+(room-(maxY-minY)*z)/2-minY*z,z};renderCamera()}
@@ -674,17 +891,25 @@ function openArtifact(id,button){
   opener=button;peekTrail=connectionTrail(node.parentId);openConnection(node.link,node.parentId);
 }
 function bindArtifact(button,opens=true){
-  button.title='Click to select'+(opens?' · Double-click or Enter to open':'')+' · Shift-click to add to selection';
-  /* A link inside a note or a card is a link: a click on it does not select or open the card. */
-  button.onclick=e=>{if(e.target.closest('a[href]'))return;if(world.classList.contains('list')){if(opens)openArtifact(button.dataset.artifact,button)}else if(e.detail===0)setSelection(HorsemenCanvas.hitSelection(selected,button.dataset.artifact,e.shiftKey))};
-  button.ondblclick=e=>{if(tool==='hand'||spaceDown||!opens||e.target.closest('a[href]'))return;e.preventDefault();openArtifact(button.dataset.artifact,button)};
+  const editing=()=>!!window.HorsemenEditor?.editing();
+  button.title=(opens?(editing()?'Double-click to open':'Click to open'):'Click to select')+' · Shift-click to change selection';
+  const innerControl=target=>target.closest('a[href],.embed-load,.sheet-scroll,video,audio');
+  button.onclick=e=>{
+    if(innerControl(e.target))return;
+    if(world.classList.contains('list')){if(opens)openArtifact(button.dataset.artifact,button);return}
+    if(e.detail===0)setSelection(HorsemenCanvas.hitSelection(selected,button.dataset.artifact,e.shiftKey));
+    else if(opens&&!e.shiftKey&&tool!=='hand'&&!spaceDown&&!editing())openArtifact(button.dataset.artifact,button);
+  };
+  button.ondblclick=e=>{
+    if(editing()&&opens&&tool!=='hand'&&!spaceDown&&!innerControl(e.target))openArtifact(button.dataset.artifact,button);
+  };
   /* An element that is not a button: Enter selects it, as a click does. */
   if(button.tagName!=='BUTTON')button.onkeydown=e=>{if(e.target!==button||e.key!=='Enter'||world.classList.contains('list')||selected.has(button.dataset.artifact))return;e.preventDefault();e.stopPropagation();setSelection(new Set([button.dataset.artifact]))};
 }
 function setSelection(next){selected=new Set([...next].filter(id=>{const el=cardOf(id);return el&&!el.hidden&&!el.disabled}));updateSelection()}
-function renderCardToggles(){
+function renderCardToggles(cards=$$('[data-artifact]')){
   const list=world.classList.contains('list'),origin=world.getBoundingClientRect(),scale=list?1:camera.z;
-  for(const card of $$('[data-artifact]')){
+  for(const card of cards){
     if(card.classList.contains('canvas-node'))continue;  // Linked-document branches belong to the cards of Home.
     const id=card.dataset.artifact,node=connectionNodes.get(id),record=(isRecordKey(id)?records[id]:null)||node?.record;
     const state=HorsemenCanvas.branchControl({count:record?.connections?.length||0,canLoad:node?.link.kind==='document'&&!record,expanded:expandedConnections.has(id),loading:loadingLinks.has(request+':'+id)});
@@ -735,23 +960,58 @@ function worldPoint(pt){return{x:(pt.x-camera.x)/camera.z,y:(pt.y-camera.y)/came
 const editable=id=>!!window.HorsemenEditor?.editing()&&sectionNodes.has(id);
 const canMove=id=>editable(id)||!sectionSpots.has(id);
 function setSpot(id,p){if(editable(id)){sectionSpots.set(id,p);const n=sectionNodes.get(id);n.x=p[0];n.y=p[1]}else positions()[id]=p}
+let dragFrame=0;
+function stopDragFrame(){
+  cancelAnimationFrame(dragFrame);dragFrame=0;
+}
+function paintDrag(time,pan=true){
+  dragFrame=0;
+  if(gesture?.kind!=='move'||!gesture.point)return;
+  const {point,worldStart,origins}=gesture;
+  // Pan faster nearer the edge. Scale by time so high-refresh displays feel the same.
+  const elapsed=Math.min(32,Math.max(0,time-(gesture.lastPaint??time-16)));
+  gesture.lastPaint=time;
+  const axis=(v,size)=>Math.min(1,Math.max(0,(32-v)/32))-Math.min(1,Math.max(0,(v-size+32)/32));
+  const dx=pan?axis(point.x,canvas.clientWidth)*elapsed*.65:0;
+  const dy=pan?axis(point.y,canvas.clientHeight)*elapsed*.65:0;
+  if(dx||dy){camera.x+=dx;camera.y+=dy;renderCamera()}
+  const current=worldPoint(point),cards=[],updates=new Set();
+  for(const [id,origin] of Object.entries(origins)){
+    const pos=[origin[0]+current.x-worldStart.x,origin[1]+current.y-worldStart.y];
+    setSpot(id,pos);
+    const card=cardOf(id);
+    if(card){
+      // A full redraw can update left and top while the pointer is down.
+      const x=pos[0]-parseFloat(card.style.left),y=pos[1]-parseFloat(card.style.top);
+      card.style.translate=x+'px '+y+'px';cards.push(card);
+    }
+    for(const update of edgeUpdates.get(id)||[])updates.add(update);
+  }
+  for(const update of updates)update();
+  renderCardToggles(cards);
+  if(dx||dy)dragFrame=requestAnimationFrame(paintDrag);
+}
 function cancelGesture(){
-  if(gesture?.origins){for(const [id,p] of Object.entries(gesture.origins))setSpot(id,p);renderPositions()}
+  if(gesture||pinch)suppressClick=true;
+  stopDragFrame();
+  if(gesture?.origins){camera={...gesture.camera};renderCamera();for(const [id,p] of Object.entries(gesture.origins))setSpot(id,p);renderPositions()}
   if(gesture?.kind==='pan'){camera={...gesture.camera};renderCamera()}
   gesture=null;pointers.clear();pinch=null;marquee.hidden=true;canvas.classList.remove('grabbing');
 }
 canvas.addEventListener('pointerdown',e=>{
+  suppressClick=false;
   if(e.target.closest('[data-card-toggle]'))return;
   if(world.classList.contains('list')||![0,1,2].includes(e.button))return;
   if(e.target.closest('.canvas-node video'))return;
   if(e.button===0&&tool!=='hand'&&!spaceDown&&e.target.closest('.canvas-node a[href],.canvas-node .embed-load,.canvas-node .sheet-scroll'))return;  // A link, a player button, and a table stay controls.
   const node=e.target.closest('[data-artifact]');if(node?.disabled)return;
-  const pt=localPoint(e);pointers.set(e.pointerId,pt);suppressClick=null;
+  const pt=localPoint(e);pointers.set(e.pointerId,pt);
   if(e.isTrusted)(node||canvas).setPointerCapture(e.pointerId);
   if(pointers.size===2){
+    if(gesture?.kind==='move'){stopDragFrame();for(const [id,p] of Object.entries(gesture.origins))setSpot(id,p);renderPositions()}
     const [a,b]=[...pointers.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),z:camera.z,wx:(mid.x-camera.x)/camera.z,wy:(mid.y-camera.y)/camera.z};
-    gesture=null;marquee.hidden=true;suppressClick={at:performance.now()};e.preventDefault();return;
+    gesture=null;marquee.hidden=true;suppressClick=true;e.preventDefault();return;
   }
   const pan=spaceDown||tool==='hand'||e.button!==0||(!node&&e.pointerType==='touch');
   if(pan){gesture={id:e.pointerId,kind:'pan',start:pt,camera:{...camera},moved:false};canvas.classList.add('grabbing')}
@@ -759,7 +1019,7 @@ canvas.addEventListener('pointerdown',e=>{
     const id=node.dataset.artifact;if(!node.classList.contains('canvas-node'))node.style.zIndex=++highestLayer;/* Elements of a canvas keep their layer: a group stays behind its cards. */setSelection(HorsemenCanvas.hitSelection(selected,id,e.shiftKey));
     /* Section cards have fixed places: a drag that starts on one moves the canvas. */
     const origins=Object.fromEntries([...selected].filter(canMove).map(key=>[key,[...position(key)]]));
-    gesture=Object.keys(origins).length?{id:e.pointerId,kind:'move',start:pt,moved:false,origins}:{id:e.pointerId,kind:'pan',start:pt,camera:{...camera},moved:false};node.focus({preventScroll:true});
+    gesture=Object.keys(origins).length?{id:e.pointerId,kind:'move',start:pt,worldStart:worldPoint(pt),camera:{...camera},moved:false,origins}:{id:e.pointerId,kind:'pan',start:pt,camera:{...camera},moved:false};node.focus({preventScroll:true});
   }else{
     const before=e.shiftKey?new Set(selected):new Set();setSelection(before);canvas.focus({preventScroll:true});
     gesture={id:e.pointerId,kind:'marquee',start:pt,moved:false,before};
@@ -772,7 +1032,7 @@ window.addEventListener('pointermove',e=>{
   if(pinch&&pointers.size===2){const [a,b]=[...pointers.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},z=Math.max(.15,Math.min(3.5,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/Math.max(1,pinch.distance)));camera={x:mid.x-pinch.wx*z,y:mid.y-pinch.wy*z,z};renderCamera();return}
   if(!gesture||gesture.id!==e.pointerId)return;
   const dx=pt.x-gesture.start.x,dy=pt.y-gesture.start.y;if(Math.hypot(dx,dy)>4)gesture.moved=true;if(!gesture.moved)return;
-  if(gesture.kind==='move'){for(const [id,origin] of Object.entries(gesture.origins))setSpot(id,[origin[0]+dx/camera.z,origin[1]+dy/camera.z]);renderPositions()}
+  if(gesture.kind==='move'){gesture.point=pt;canvas.classList.add('grabbing');if(!dragFrame)dragFrame=requestAnimationFrame(paintDrag)}
   else if(gesture.kind==='pan'){canvas.classList.add('grabbing');camera.x=gesture.camera.x+dx;camera.y=gesture.camera.y+dy;renderCamera()}
   else{
     const left=Math.min(pt.x,gesture.start.x),top=Math.min(pt.y,gesture.start.y),width=Math.abs(dx),height=Math.abs(dy);
@@ -784,15 +1044,16 @@ window.addEventListener('pointermove',e=>{
 });
 function finishPointer(e){
   if(!pointers.has(e.pointerId))return;
+  if(gesture?.kind==='move'&&gesture.moved){stopDragFrame();gesture.point=localPoint(e);paintDrag(performance.now(),false);renderPositions()}
   const wasPinch=!!pinch;pointers.delete(e.pointerId);
-  if(gesture?.moved||wasPinch)suppressClick={at:performance.now()};
+  if(gesture?.moved||wasPinch)suppressClick=true;
   if(gesture?.kind==='move'&&gesture.moved&&window.HorsemenEditor?.editing())HorsemenEditor.moved(Object.keys(gesture.origins));else saveLayout();
   gesture=null;pinch=null;marquee.hidden=true;canvas.classList.remove('grabbing');
   if(pointers.size){const [id,pt]=[...pointers.entries()][0];gesture={id,kind:'pan',start:pt,camera:{...camera},moved:true}}
 }
 window.addEventListener('pointerup',finishPointer);window.addEventListener('pointercancel',cancelGesture);
 canvas.addEventListener('contextmenu',e=>{if(!world.classList.contains('list'))e.preventDefault()});
-canvas.addEventListener('click',e=>{if(e.target.closest('[data-card-toggle]'))return;if(e.isTrusted&&suppressClick&&performance.now()-suppressClick.at<450){e.preventDefault();e.stopImmediatePropagation();suppressClick=null}},true);
+canvas.addEventListener('click',e=>{if(e.target.closest('[data-card-toggle]'))return;if(e.isTrusted&&e.detail>0&&suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false}},true);
 canvas.addEventListener('wheel',e=>{
   if(world.classList.contains('list'))return;
   /* Over a table that has more rows or columns than show, the wheel scrolls the table. Ctrl or Cmd still zooms. */
@@ -837,7 +1098,14 @@ function closeMenus(){for(const m of [accountMenu,$('#peek-menu')])if(!m.hidden)
 for(const menu of [accountMenu,$('#peek-menu')])menu.addEventListener('keydown',e=>{
   const items=menuItems(menu),at=items.indexOf(document.activeElement);
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();toggleMenu(menu,false);menuButton(menu).focus()}
-  else if(['ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();e.stopPropagation();const step=e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1;items[(at+step+items.length)%items.length]?.focus()}
+  else if(['ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();e.stopPropagation();const tile=items[at];
+    let next=at+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1);
+    if(tile?.matches('[data-style-choice]')){
+      const tiles=[...tile.parentElement.children],index=tiles.indexOf(tile);
+      next=at-index+HorsemenThemes.galleryStep(index,e.key,tiles.length);
+    }
+    items[(next+items.length)%items.length]?.focus();
+  }
   else if(e.key==='Home'||e.key==='End'){e.preventDefault();e.stopPropagation();items[e.key==='Home'?0:items.length-1]?.focus()}
   else if(e.key==='Tab')toggleMenu(menu,false);
 });
@@ -903,13 +1171,31 @@ themeQuery.addEventListener('change',()=>applyTheme());applyTheme();
 /* Shortcut sheet: from Jump or the ? key. */
 const sheet=$('#shortcuts');
 function openShortcuts(){closeMenus();if(palette.open)palette.close();if(!sheet.open)sheet.showModal();$('#close-shortcuts').focus()}
-$('#close-shortcuts').onclick=()=>sheet.close();sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close()});
+$('#close-shortcuts').onclick=()=>sheet.close();
 window.addEventListener('keydown',e=>{if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable=true]')&&!$('#peek').open&&!palette.open){e.preventDefault();sheet.open?sheet.close():openShortcuts()}});
 
 /* Jump: one field that reaches every project, record, view, and theme. */
 const palette=$('#palette');let paletteShown=[],paletteAt=0;
+const headingIndex=new WeakMap();
+function headingCommands(key){
+  const record=records[key],cached=headingIndex.get(record);
+  if(cached&&cached.source===record.content)return cached.items;
+  const parents=[],items=[];
+  for(const heading of F.headings(readerText(record))){
+    parents.length=heading.level-1;
+    const label=HorsemenPreview.plain(heading.text);
+    const hint=[titles[key],...parents.filter(Boolean)].join(' › ');
+    items.push({group:'Document sections',icon:key,label,hint,searchText:(label+' '+hint).toLocaleLowerCase(),run:()=>{
+      openPeek(key,recordOpener(key),null,'document');
+      revealHeading($('#peek-content [data-reader-line="'+heading.line+'"]'));
+    }});
+    parents.push(label);
+  }
+  headingIndex.set(record,{source:record.content,items});return items;
+}
 function paletteItems(){
   const items=[],leave=()=>{if($('#peek').open)$('#peek').close()},list=world.classList.contains('list'),one=selected.size===1?[...selected][0]:null;
+  if(records.changelog&&!records.changelog.error)items.push({group:'Views',icon:'changelog',label:'Daily changes',hint:'Changelog',run:()=>openDailyChanges(recordOpener('changelog'))});
   for(const key of readable())items.push({group:'Records',icon:key,label:titles[key],hint:names[key],run:()=>openPeek(key,recordOpener(key))});
   for(const key of canvasKeys())if(key!==canvasKey){const board=key!=='home'&&!isRecordKey(key);items.push({group:'Canvases',icon:board?'canvas':key,label:canvasTitle(key)+' canvas',hint:key==='home'?'Records':board?'Board':'Sections',run:()=>{leave();showCanvas(key)}})}
   for(const node of connectionNodes.values())if(node.element&&!node.element.hidden)items.push({group:'Linked documents',icon:kindIcon(node.link.kind),label:node.link.title,hint:node.link.path||node.link.href,run:()=>openArtifact(node.id,node.element)});
@@ -933,30 +1219,88 @@ function paletteItems(){
   else if(active.modes.length>1)for(const m of modeChoices)items.push({group:'Themes',icon:m.icon,label:m.id==='system'?'System mode':m.label+' mode',hint:m.id==='system'?'Follows this device':active.label,run:()=>applyTheme({mode:m.id})});
   return items;
 }
+const resultList=$('#palette-list'),jumpInput=$('#palette-input'),jumpBatch=16;
+let firstResult=0,endResult=0,selectedResult=null;
+function resultRows(start,end){
+  const fragment=document.createDocumentFragment();
+  for(let i=start;i<end;i++){
+    const item=paletteShown[i];
+    if(i===firstResult||item.group!==paletteShown[i-1]?.group){
+      fragment.append(Object.assign(document.createElement('p'),{className:'navlabel',textContent:item.group}));
+    }
+    const row=document.createElement('button');
+    row.type='button';row.tabIndex=-1;row.id='palette-option-'+i;row.dataset.index=i;
+    row.setAttribute('role','option');row.setAttribute('aria-selected','false');
+    row.setAttribute('aria-posinset',i+1);row.setAttribute('aria-setsize',paletteShown.length);
+    row.innerHTML=(item.chip||icon(item.icon))+'<span>'+escapeHTML(item.label)+'</span><small>'+escapeHTML(item.hint)+'</small>';
+    fragment.append(row);
+  }
+  return fragment;
+}
+function appendResults(end){
+  const next=Math.min(end,paletteShown.length);
+  resultList.append(resultRows(endResult,next));endResult=next;
+}
+function resetResults(start){
+  firstResult=endResult=start;
+  resultList.replaceChildren();appendResults(start+jumpBatch);
+}
+function prependResults(){
+  const previous=firstResult,anchor=document.getElementById('palette-option-'+previous);
+  const top=anchor.getBoundingClientRect().top;
+  firstResult=Math.max(0,previous-jumpBatch);
+  if(paletteShown[previous].group===paletteShown[previous-1].group)resultList.firstElementChild.remove();
+  resultList.prepend(resultRows(firstResult,previous));
+  resultList.scrollTop+=anchor.getBoundingClientRect().top-top;
+}
 function renderPalette(){
-  const words=$('#palette-input').value.toLocaleLowerCase().split(/\s+/).filter(Boolean),list=$('#palette-list');
-  paletteShown=paletteItems().filter(item=>{const hay=(item.group+' '+item.label+' '+item.hint).toLocaleLowerCase();return words.every(word=>hay.includes(word))});
-  paletteAt=Math.min(paletteAt,Math.max(0,paletteShown.length-1));list.replaceChildren();let group='';
-  paletteShown.forEach((item,i)=>{
-    if(item.group!==group){group=item.group;list.append(Object.assign(document.createElement('p'),{className:'navlabel',textContent:group}))}
-    const b=document.createElement('button');b.type='button';b.id='palette-option-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected',i===paletteAt);b.tabIndex=-1;
-    b.innerHTML=(item.chip||icon(item.icon))+'<span>'+escapeHTML(item.label)+'</span><small>'+escapeHTML(item.hint)+'</small>';
-    b.onclick=()=>{palette.close();item.run()};b.onpointermove=()=>{if(paletteAt!==i){paletteAt=i;markPalette()}};list.append(b);
-  });
-  if(!paletteShown.length)list.append(Object.assign(document.createElement('p'),{className:'palette-empty',textContent:'Nothing matches. Try a project, a record, “theme”, or “shortcuts”.'}));
-  markPalette();
+  const words=jumpInput.value.toLocaleLowerCase().split(/\s+/).filter(Boolean),items=paletteItems();
+  paletteShown=words.length?items.filter(item=>{
+    const hay=(item.group+' '+item.label+' '+item.hint).toLocaleLowerCase();
+    return words.every(word=>hay.includes(word));
+  }):items;
+  if(words.length)for(const key of readable()){
+    for(const section of headingCommands(key))if(words.every(word=>section.searchText.includes(word)))paletteShown.push(section);
+  }
+  paletteAt=0;selectedResult=null;resetResults(0);resultList.scrollTop=0;
+  $('#palette-clear').hidden=!jumpInput.value;
+  if(!paletteShown.length)resultList.append(Object.assign(document.createElement('p'),{className:'palette-empty',textContent:'No results. Try a project, record, or action.'}));
+  markPalette(false);
 }
-function markPalette(){
-  $$('#palette-list [role=option]').forEach((b,i)=>{b.setAttribute('aria-selected',i===paletteAt);if(i===paletteAt)b.scrollIntoView({block:'nearest'})});
-  if(paletteShown.length)$('#palette-input').setAttribute('aria-activedescendant','palette-option-'+paletteAt);else $('#palette-input').removeAttribute('aria-activedescendant');
+function markPalette(scroll=true){
+  if(paletteAt===paletteShown.length-1&&paletteAt>=endResult)resetResults(Math.max(0,paletteShown.length-jumpBatch));
+  else if(paletteAt===0&&firstResult>0)resetResults(0);
+  else if(paletteAt<firstResult)prependResults();
+  else if(paletteAt>=endResult&&paletteShown.length)appendResults(endResult+jumpBatch);
+  selectedResult?.setAttribute('aria-selected','false');
+  selectedResult=document.getElementById('palette-option-'+paletteAt);
+  if(!selectedResult){jumpInput.removeAttribute('aria-activedescendant');return}
+  selectedResult.setAttribute('aria-selected','true');jumpInput.setAttribute('aria-activedescendant',selectedResult.id);
+  if(scroll)selectedResult.scrollIntoView({block:'nearest'});
 }
+resultList.onscroll=()=>{
+  if(firstResult>0&&resultList.scrollTop<1)prependResults();
+  else if(endResult<paletteShown.length&&resultList.scrollHeight-resultList.clientHeight-resultList.scrollTop<100)appendResults(endResult+jumpBatch);
+};
+resultList.onclick=e=>{
+  const row=e.target.closest('[role=option]');
+  if(row){const item=paletteShown[Number(row.dataset.index)];palette.close();item.run()}
+};
+resultList.onpointermove=e=>{
+  const row=e.target.closest('[role=option]');
+  if(row&&Number(row.dataset.index)!==paletteAt){paletteAt=Number(row.dataset.index);markPalette(false)}
+};
+$('#palette-clear').onclick=()=>{jumpInput.value='';renderPalette();jumpInput.focus()};
+$('#palette-close').onclick=()=>palette.close();
 function openPalette(){if(palette.open)return;closeMenus();if(sheet.open)sheet.close();$('#palette-input').value='';paletteAt=0;renderPalette();palette.showModal();$('#palette-input').focus()}
 $('#jump').onclick=openPalette;$('#palette-input').oninput=()=>{paletteAt=0;renderPalette()};
 $('#palette-input').onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();palette.close();return}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(paletteShown.length){paletteAt=(paletteAt+(e.key==='ArrowDown'?1:-1)+paletteShown.length)%paletteShown.length;markPalette()}}
   else if(e.key==='Enter'){e.preventDefault();const item=paletteShown[paletteAt];if(item){palette.close();item.run()}}
 };
-palette.addEventListener('click',e=>{if(e.target===palette)palette.close()});
+
 window.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(palette.open)palette.close();else openPalette()}},true);
 if(/Mac|iPhone|iPad/.test(navigator.platform))$('#jump-key').textContent='⌘ K';
 

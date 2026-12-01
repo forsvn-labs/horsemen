@@ -158,9 +158,13 @@
      in the same cookie and uses it only for /write/*. Drafts stay in this tab (sessionStorage); sign-out removes them. */
   let editorInfo = { available: false, signed_in: false, install_url: null };
   const access = new Map();
-  const DRAFTS = 'horsemen.draft.v1:';
+  const draftPrefix = 'horsemen.draft.v2:' + encodeURIComponent(login || '') + ':';
   function forgetDrafts() {
-    try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key); } catch { /* Storage is optional. */ }
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith(draftPrefix)) sessionStorage.removeItem(key);
+      }
+    } catch { /* Storage is optional. */ }
   }
   async function writeJSON(path, init) {
     const res = await fetch(path, { cache: 'no-store', ...init, headers: headers(init?.headers || {}) });
@@ -212,10 +216,22 @@
       editorInfo.signed_in = false; access.clear();
       document.dispatchEvent(new CustomEvent('horsemen:editor', { detail: editor.info() }));
     },
-    forgetDrafts,
+    forgetDrafts, draftPrefix,
   };
 
+  // Remember display names only. GitHub authenticates each account change.
+  const accountsKey = 'horsemen.accounts';
+  function knownAccounts() {
+    try {
+      const names = JSON.parse(localStorage.getItem(accountsKey) || '[]');
+      return Array.isArray(names) ? names.filter(name => typeof name === 'string' && /^[a-z0-9-]{1,39}$/i.test(name)) : [];
+    } catch { return []; }
+  }
+  function saveAccounts(names) {
+    try { localStorage.setItem(accountsKey, JSON.stringify(names)); } catch {}
+  }
   async function signOut() {
+    saveAccounts(knownAccounts().filter(name => name !== login));
     forgetIndex(); forgetDrafts();
     try { await fetch('/auth/logout', { method: 'POST', headers: headers(), cache: 'no-store' }); } finally { signedOut(); }
   }
@@ -248,8 +264,18 @@
       }
       const group = document.createElement('div'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Session'); group.id = 'hosted-controls';
       const out = item('button', 'sign-out', 'back', 'Sign out'); out.addEventListener('click', signOut);
-      group.append(out);
-      document.querySelector('#menu-note')?.before(group);
+      if (login) document.getElementById('account').textContent = login;
+      const others = knownAccounts().filter(name => name !== login);
+      if (login) saveAccounts([login, ...others]);
+      for (const name of others) {
+        const account = item('a', 'switch-' + name, 'github', 'Switch to ' + name);
+        account.href = '/auth/login?account=switch&login=' + encodeURIComponent(name);
+        group.append(account);
+      }
+      const add = item('a', 'add-account', 'plus', 'Add account');
+      add.href = '/auth/login?account=add';
+      group.append(add, out);
+      github.after(group);
     }
     /* Copy link: the address bar always holds the readable link for the open project and record. */
     const copyLink = async () => {

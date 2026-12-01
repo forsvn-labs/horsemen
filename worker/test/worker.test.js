@@ -405,3 +405,13 @@ test('every response allows frames from the five player origins only, and no sit
     assert.deepEqual(directive(csp, 'connect-src'), ["'self'"], name);
   }
 });
+
+test('adding or switching an account uses GitHub account selection and keeps the OAuth state', async () => {
+  for (const [query, login] of [['?account=add', null], ['?account=switch&login=pilot-2','pilot-2'], ['?account=switch&login=bad%2Fname',null], ['',null]]) {
+    const res = await call('/auth/login' + query);
+    const params = new URL(res.headers.get('location')).searchParams;
+    assert.equal(params.get('prompt'), query ? 'select_account' : null);
+    assert.equal(params.get('login'), login);
+    assert.ok(params.get('state'));
+  }
+});

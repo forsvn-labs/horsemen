@@ -227,8 +227,11 @@
     return { doc, conflicts };
   }
 
-  /* The key of a draft in sessionStorage: the repository, the project root, and the canvas name. */
-  const draftKey = (repo, projectRoot, name) => 'horsemen.draft.v1:' + repo + ':' + (projectRoot || '') + ':' + name;
+  // The hosted editor supplies its verified account prefix. Older clients use the original key.
+  function draftKey(repo, projectRoot, name, prefix) {
+    if (prefix) return prefix + JSON.stringify([repo, projectRoot || '', name]);
+    return 'horsemen.draft.v1:' + repo + ':' + (projectRoot || '') + ':' + name;
+  }
 
   const api = { PR_BRANCH, pullRequestLink, NOTE, SECTION, FILE, LINK, PLAYER, newId, emptyDoc, stable, same, moveNode, addNote, addFile, addLink, setText, connect, connected, disconnect, remove, saveSection, changes, summary, message, changedLines, merge, draftKey };
   if (node) module.exports = api; else root.HorsemenCanvasEdit = api;

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import tempfile
 import urllib.request
 from urllib.parse import parse_qs, urlsplit
 
@@ -83,7 +84,8 @@ class FakeGitHub(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path); q = parse_qs(url.query); p = url.path
         if p == '/login/oauth/authorize':
-            return self.send(302, None, {'Location': q['redirect_uri'][0] + '?code=fictional&state=' + q['state'][0]})
+            account = q.get('login', ['second' if q.get('prompt') == ['select_account'] else 'operator'])[0]
+            return self.send(302, None, {'Location': q['redirect_uri'][0] + '?code=' + account + '&state=' + q['state'][0]})
         auth = self.headers.get('Authorization', '')
         if auth == '':
             # No credentials: public data only. example/open is public; example/alpha is private.
@@ -92,6 +94,10 @@ class FakeGitHub(BaseHTTPRequestHandler):
             if p == '/repos/example/open': return self.send(200, {'id': 9, 'full_name': 'example/open', 'default_branch': 'main', 'private': False, 'visibility': 'public', 'archived': False})
             if not p.startswith('/repos/example/open/'): return self.send(404, {'message': 'Not Found'})
             p = p.replace('/repos/example/open/', '/repos/example/alpha/', 1)
+        elif auth == 'Bearer ghu_second':
+            if p == '/user': return self.send(200, {'login':'second'})
+            if p == '/user/installations': return self.send(200, {'installations':[]})
+            return self.send(404, {'message':'Not found'})
         elif auth != 'Bearer ghu_fictional': return self.send(401, {'message': 'Bad credentials'})
         if p == '/user': return self.send(200, {'login': 'operator'})
         if p == '/user/installations': return self.send(200, {'installations': [{'id': 1}]})
@@ -123,10 +129,10 @@ class FakeGitHub(BaseHTTPRequestHandler):
         return self.send(404, {'message': 'Not Found'})
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        payload = parse_qs(self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode())
         if self.path == '/login/oauth/access_token':
             world['tokens'] += 1
-            return self.send(200, {'access_token': 'ghu_fictional', 'refresh_token': 'ghr_fictional', 'expires_in': 28800, 'refresh_token_expires_in': 15897600})
+            return self.send(200, {'access_token': 'ghu_second' if payload.get('code') == ['second'] else 'ghu_fictional', 'refresh_token': 'ghr_fictional', 'expires_in': 28800, 'refresh_token_expires_in': 15897600})
         return self.send(404, {'message': 'Not Found'})
 
     def do_DELETE(self):
@@ -145,7 +151,8 @@ variables = {'GITHUB_API': github, 'GITHUB_WEB': github, 'GITHUB_CLIENT_ID': 'Iv
 local_wrangler = root / 'worker/node_modules/.bin/wrangler'
 command = [str(local_wrangler) if local_wrangler.exists() else 'bunx', *([] if local_wrangler.exists() else ['wrangler']), 'dev', '--port', str(args.port), '--ip', '127.0.0.1', '--local', '--local-upstream', f'localhost:{args.port}', '--show-interactive-dev-session=false', '--persist-to', str(args.output / 'wrangler-state')]  # fresh cache and state per run
 for k, v in variables.items(): command += ['--var', f'{k}:{v}']
-dev = subprocess.Popen(command, cwd=root / 'worker', stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+dev_log = tempfile.TemporaryFile(mode='w+')
+dev = subprocess.Popen(command, cwd=root / 'worker', stdout=dev_log, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
 
 def browser(*parts):
@@ -173,7 +180,7 @@ def until(code, seconds=30):
             if value(code): return
         except (AssertionError, ValueError): pass  # The page is between two documents (for example during sign-in). Try again.
         time.sleep(0.5)
-    raise AssertionError('Timed out waiting for: ' + code + ' at ' + str(value('location.href+" | "+document.body.innerText.slice(0,300)')))
+    raise AssertionError('Timed out waiting for: ' + code + ' at ' + str(value('JSON.stringify(location.href+" | "+document.body.innerText.slice(0,300))')))
 
 
 try:
@@ -200,7 +207,7 @@ try:
     assert value("!!document.querySelector('#sign-out') && document.querySelector('#choose-repos').href.includes('/apps/horsemen-fictional/installations/new')")
     assert value("document.querySelector('[data-artifact=progress]').innerText.includes('Invite three operators')")
     browser('screenshot', str(args.output / '02-project.png'))
-    browser('dblclick', '[data-artifact="brain"]')
+    browser('click', '[data-artifact="brain"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek').innerText.includes('Research notebook')")
     # Diagrams and images in a linked document: Mermaid comes from /vendor through the Worker, images through the proxy.
     browser('click', '.mode-bar [data-peek-mode="overview"]')
@@ -265,7 +272,7 @@ try:
     assert value("JSON.stringify([...document.querySelectorAll('.canvas-node')].map(e => [e.dataset.node, e.dataset.kind, position(e.dataset.node), e.offsetWidth]))") == [['note-first', 'note', [0, 0], 320], ['s-shipped', 'section', [400, 0], 320]], 'the elements of the hand-written file show at their places'
     assert value("JSON.stringify([document.querySelector('[data-node=s-shipped]').innerText.includes('Pilot results reached all operators'), document.querySelector('[data-node=s-shipped] .card-from').textContent, [...document.querySelectorAll('.wires .edge text')].map(t => t.textContent)])") == [True, 'from Progress', ['about']], 'a section card shows the text of the record at this commit, and the connector has its label'
     browser('screenshot', str(args.output / '03b-canvas-file-after-push.png'))
-    browser('dblclick', '[data-node="s-shipped"]')
+    browser('click', '[data-node="s-shipped"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek-title').textContent === 'Progress'")
     assert value(place) == '/example/alpha?canvas=pilot&node=s-shipped&record=progress', 'a section card on a board opens its record, and the address keeps the place'
     browser('press', 'Escape'); until("!document.querySelector('#peek').open")
@@ -276,7 +283,7 @@ try:
     assert value(place) == '/example/alpha?canvas=pilot&node=s-shipped', 'a live update keeps the board and the selected element'
     assert world['heavy_reads'] == 0, 'the 2 MiB file is refused by its listed size; its content is never requested'
     watch_csp(); open_canvas('structure')
-    assert value("JSON.stringify([document.querySelector('#project-name').textContent, document.querySelector('#project-description').textContent.startsWith('1 section · 11 elements from structure.canvas · example/alpha'), document.querySelectorAll('.canvas-node').length, document.querySelector('#canvas-notice').hidden])") == ['Structure', True, 11, True], 'a record with a canvas file shows the elements of the file; the file places its one section'
+    assert value("JSON.stringify([document.querySelector('#project-name').textContent, document.querySelector('#project-description').textContent.startsWith('1 section · 11 elements from structure.canvas · example/alpha'), document.querySelectorAll('.canvas-node').length, document.querySelector('#canvas-notice').hidden])") == ['Anatomy', True, 11, True], 'a record with a canvas file shows the elements of the file; the file places its one section'
     until("document.querySelectorAll('.file-node.image .md-image[data-state=shown] img').length === 2", 20)
     assert value("JSON.stringify([...document.querySelectorAll('.file-node.image img')].map(i => [i.alt, i.src.startsWith('blob:'), i.naturalWidth > 0]))") == [['Pilot board', True, True], ['Pilot logo', True, True]], 'repository images of a canvas load through the read-only proxy as blob: images'
     assert value("JSON.stringify([document.querySelector('[data-node=note-risk]').innerText.includes('<script>window.pwned=1</script>'), document.querySelectorAll('#map script, #map [onerror], .canvas-node iframe').length, document.querySelector('[data-node=note-risk] a').href, window.pwned ?? null, window.__csp])") == [True, 0, 'https://github.com/example/alpha/blob/' + 'd' * 40 + '/docs/research.md', None, []], 'script text in a note is text; nothing ran and nothing broke the CSP'
@@ -284,7 +291,7 @@ try:
     assert value(place) == '/example/alpha?canvas=structure&node=note-risk', 'the address names an element of the file'
     browser('wait', '--fn', 'document.querySelector("#toast").hidden')
     browser('screenshot', str(args.output / '03c-canvas-file-record.png'))
-    browser('dblclick', '[data-node="doc-research"]')
+    browser('click', '[data-node="doc-research"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek-content').innerText.includes('Operators need a clear next step.')", 20)
     browser('press', 'Escape'); until("!document.querySelector('#peek').open")
     # A file that is not valid: a message and the generated canvas of the record.
@@ -332,6 +339,17 @@ try:
     browser('eval', 'location.reload()')
     until("document.querySelector('[data-artifact=progress]') && !document.querySelector('[data-artifact=progress]').disabled && document.querySelector('[data-artifact=progress]').innerText.includes('Publish the pilot results')", 15)
     until("document.querySelector('#scan-status').textContent.includes('Checked')", 20)
+
+    browser('eval',"sessionStorage.setItem('test-first-csrf',document.querySelector('meta[name=horsemen-session]').content)")
+    browser('click','#menu-toggle');browser('click','#add-account')
+    until("document.querySelector('meta[name=horsemen-login]')?.content==='second'")
+    until("!!document.querySelector('#switch-operator')")
+    assert value("document.querySelector('#account').textContent==='second' && !document.body.innerText.includes('example/alpha')"), 'Switching accounts removes the private project'
+    assert value("fetch('/api/session',{headers:{'x-horsemen-session':sessionStorage.getItem('test-first-csrf')}}).then(r=>r.status)") == 403, 'Requests from a prior account tab must reload'
+    browser('click','#menu-toggle');browser('click','#switch-operator')
+    until("document.querySelector('meta[name=horsemen-login]')?.content==='operator'")
+    until("document.querySelector('#project-name')?.textContent==='alpha'")
+    assert value("!!document.querySelector('#switch-second')"), 'Both verified usernames are available'
 
     browser('click', '#menu-toggle'); browser('click', '#sign-out')
     until("document.body.innerText.includes('Sign in with GitHub')")
@@ -427,8 +445,9 @@ finally:
     except Exception: pass
     try: os.killpg(dev.pid, signal.SIGTERM)  # wrangler starts workerd children
     except ProcessLookupError: pass
-    try: out, _ = dev.communicate(timeout=10)
-    except subprocess.TimeoutExpired: os.killpg(dev.pid, signal.SIGKILL); out, _ = dev.communicate()
+    try: dev.wait(timeout=10)
+    except subprocess.TimeoutExpired: os.killpg(dev.pid, signal.SIGKILL); dev.wait()
     fake.shutdown()
     (args.output / 'browser.log').write_text('\n'.join(log))
+    dev_log.seek(0); out = dev_log.read(); dev_log.close()
     (args.output / 'wrangler.log').write_text(out.replace(variables['SESSION_KEY'], '<session key>'))

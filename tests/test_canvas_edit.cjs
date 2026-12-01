@@ -259,3 +259,11 @@ test('the pull request link: the open pull request, else the compare page; never
     assert.equal(E.pullRequestLink('example/alpha', bad, [{ number: 7 }]), null, String(bad));
   }
 });
+
+test('draft identifiers isolate two accounts editing the same canvas and retain the legacy key', () => {
+  const inputs = ['example/alpha', 'apps/a:b', 'progress'];
+  assert.equal(E.draftKey(...inputs), 'horsemen.draft.v1:example/alpha:apps/a:b:progress');
+  const first = E.draftKey(...inputs, 'horsemen.draft.v2:first:');
+  assert.notEqual(first, E.draftKey(...inputs, 'horsemen.draft.v2:second:'));
+  assert.notEqual(first, E.draftKey(...inputs));
+});
