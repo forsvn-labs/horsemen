@@ -23,14 +23,14 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'horsemen/scripts'))
+sys.path.insert(0, str(ROOT))
 from horsemen_core import agent_tools, canvas  # noqa: E402
 
 FIXTURES = ROOT / 'tests/fixtures/canvas'
 INDEX, HEADINGS, SECTION, OUTLINE, ANY = 800, 1200, 2000, 2000, 8000
 VISION = '# Vision\n\nOwner: Mira · Confirmed: 2026-11-01\n\n## Why we exist\n\nA city is easier to love when someone tells you its stories.\n\n## Who we build for\n\nVisitors with one free evening.\n'
-BRAIN = '# Brain\n\nBrain: None\n\nVisibility: public\n\n## Providers\n\nNone.\n'
-STRUCTURE = '# Structure\n\n## Map\n\n- site/: the booking page\n'
+USAGE = '# Usage\n\nBook an evening walk.\n\n## Start\n\nOpen the booking page.\n'
+ANATOMY = '# Anatomy\n\n## Map\n\n- site/: the booking page\n'
 
 
 class Read(unittest.TestCase):
@@ -39,7 +39,7 @@ class Read(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve() / 'lantern-walks'
         shutil.copytree(FIXTURES / 'workspace', self.root)
-        for name, text in (('VISION.md', VISION), ('BRAIN.md', BRAIN), ('STRUCTURE.md', STRUCTURE)):
+        for name, text in (('VISION.md', VISION), ('USAGE.md', USAGE), ('ANATOMY.md', ANATOMY)):
             (self.root / name).write_text(text, encoding='utf-8')
 
     def read(self, target, limit=ANY, **options):
@@ -68,7 +68,7 @@ class Read(unittest.TestCase):
         text = self.ok('', INDEX)
         lines = text.split('\n')
         self.assertTrue(lines[0].startswith('workspace lantern-walks rev='))
-        self.assertIn('records: VISION 2 sections · PROGRESS 5 · BRAIN 1 · STRUCTURE 1 · README 2', text)
+        self.assertIn('records: VISION 2 sections · USAGE 1 · PROGRESS 5 · ANATOMY 1 · README 2', text)
         self.assertIn('canvases: launch-plan 9 nodes 4 edges · progress 11 nodes 7 edges', text)
         self.assertIn('next: Send the autumn route to the ten pilot guests.', text)
         self.assertNotIn('CHANGELOG', text)
@@ -141,7 +141,9 @@ class Read(unittest.TestCase):
 
     def test_missing_record(self):
         self.error('changelog', 'CHANGELOG.md', 'not')
-        self.error('techstack#Tools', 'TECHSTACK.md')
+        (self.root / 'USAGE.md').unlink()
+        self.error('usage#Start', 'USAGE.md')
+        self.error('brain', 'target')
 
     def test_unknown_targets_do_not_read_files(self):
         (Path(self.temp.name) / 'secret.md').write_text('## Private\n\nTOP-SECRET\n', encoding='utf-8')
@@ -164,7 +166,7 @@ class Read(unittest.TestCase):
         self.error('progress#Renamed heading', 'Renamed heading', 'progress')
 
     def test_section_includes_deeper_headings_and_nested_paths(self):
-        (self.root / 'STRUCTURE.md').write_text('# Structure\n\n## Map\n\nTop.\n\n### Site\n\nPages.\n\n### Routes\n\nFiles.\n\n## Commands\n\nRun.\n', encoding='utf-8')
+        (self.root / 'ANATOMY.md').write_text('# Anatomy\n\n## Map\n\nTop.\n\n### Site\n\nPages.\n\n### Routes\n\nFiles.\n\n## Commands\n\nRun.\n', encoding='utf-8')
         text = self.ok('structure#Map', SECTION)
         self.assertIn('### Site', text)
         self.assertIn('Files.', text)
@@ -363,9 +365,10 @@ class Read(unittest.TestCase):
         self.assertIn('## Good', self.ok('changelog', HEADINGS))
         self.assertIn('broken bytes', self.ok('changelog#Good', SECTION))
 
-    def test_legacy_status_file_is_progress(self):
+    def test_legacy_status_file_is_not_progress(self):
         (self.root / 'PROGRESS.md').rename(self.root / 'STATUS.md')
-        self.assertTrue(self.ok('progress', HEADINGS).startswith('STATUS.md rev='))
+        self.error('progress', 'PROGRESS.md')
+        self.assertIn('missing: PROGRESS', self.ok('', INDEX))
 
 
 if __name__ == '__main__':

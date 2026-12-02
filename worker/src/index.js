@@ -169,7 +169,7 @@ const signInPage = (env, headers = {}, target = null, next = null) => page('Hors
 <picture class="sign-in-cover"><source media="(max-width:600px)" srcset="/assets/horsemen-ridge-mobile.webp"><img src="/assets/horsemen-ridge.webp" alt="" fetchpriority="high"></picture>
 ${target ? `<p class="share-target">Sign in to open <b>${escapeHTML(target)}</b>. You need GitHub access to this repository.</p>` : ''}
 <h1>Your project records, in plain sight.</h1>
-<p>Open each Horsemen project as a canvas of its Vision, Progress, Brain, and Structure. Agents keep the records current; you read them here.</p>
+<p>Open each Horsemen project as a canvas of its Vision, Usage, Progress, and Anatomy. Agents keep the records current; you read them here.</p>
 <a class="btn" href="/auth/login${next ? '?next=' + encodeURIComponent(next) : ''}">Sign in with GitHub</a>
 <ul>${writePromise(env)}
 <li><b>Stores none of your project data.</b> Records go from GitHub to this browser when you open them.</li>

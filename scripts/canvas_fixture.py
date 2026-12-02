@@ -45,9 +45,9 @@ MEDIA = {
     '.horsemen/media/budget.xlsx': b'PK\x03\x04 fictional workbook',
 }
 
-# The canvas of the Structure record: a sparse file. It places one section; the app places the others.
+# The canvas of the Anatomy record: a sparse file. It places one section; the app places the others.
 STRUCTURE = canvas([
-    node('s-map', 'file', 0, 0, 320, 220, color='4', file='STRUCTURE.md', subpath='#Map'),
+    node('s-map', 'file', 0, 0, 320, 220, color='4', file='ANATOMY.md', subpath='#Map'),
     node('note-risk', 'text', 0, 300, 320, 200, color='1',
          text='**Risk:** the map is one week old.\n\n' + SCRIPT + '\n\n[Research](docs/research.md) and [a script](javascript:window.pwned=1).'),
     node('g-proof', 'group', 400, -60, 940, 380, label='Proof for the pilot'),
@@ -109,8 +109,8 @@ CANVASES = {
     'proof': PROOF,
     # The name of a built-in key is a valid file name.
     'constructor': canvas([node('only', 'text', 0, 0, 320, 140, text='A board with an unusual name.')]),
-    # A file that is not JSON: the canvas of the Brain record shows a message and the sections of the record.
-    'brain': '{\n"nodes":[\n{"id":"a","type":"text","x":0,"y":0,"width":320,"height":140,"text":"The line has no end\n]\n}\n',
+    # A file that is not JSON: the canvas of the Usage record shows a message and the sections of the record.
+    'usage': '{\n"nodes":[\n{"id":"a","type":"text","x":0,"y":0,"width":320,"height":140,"text":"The line has no end\n]\n}\n',
     # A reserved name. The file belongs to Home; this slice does not show it, and it is not a board.
     'home': canvas([node('pin', 'text', 0, 0, 320, 140, text='A note for Home.')]),
     # 5,000 nodes: over the limit of 500.

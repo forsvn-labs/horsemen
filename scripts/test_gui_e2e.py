@@ -32,10 +32,10 @@ class ProgressiveFake(Fake):
     sources={
         'vision':'# Record\n\nOwner: A fictional team · Confirmed: 2026-11-02\n\nActual source.\n## Why we exist\nHelp small teams keep decisions close to their work.\n## Who we build for\nIndependent builders and project operators.\n## The world we are building\nA clear view of every active project.\n## How we get there\n- Now: Prove the pilot with three operators.\n- Next: Shared team spaces.\n- Later: Every project has a clear next step.\n## Open questions\n- Pricing for teams? The owner decides.\n## Direction changes\n- 2026-11-02: Narrowed the pilot to operators. Previous: all builders.',
         'progress':'# Progress\n\nUpdated: 2026-11-18 · Stage: pilot · Health: On track\n\nNext action: Invite three operators to the pilot.\n\n## Latest day\n\n<details open>\n<summary>Latest day · 2026-11-18</summary>\n\n## Shipped\n\n- **Search** (2026-11-18): Search is available to the pilot group.\n\n## In progress\n\n- **Export** (started 2026-11-12): Operators can save a board as a PDF.\n\n## Up next\n\n- **Saved views** (target December 2026): Keep a filter between visits.\n\n## Gates\n\n- Review the pilot feedback before wider access.\n\n### Technical details\n\n| Item | Evidence |\n| --- | --- |\n| Search | [PR #12](https://github.com/example/alpha/pull/12) and the [release note](https://example.com/notes/search). |\n\n</details>\n\n## Historical ships\n\n<details>\n<summary>Historical ships · newest first</summary>\n\n### 2026-11-10\n\n- **Walkthrough** (2026-11-10): The first walkthrough reached two operators.\n\n#### Technical details\n\n| Item | Evidence |\n| --- | --- |\n| Walkthrough | [PR #9](https://github.com/example/alpha/pull/9), commit [a1b2c3d](https://github.com/example/alpha/commit/a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0). |\n\n</details>\n\n## Upcoming roadmap\n\n<details>\n<summary>Upcoming roadmap</summary>\n\n- Next: Shared team spaces.\n- Later: A hosted reader.\n\n</details>',
-        'brain':'# Brain\n## Providers\n- [Research notebook](docs/research.md): interviews and decisions.\n- [External reference](https://example.com/reference)\n## Access\nRead originals within existing permissions.\n## Save and cleanup\nKeep owner decisions with their source.',
-        'techstack':'# Tech stack\n## Tools\n| Tool | Purpose | Needs |\n| --- | --- | --- |\n| Python 3.10+ | Local reader | Python 3.10+ |\n| GitHub CLI | Read project records | Existing sign-in |'+VISUALS,
+        'usage':'# Usage\n## Features\n- [Research notebook](docs/research.md): interviews and decisions.\n- [External reference](https://example.com/reference)\n## Access\nRead originals within existing permissions.\n## Save and cleanup\nKeep owner decisions with their source.',
+        'design':'# Design\n## Visuals'+VISUALS.replace('\n## ','\n### '),  # One fold, so one reader page
         'changelog':'# Changelog\n## 2026-11-18\n- Search reached the fictional pilot. [PR #12](https://github.com/example/alpha/pull/12)\n## 2026-11-10\nFirst walkthrough delivered.',
-        'structure':'# Structure\n## Map\n```text\napp/ — operator workspace (start here)\ndocs/ — decisions and references\ntests/ — verification\n```\n## Read before changing\nStart with the current progress snapshot.\n## Commands\npython3 scripts/serve_gui.py'
+        'anatomy':'# Anatomy\n## Map\n```text\napp/ — operator workspace (start here)\ndocs/ — decisions and references\ntests/ — verification\n```\n## Read before changing\nStart with the current progress snapshot.\n## Commands\npython3 scripts/serve_gui.py'
     }
     def __call__(self,path,paginate=False):
         # Canvas files and the media that they name. The 2 MiB file has a size in the tree only: a request for its content is a fault.
@@ -63,7 +63,7 @@ class ProgressiveFake(Fake):
             if key in self.sources:return {'encoding':'base64','content':base64.b64encode(self.sources[key].encode()).decode()}
         result=super().__call__(path,paginate)
         if '/git/trees/' in path:
-            result['tree'] += [{'path':name,'type':'blob','mode':'100644','sha':name.split('.')[0].lower(),'size':200} for name in ['TECHSTACK.md','CHANGELOG.md']]
+            result['tree'] += [{'path':name,'type':'blob','mode':'100644','sha':name.split('.')[0].lower(),'size':200} for name in ['CHANGELOG.md','DESIGN.md']]
             for file in result['tree']:file['sha']=file['path'].split('.')[0].lower()
             result['tree'] += [{'path':f'.horsemen/canvas/{name}.canvas','type':'blob','mode':'100644','sha':'canvas-'+name,'size':len(text.encode())} for name,text in CANVASES.items()]
             result['tree'] += [{'path':'.horsemen/canvas/heavy.canvas','type':'blob','mode':'100644','sha':'canvas-heavy','size':HEAVY_SIZE},
@@ -158,14 +158,14 @@ try:
     browser('press','Escape')
     browser('click','[data-artifact="vision"]')
     browser('wait','#peek[open]');browser('press','Escape')
-    original_position=value('JSON.stringify(position("brain"))')
-    browser('click','[data-card-toggle="brain"]')
-    assert browser('get','attr','[data-card-toggle="brain"]','aria-expanded').strip()=='true'
+    original_position=value('JSON.stringify(position("usage"))')
+    browser('click','[data-card-toggle="usage"]')
+    assert browser('get','attr','[data-card-toggle="usage"]','aria-expanded').strip()=='true'
     assert value('JSON.stringify([...selected])')==['vision'], 'Inline expand does not change selection'
-    assert value('JSON.stringify(position("brain"))')==original_position, 'Inline expand does not drag the card'
+    assert value('JSON.stringify(position("usage"))')==original_position, 'Inline expand does not drag the card'
     assert browser('eval','document.querySelector("#peek").open').strip()=='false'
-    browser('focus','[data-card-toggle="brain"]');browser('press','Enter')
-    assert browser('get','attr','[data-card-toggle="brain"]','aria-expanded').strip()=='false'
+    browser('focus','[data-card-toggle="usage"]');browser('press','Enter')
+    assert browser('get','attr','[data-card-toggle="usage"]','aria-expanded').strip()=='false'
     assert browser('eval','document.querySelector("#peek").open').strip()=='false', 'Enter on the branch button does not open the selected card'
     assert browser('eval','document.querySelector("[data-card-toggle]").closest("[data-artifact]") === null').strip()=='true', 'Controls are not nested inside card buttons'
 
@@ -203,7 +203,7 @@ try:
     drag_points((box['x']+40,box['y']+40),(box['x']+60,box['y']+60))
     browser('eval','document.querySelector("[data-artifact=vision]").dispatchEvent(new KeyboardEvent("keyup",{key:" ",code:"Space",bubbles:true}))')
     assert value('JSON.stringify(position("vision"))')==before and value('camera.x')>camera_before['x'], 'Space pans even when an artifact has focus'
-    browser('click','[data-card-toggle=brain]');browser('wait','.wires path')
+    browser('click','[data-card-toggle=usage]');browser('wait','.wires path')
     browser('click','#fit')
     box=value('JSON.stringify((()=>{const r=document.querySelector("[data-artifact=vision]").getBoundingClientRect();return {x:r.x,y:r.y}})())')
     browser('mouse','move',str(round(box['x']+40)),str(round(box['y']+40)));browser('mouse','down','left')
@@ -221,7 +221,7 @@ try:
     assert value('Boolean(window.testDragEdge?.isConnected)'), 'Dragging reuses the rendered connectors'
     browser('press','Escape');browser('mouse','up','left')
     assert value('JSON.stringify(position("vision"))')==before, 'Escape cancels an unfinished drag'
-    browser('click','[data-card-toggle=brain]')
+    browser('click','[data-card-toggle=usage]')
 
 
     assert value('JSON.stringify([document.querySelector("#workspace-name").textContent,document.querySelector("#workspace-repo").textContent,document.querySelector("#workspace-pop").hidden])')==['alpha','example/alpha',True], 'The switcher names the open project; its list is closed'
@@ -257,7 +257,7 @@ try:
     browser('press','ArrowLeft')
     browser('wait','--fn','document.querySelector("#peek-sub").scrollLeft===0')
     browser('eval','document.querySelector("#peek-sub").style.width=""')
-    select_record('brain')
+    select_record('usage')
     assert value('document.querySelectorAll("#peek-records button").length')>0
     assert reader_bounds()==vision_bounds, 'A sidebar with related files keeps the same reading column as an empty sidebar'
     browser('click','#peek-prev');browser('click','#peek-prev')
@@ -290,10 +290,10 @@ try:
     browser('click','#peek-more');browser('click','#peek-menu [data-view-choice="rich"]')
     assert value('JSON.stringify(Boolean(document.querySelector("#peek-content [data-layout=brief]")))') is True, 'The menu returns to the record layout'
     browser('press','Escape')
-    browser('click','[data-artifact="brain"]')
-    assert browser('eval','Boolean(document.querySelector("[data-layout=library]"))').strip()=='true'
+    browser('click','[data-artifact="usage"]')
+    browser('wait','--fn','document.querySelector("#peek-content").textContent.includes("Research notebook")')
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
-    browser('screenshot',str(args.output/'brain-peek.png'))
+    browser('screenshot',str(args.output/'usage-peek.png'))
     browser('click','#peek-more');browser('click','#show-document')
     browser('click','.reader-next')
     browser('set','viewport','390','844')
@@ -331,19 +331,19 @@ try:
     browser('click','.connection-card')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "decision.md"')
     browser('click','#peek-back');assert 'research.md' in browser('get','text','#peek-title')
-    browser('click','#peek-back');assert 'Brain' in browser('get','text','#peek-title')
+    browser('click','#peek-back');assert 'Usage' in browser('get','text','#peek-title')
     browser('click','.connection-grid li:last-child .connection-card')
     assert 'does not load its contents' in browser('get','text','#peek-content')
     browser('click','#peek-back')
     browser('click','.connections-heading button')
     assert browser('eval','document.querySelectorAll(".connected-node").length').strip()=='2'
-    browser('click','[data-card-toggle="brain"]')
+    browser('click','[data-card-toggle="usage"]')
     assert browser('eval','document.querySelectorAll(".connected-node:not([hidden])").length').strip()=='0'
-    browser('click','[data-card-toggle="brain"]')
+    browser('click','[data-card-toggle="usage"]')
     assert browser('eval','document.querySelectorAll(".connected-node:not([hidden])").length').strip()=='2'
     browser('press','Shift+C')
     assert browser('eval','document.querySelectorAll(".connected-node:not([hidden])").length').strip()=='0', 'Shift + C collapses all linked branches'
-    browser('click','[data-card-toggle="brain"]');browser('click','#fit')
+    browser('click','[data-card-toggle="usage"]');browser('click','#fit')
     overlap_check='JSON.stringify((()=>{const cards=[...document.querySelectorAll("[data-artifact]")].filter(e=>!e.hidden).map(e=>({id:e.dataset.artifact,x:position(e.dataset.artifact)[0],y:position(e.dataset.artifact)[1],w:e.offsetWidth,h:e.offsetHeight}));const hits=[];for(const a of cards)for(const b of cards)if(a.id<b.id&&HorsemenCanvas.overlaps(a,b,0))hits.push(a.id+"/"+b.id);return hits})())'
     assert value(overlap_check)==[], 'Expanded links do not overlap any card'
     research=value('JSON.stringify(document.querySelector(".connected-node[data-document-path=\\"docs/research.md\\"]").dataset.artifact)')
@@ -360,12 +360,11 @@ try:
     browser('press','Escape')
     browser('click','[data-artifact="readme"]');assert 'missing' in browser('get','text','#peek-content')
     browser('press','Escape')
-    for key,layout in [('vision','brief'),('progress','progress-list'),('structure','map'),('changelog','timeline'),('techstack','tools')]:
+    for key,layout in [('vision','brief'),('progress','progress-list'),('structure','map'),('changelog','timeline')]:
         browser('click',f'[data-artifact="{key}"]')
         assert browser('eval',f'Boolean(document.querySelector("[data-layout={layout}]"))').strip()=='true'
         browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
         browser('screenshot',str(args.output/(key+'-peek.png')))
-        if key=='techstack':assert browser('eval','document.querySelectorAll(".tool-row").length').strip()=='2', 'Tech stack is a compact table'
         browser('press','Escape')
     browser('click','#daily-changes')
     assert 'Invite three operators' in browser('get','text','#peek-content .lead')
@@ -381,7 +380,7 @@ try:
     browser('press','Escape')
     # Diagrams and images: Mermaid loads only for a page with a diagram, draws under the CSP, and falls back to code.
     browser('eval','applyTheme({style:"engraved",theme:"bone"})')
-    browser('click','[data-artifact="techstack"]');browser('wait','#peek[open]')
+    browser('click','[data-artifact="design-doc"]');browser('wait','#peek[open]')
     browser('wait','--fn','document.querySelectorAll("figure.diagram[data-state=drawn]").length === 3 && document.querySelectorAll("figure.diagram[data-state=error]").length === 1')
     assert value('JSON.stringify([...document.querySelectorAll(".md-image")].map(s=>s.dataset.state))')==['waiting']*3, 'Images below the fold wait until they come near the view'
     browser('eval','document.querySelector(".md-image").scrollIntoView({block:"center"})')
@@ -492,9 +491,9 @@ try:
     browser('click','#peek-prev');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Vision"')
     select_record('structure');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Anatomy"')
     assert value('JSON.stringify([...document.querySelectorAll(".tree-line")].map(e=>e.querySelector(".tree-note").textContent))')==['operator workspace','decisions and references','verification'], 'The map shows paths with their notes'
-    select_record('brain');browser('screenshot',str(args.output/'related-files.png'));browser('click','#peek-records button')
+    select_record('usage');browser('screenshot',str(args.output/'related-files.png'));browser('click','#peek-records button')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
-    browser('click','#peek-meta button');assert 'Brain' in browser('get','text','#peek-title'), 'A path step goes back to that document'
+    browser('click','#peek-meta button');assert 'Usage' in browser('get','text','#peek-title'), 'A path step goes back to that document'
     browser('press','Escape')
     browser('press','Control+k');browser('wait','#palette[open]');browser('fill','#palette-input','changelog');browser('press','Enter')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "Changelog"')
@@ -509,7 +508,7 @@ try:
     place='JSON.stringify(location.hash.replace(/^#p=[a-f0-9]{24}/,""))'
     # The heading of a section is at the top of the reading view, or the page is at its end.
     at_section=lambda name:value('JSON.stringify((()=>{const area=document.querySelector(".peek-content"),top=area.getBoundingClientRect().top,want=HorsemenSections.slug("'+name+'");const el=[...document.querySelectorAll("#peek-content [data-outline],#peek-content .prose h2")].find(e=>HorsemenSections.slug(e.dataset.outline||e.textContent)===want);if(!el)return "missing";const y=el.getBoundingClientRect().top-top;return (y>=-2&&y<=140)||area.scrollTop+area.clientHeight>=area.scrollHeight-2})())')
-    assert value('JSON.stringify([...document.querySelectorAll("#canvases [data-canvas]")].map(b=>b.dataset.canvas))')==['home','vision','progress','brain','structure','changelog','techstack',*BOARDS], 'The rail lists Home, the records that are found, and the boards; the missing README has no canvas'
+    assert value('JSON.stringify([...document.querySelectorAll("#canvases [data-canvas]")].map(b=>b.dataset.canvas))')==['home','vision','progress','usage','structure','changelog','design-doc',*BOARDS], 'The rail lists Home, the records that are found, and the boards; the missing README has no canvas'
     assert value('JSON.stringify([...document.querySelectorAll("#canvases [aria-current=page]")].map(b=>b.dataset.canvas))')==['home']
     browser('click','[data-canvas="progress"]')
     assert value('JSON.stringify([...document.querySelectorAll(".section-card")].map(e=>e.dataset.node))')==['s-latest-day','s-shipped','s-in-progress','s-up-next','s-gates','s-historical-ships','s-upcoming-roadmap'], 'One card for each second-level heading, in order'
@@ -547,8 +546,8 @@ try:
     # Keyboard: a canvas from the rail, then a card. Enter selects; Enter again opens; Escape returns.
     browser('focus','[data-canvas="vision"]');browser('press','Enter')
     assert value('JSON.stringify([canvasKey,document.querySelector("#project-name").textContent,document.activeElement.dataset.canvas])')==['vision','Vision','vision'], 'Enter on a rail item opens its canvas and keeps focus'
-    browser('focus','[data-canvas="brain"]');browser('press','Space')
-    assert value('JSON.stringify(canvasKey)')=='brain', 'Space presses a rail item'
+    browser('focus','[data-canvas="usage"]');browser('press','Space')
+    assert value('JSON.stringify(canvasKey)')=='usage', 'Space presses a rail item'
     browser('focus','[data-canvas="vision"]');browser('press','Enter')
     browser('focus','[data-node="s-who-we-build-for"]');browser('press','Enter')
     assert value(shown)==['vision',['s-who-we-build-for'],False], 'Enter selects the focused card'
@@ -573,8 +572,8 @@ try:
     browser('press','Enter');browser('wait','#peek[open]')
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"');browser('wait','#peek[open]')
     assert value(shown)==['progress',['s-shipped'],True] and at_section('Shipped') is True, 'A reload returns to the open section'
-    select_record('brain');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Brain"')
-    assert value(place)=='&c=progress&n=s-shipped&r=brain', 'Another record can open over a canvas'
+    select_record('usage');browser('wait','--fn','document.querySelector("#peek-title").textContent === "Usage"')
+    assert value(place)=='&c=progress&n=s-shipped&r=usage', 'Another record can open over a canvas'
     browser('press','Escape');browser('wait','--fn','!document.querySelector("#peek").open && document.activeElement.dataset.node === "s-shipped" && !location.hash.includes("&r=")')
     pid=value('JSON.stringify(projects[current].id)')
     def go(tail):
@@ -587,18 +586,18 @@ try:
     go('&c=readme')
     assert value(shown)==['home',[],False] and 'README is not in this project' in browser('get','text','#toast'), 'A link to the canvas of a missing record opens Home and says so'
     # Jump reaches each canvas. A project returns to its last canvas.
-    browser('press','Control+k');browser('wait','#palette[open]');browser('fill','#palette-input','brain canvas');browser('press','Enter')
-    assert value('JSON.stringify([canvasKey,document.querySelector("#palette").open])')==['brain',False], 'Jump opens a canvas'
+    browser('press','Control+k');browser('wait','#palette[open]');browser('fill','#palette-input','usage canvas');browser('press','Enter')
+    assert value('JSON.stringify([canvasKey,document.querySelector("#palette").open])')==['usage',False], 'Jump opens a canvas'
     browser('click','#workspace-toggle');browser('press','ArrowUp');browser('press','Enter');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/aardvark"')
     assert value('JSON.stringify([canvasKey,document.querySelector("#workspace-name").textContent,document.querySelector("#workspace-pop").hidden,document.activeElement.id])')==['home','aardvark',True,'workspace-toggle'], 'Arrow keys and Enter change project; a new project opens on Home'
     browser('click','#workspace-toggle');browser('click','[data-project]:not(.active)');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/alpha"')
-    assert value('JSON.stringify(canvasKey)')=='brain', 'A project opens on its last canvas'
+    assert value('JSON.stringify(canvasKey)')=='usage', 'A project opens on its last canvas'
     browser('click','[data-canvas="home"]')
     assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===(e.dataset.artifact==="design-doc")),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
 
     # Canvas files (.horsemen/canvas): boards in the rail, the elements of a file over the generated canvas, and a message for a file that is not valid.
-    assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','brain','structure','changelog','techstack','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'
-    assert value('JSON.stringify([...document.querySelectorAll("#canvases .canvas-fault")].map(e=>e.closest("[data-canvas]").dataset.canvas))')==['brain','crowd','heavy'], 'A canvas file that is not valid has a mark in the rail'
+    assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','usage','structure','changelog','design-doc','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'
+    assert value('JSON.stringify([...document.querySelectorAll("#canvases .canvas-fault")].map(e=>e.closest("[data-canvas]").dataset.canvas))')==['usage','crowd','heavy'], 'A canvas file that is not valid has a mark in the rail'
     assert not any('canvas-heavy' in call for call in fake.calls), 'The 2 MiB file is refused by its listed size; its content is never requested'
     watch_csp=lambda:browser('eval','window.__csp=[];document.addEventListener("securitypolicyviolation",e=>window.__csp.push(e.violatedDirective+" "+e.blockedURI))')
     watch_csp();browser('click','[data-canvas="structure"]')
@@ -680,9 +679,9 @@ try:
     browser('screenshot',str(args.output/'canvas-file-board.png'))
     browser('click','[data-node="to-structure"]');browser('wait','--fn','canvasKey === "structure"')
     # A file that is not valid: a message, and the generated canvas of the record.
-    browser('click','[data-canvas="brain"]')
-    assert value('JSON.stringify([document.querySelector("#canvas-notice").hidden,document.querySelector("#canvas-notice").dataset.level,document.querySelector("#canvas-notice p").textContent,document.querySelector("#canvas-notice a").href])')==[False,'error','brain.canvas is not a valid canvas file: file is not valid JSON. The canvas shows the sections of the record.','https://github.com/example/alpha/blob/'+'a'*40+'/.horsemen/canvas/brain.canvas'], 'A file that is not JSON gives a clear message with a link to the file'
-    assert value('JSON.stringify([...document.querySelectorAll(".canvas-node")].map(e=>[e.dataset.node,position(e.dataset.node)]))')==value('JSON.stringify(HorsemenSections.canvas("brain",records.brain.content).nodes.map(n=>[n.id,[n.x,n.y]]))'), 'The generated canvas of the record shows in place of the file'
+    browser('click','[data-canvas="usage"]')
+    assert value('JSON.stringify([document.querySelector("#canvas-notice").hidden,document.querySelector("#canvas-notice").dataset.level,document.querySelector("#canvas-notice p").textContent,document.querySelector("#canvas-notice a").href])')==[False,'error','usage.canvas is not a valid canvas file: file is not valid JSON. The canvas shows the sections of the record.','https://github.com/example/alpha/blob/'+'a'*40+'/.horsemen/canvas/usage.canvas'], 'A file that is not JSON gives a clear message with a link to the file'
+    assert value('JSON.stringify([...document.querySelectorAll(".canvas-node")].map(e=>[e.dataset.node,position(e.dataset.node)]))')==value('JSON.stringify(HorsemenSections.canvas("usage",records.usage.content).nodes.map(n=>[n.id,[n.x,n.y]]))'), 'The generated canvas of the record shows in place of the file'
     browser('screenshot',str(args.output/'canvas-file-invalid.png'))
     # Hostile elements: the reader refuses a script address, CSS in a colour, and a path with "..". The others show as text.
     watch_csp();browser('click','[data-canvas="review"]')
@@ -777,10 +776,10 @@ try:
     browser('wait','--fn','!document.querySelector("#peek").open && !location.hash.includes("&r=")')
     browser('click','#list-view')
     assert 'list' in browser('get','attr','#map','class')
-    was_expanded=browser('get','attr','[data-card-toggle="brain"]','aria-expanded').strip()
-    browser('eval','document.querySelector("[data-card-toggle=brain]").scrollIntoView({block:"center"})')
-    browser('click','[data-card-toggle="brain"]')
-    assert browser('get','attr','[data-card-toggle="brain"]','aria-expanded').strip()!=was_expanded
+    was_expanded=browser('get','attr','[data-card-toggle="usage"]','aria-expanded').strip()
+    browser('eval','document.querySelector("[data-card-toggle=usage]").scrollIntoView({block:"center"})')
+    browser('click','[data-card-toggle="usage"]')
+    assert browser('get','attr','[data-card-toggle="usage"]','aria-expanded').strip()!=was_expanded
     assert browser('eval','document.querySelector("#peek").open').strip()=='false', 'List-view toggle does not open the card'
 
     browser('click','#canvas-view')
@@ -795,7 +794,7 @@ try:
     calls=len(server.state.reader.api.calls)
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
     assert not any('/git/trees/' in p for p in server.state.reader.api.calls[calls:])
-    browser('click','[data-artifact="brain"]');browser('click','.connection-grid li:first-child .connection-card')
+    browser('click','[data-artifact="usage"]');browser('click','.connection-grid li:first-child .connection-card')
     browser('wait','--fn','document.querySelector("#peek-title").textContent === "research.md"')
     browser('eval','document.querySelector(".connection-card").scrollIntoView({block:"center"})')
     browser('click','.connection-card')
@@ -835,13 +834,13 @@ try:
     browser('click','#canvas-view');browser('click','#fit')
     assert browser('eval','document.documentElement.scrollWidth <= innerWidth').strip()=='true'
     browser('screenshot','--full',str(args.output/'mobile.png'))
-    browser('click','[data-artifact="brain"]')
+    browser('click','[data-artifact="usage"]')
     browser('wait','--fn','document.getAnimations().every(a=>a.playState === "finished")')
     assert value('JSON.stringify((r=>[Math.round(r.width),Math.round(r.height)])(document.querySelector("#peek").getBoundingClientRect()))')==[390,844], 'On a phone the record view fills the screen'
-    browser('screenshot',str(args.output/'mobile-brain-peek.png'))
+    browser('screenshot',str(args.output/'mobile-usage-peek.png'))
     browser('press','Escape')
     fits='document.querySelector(".peek-content").scrollWidth <= document.querySelector(".peek-content").clientWidth'
-    for key in ['progress','vision','structure','changelog','techstack']:
+    for key in ['progress','vision','structure','changelog','usage']:
         browser('eval',f'openPeek("{key}",document.querySelector("[data-artifact={key}]"))');browser('wait','#peek[open]')
         assert browser('eval',fits).strip()=='true', key+' fits a phone without sideways scrolling'
         other='rich' if key=='progress' else 'list'
@@ -971,7 +970,7 @@ try:
         assert len(set(tones))==3 and tones[2]=='rgba(0, 0, 0, 0)', 'Each preset colour shows as a colour of the theme in '+t['id']
         if t['id'] in ('engraved','terminal'):browser('screenshot',str(args.output/f'canvas-file-phone-{t["id"]}.png'))
         browser('eval','showCanvas("home")')
-        for key in ['progress','vision','brain','structure','changelog','techstack']:
+        for key in ['progress','vision','usage','structure','changelog']:
             browser('eval',f'openPeek("{key}",document.querySelector("[data-artifact={key}]"))');browser('wait','#peek[open]')
             assert browser('eval',fits).strip()=='true', key+' fits a phone in '+t['id']
             browser('press','Escape')
@@ -995,7 +994,7 @@ try:
 except BaseException:
     try:
         browser('screenshot',str(args.output/'failure.png'))
-        print('At failure:',browser('eval','JSON.stringify({toggle:document.querySelector("[data-card-toggle=brain]")?.getBoundingClientRect(),card:document.querySelector("[data-artifact=brain]").getBoundingClientRect(),canvas:document.querySelector(".canvas").getBoundingClientRect(),scroll:[document.querySelector(".canvas").scrollTop,scrollY],title:document.querySelector("#peek-title").textContent})'))
+        print('At failure:',browser('eval','JSON.stringify({toggle:document.querySelector("[data-card-toggle=usage]")?.getBoundingClientRect(),card:document.querySelector("[data-artifact=usage]").getBoundingClientRect(),canvas:document.querySelector(".canvas").getBoundingClientRect(),scroll:[document.querySelector(".canvas").scrollTop,scrollY],title:document.querySelector("#peek-title").textContent})'))
     except Exception:pass
     raise
 finally:

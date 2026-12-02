@@ -12,7 +12,6 @@ import sys
 import tempfile
 import time
 import venv
-import zipfile
 from distribution import build_skill, version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,21 +84,17 @@ def main():
         run("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
                                   "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_gui_markdown.cjs",
                                   "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"])
-        for suite in ("test_cli", "test_canvas_cli", "test_documents", "test_progress_layout", "test_techstack", "test_commands",
-                      "test_brain", "test_records", "test_drive_adapter"):
-            run(suite, [sys.executable, "-B", f"horsemen/scripts/{suite}.py"])
-        run("source-hooks", [sys.executable, "-B", "horsemen/scripts/e2e.py", "--output", str(output / "source-hooks.json")])
+        # The skill's own checker on this repository's records.
+        run("skill-check", ["sh", "horsemen/scripts/check.sh", "."])
 
 
     def package_checks(run, temp):
         archive = build_skill(ROOT, output / "skill")
-        # Build from the same clean copy distributed as the skill. No build debris enters source.
-        with zipfile.ZipFile(archive) as package:
-            package.extractall(temp / "source")
-        for name in ("pyproject.toml", "README.md"):
+        # Build the wheel from a clean copy of the package. No build debris enters source.
+        shutil.copytree(ROOT / "horsemen_core", temp / "source/horsemen_core",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        for name in ("pyproject.toml", "README.md", "LICENSE"):
             shutil.copy2(ROOT / name, temp / "source" / name)
-        if (ROOT / "LICENSE").exists():
-            shutil.copy2(ROOT / "LICENSE", temp / "source/LICENSE")
         wheels = output / "wheels"
         run("wheel-build", [sys.executable, "-m", "pip", "wheel", str(temp / "source"),
                             "--no-deps", "--no-build-isolation", "--wheel-dir", str(wheels)])
@@ -108,16 +103,14 @@ def main():
         python = temp / "venv/bin/python"
         cli = temp / "venv/bin/horsemen"
         run("wheel-install", [str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)])
-        run("installed-cli", [sys.executable, "-B", str(ROOT / "horsemen/scripts/test_cli.py")],
+        run("installed-cli", [sys.executable, "-B", str(ROOT / "tests/test_cli.py")],
             cwd=temp, extra={"HORSEMEN_CLI": str(cli)})
         # The wheel must hold the canvas format, the agent tools, and the MCP server.
-        run("installed-canvas-cli", [sys.executable, "-B", str(ROOT / "horsemen/scripts/test_canvas_cli.py")],
+        run("installed-canvas-cli", [sys.executable, "-B", str(ROOT / "tests/test_canvas_cli.py")],
             cwd=temp, extra={"HORSEMEN_CLI": str(cli)})
         installed_version = run("installed-version", [str(cli), "--version"], cwd=temp).strip()
         if installed_version != receipt["version"]:
             raise RuntimeError("CLI and skill versions differ")
-        run("packaged-hooks", [sys.executable, "-B", str(temp / "source/horsemen/scripts/e2e.py"),
-                               "--output", str(output / "packaged-hooks.json")], cwd=temp)
         receipt["artifacts"] = [{"file": str(p.relative_to(output)), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
                                 for p in (archive, wheel)]
 

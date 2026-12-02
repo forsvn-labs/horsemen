@@ -118,7 +118,7 @@ for (const bad of ['https://www.youtube-nocookie.com.example.net/embed/x', 'http
 /* One list: the content security policy of the Worker and of the local server names exactly these frame origins. */
 const directive = (csp, name) => (csp.split(';').map(part => part.trim()).find(part => part.startsWith(name + ' ')) || '').split(/\s+/).slice(1);
 const worker = fs.readFileSync(path.join(root, 'worker/src/index.js'), 'utf8').match(/const CSP = "([^"]+)"/)[1];
-const local = fs.readFileSync(path.join(root, 'horsemen/scripts/horsemen_core/gui.py'), 'utf8').match(/PAGE_CSP="([^"]+)"/)[1];
+const local = fs.readFileSync(path.join(root, 'horsemen_core/gui.py'), 'utf8').match(/PAGE_CSP="([^"]+)"/)[1];
 for (const [name, csp] of [['worker', worker], ['local', local]]) {
   assert.deepEqual(directive(csp, 'frame-src'), E.FRAME_ORIGINS, name + ': frame-src is the list of provider origins');
   assert.deepEqual(directive(csp, 'frame-ancestors'), ["'none'"], name + ': no other site can frame Horsemen');

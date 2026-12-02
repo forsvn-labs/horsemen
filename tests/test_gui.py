@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'horsemen/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from horsemen_core.gui import discover_roots, GitHubReader, ScanState, make_server, ProviderError
 
 class Fake:
@@ -19,22 +19,25 @@ class Fake:
         if path=='/user': return {'login':self.login}
         if path.startswith('/user/repos'): return [{'id':1,'full_name':'example/alpha','default_branch':'main','private':True,'archived':False}]
         if '/commits/' in path: return {'sha':'a'*40,'commit':{'tree':{'sha':'b'*40}}}
-        if '/git/trees/' in path: return {'truncated':False,'tree':[{'path':n,'type':'blob','mode':'100644','sha':'c'*40,'size':40} for n in ['VISION.md','BRAIN.md','PROGRESS.md','STRUCTURE.md']]}
+        if '/git/trees/' in path: return {'truncated':False,'tree':[{'path':n,'type':'blob','mode':'100644','sha':'c'*40,'size':40} for n in ['VISION.md','USAGE.md','PROGRESS.md','ANATOMY.md']]}
         if '/git/blobs/' in path: return {'encoding':'base64','content':base64.b64encode(b'# Record\n\nActual source.').decode()}
         raise AssertionError(path)
 
 class ReaderTests(unittest.TestCase):
     def test_discovery_nested_legacy_and_non_records(self):
-        paths=['one/VISION.md','one/STATUS.md','one/BRAIN.md','one/STRUCTURE.md','two/VISION.md','two/PROGRESS.md','node_modules/pkg/VISION.md','node_modules/pkg/PROGRESS.md','README.md']
+        # Legacy files (STATUS, BRAIN, STRUCTURE, TECHSTACK) are not records: folder one has only one record.
+        paths=['one/VISION.md','one/STATUS.md','one/BRAIN.md','one/STRUCTURE.md','one/TECHSTACK.md','two/VISION.md','two/PROGRESS.md',
+               'three/USAGE.md','three/ANATOMY.md','three/PROGRESS.md','node_modules/pkg/VISION.md','node_modules/pkg/PROGRESS.md','README.md']
         roots=discover_roots([{'path':p,'type':'blob','mode':'100644','sha':'x','size':1} for p in paths])
-        self.assertEqual(set(roots), {'one','two'})
-        self.assertEqual(roots['one']['progress']['path'],'one/STATUS.md')
+        self.assertEqual(set(roots), {'two','three'})
+        self.assertEqual(set(roots['three']), {'usage','structure','progress'})
+        self.assertEqual(roots['three']['structure']['path'],'three/ANATOMY.md')
         self.assertNotIn('structure',roots['two'])
     def test_symlinks_ignored_and_progress_preferred(self):
         entries=[{'path':n,'type':'blob','mode':'100644','sha':'x','size':1} for n in ['VISION.md','PROGRESS.md','STATUS.md']]
-        entries.append({'path':'BRAIN.md','type':'blob','mode':'120000','sha':'x','size':1})
+        entries.append({'path':'USAGE.md','type':'blob','mode':'120000','sha':'x','size':1})
         root=discover_roots(entries)['']
-        self.assertEqual(root['progress']['path'],'PROGRESS.md');self.assertNotIn('brain',root)
+        self.assertEqual(root['progress']['path'],'PROGRESS.md');self.assertNotIn('usage',root)
     def test_pinned_records_and_no_disk_cache(self):
         f=Fake();reader=GitHubReader(f);projects=reader.scan_repo(f('/user/repos')[0])
         p=projects[0];self.assertEqual(p['revision'],'a'*40)

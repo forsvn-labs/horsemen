@@ -69,7 +69,7 @@
     if (target && ['ready', 'partial', 'error'].includes(snap.phase) && !snap.projects.some(p => R.matchesTarget(p, target))) {
       const where = `${target.repo}${target.root ? ' / ' + target.root : ''}`;
       snap.issues.unshift({ message: PUBLIC
-        ? `${where} has no Horsemen records at this path. A project needs at least two of VISION, PROGRESS, BRAIN, and STRUCTURE.`
+        ? `${where} has no Horsemen records at this path. A project needs at least two of VISION, USAGE, PROGRESS, and ANATOMY.`
         : `Horsemen cannot open ${where}. Your GitHub account needs access to it, and the Horsemen app must be installed on it. Select Choose repositories to add it. If the repository is public, add ?view=public to the link.` });
     }
     return snap;

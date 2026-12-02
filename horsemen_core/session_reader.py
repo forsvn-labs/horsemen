@@ -7,7 +7,6 @@ import subprocess
 from urllib.parse import quote
 
 from . import gui
-from .legacy import anatomy_conflict, is_anatomy_pointer
 from .canvas import inside
 
 
@@ -31,7 +30,7 @@ class SessionReader(gui.GitHubReader):
         return [{'full_name': self.repo}]
 
     def scan_repo(self, repo):
-        candidates = [self.root / n for n in [*gui.FILES.values(), 'STATUS.md', 'STRUCTURE.md']]
+        candidates = [self.root / n for n in gui.FILES.values()]
         folder = inside(self.root, self.root / gui.CANVAS_DIR)
         if folder and folder.is_dir():
             candidates.extend(folder.glob('*.canvas'))
@@ -45,7 +44,7 @@ class SessionReader(gui.GitHubReader):
             raise gui.ProviderError('Open the folder that contains the Horsemen records.', 422)
         return [dict(id=self.key, repo=self.repo, root='', name=self.root.name, branch='HEAD',
                      revision='HEAD', working_copy=True, files=roots[''], canvases=gui.discover_canvases(entries, roots)[''],
-                     private=True, archived=False, missing=[k for k in ('vision','progress','brain','structure') if k not in roots['']], scanned_at=gui.now())]
+                     private=True, archived=False, missing=[k for k in gui.CORE if k not in roots['']], scanned_at=gui.now())]
 
     def _bytes(self, path, limit):
         real = inside(self.root, self.root / path)
@@ -80,21 +79,7 @@ class SessionReader(gui.GitHubReader):
         file = project['files'].get(key)
         if not file:
             return dict(name=default, error='Record is missing from this project root.')
-        rec = self._text(file['path'], Path(file['path']).name)
-        if key == 'structure' and 'content' in rec:
-            old = file.get('legacy')
-            error = None
-            if rec['name'] == 'STRUCTURE.md' and is_anatomy_pointer(rec['content']):
-                error = 'ANATOMY.md is missing; STRUCTURE.md is only a pointer.'
-            elif old:
-                previous = self._text(old['path'], 'STRUCTURE.md')
-                if 'error' in previous:
-                    error = 'Could not verify legacy STRUCTURE.md.'
-                elif anatomy_conflict(rec['content'], previous['content']):
-                    error = 'ANATOMY.md and STRUCTURE.md differ. Reconcile them before using the record.'
-            if error:
-                return dict(name=rec['name'], error=error)
-        return rec
+        return self._text(file['path'], Path(file['path']).name)
 
     def load_document(self, project, link):
         return self._text(link['path'], Path(link['path']).name)

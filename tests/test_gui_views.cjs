@@ -4,7 +4,7 @@
 // non-template records, huge records, and per-type list rows.
 const assert = require('node:assert/strict');
 const {views} = require('../web/previews.js');
-const {relative, isoDate, proofKind, sourceLink, progress, changelog, vision, brain, structure, techstack, readme, render, rows} = views;
+const {relative, isoDate, proofKind, sourceLink, progress, changelog, vision, structure, readme, render, rows} = views;
 const NOW = new Date(2026, 10, 19, 15, 0).getTime(); // 2026-11-19, local time
 const URL_ = 'https://github.com/example/alpha/blob/abc123/PROGRESS.md';
 
@@ -254,15 +254,6 @@ const vFull = render('vision', {content: '# Vision\n\nWe help teams.\n\n## Why w
 assert(vFull.indexOf('We help teams.') < vFull.indexOf('Operators.') && vFull.indexOf('Operators.') < vFull.indexOf('A tracker.') && vFull.indexOf('A tracker.') < vFull.indexOf('Pricing?'), 'Purpose, who, never, then open questions');
 assert.equal(render('vision', {content: '# Vision\nOnly prose.', url: URL_}, {now: NOW}), null);
 
-// BRAIN: providers become cards; verified dates are relative; unverified access is marked.
-const br = brain('# Brain\n\nBrain: Drive · Access verified: 2026-11-17\n\n## Providers\n\n| Role | Provider | Root or project | Access route | Account and scope | Verified |\n| --- | --- | --- | --- | --- | --- |\n| Brain | Google Drive | drive:Projects/Alpha | connector | personal | 2026-11-17 |\n| Task tracking | Linear | not linked yet | CLI | team | not yet |\n\n## Retrieve\n1. Search decisions first.\n2. Open the original.\n\n## Access rules\n- Read only.');
-assert.deepEqual(br.providers.map(x => [x.title, x.role, x.verified]), [['Google Drive', 'Brain', '2026-11-17'], ['Linear', 'Task tracking', null]]);
-assert.deepEqual(br.steps.map(s => s.text), ['Search decisions first.', 'Open the original.']);
-const brHTML = render('brain', {content: '# Brain\n## Providers\n| Role | Provider | Verified |\n| --- | --- | --- |\n| Brain | Drive | not yet |', url: URL_}, {now: NOW});
-assert(brHTML.includes('data-layout="library"') && brHTML.includes('class="item source"') && brHTML.includes('Not verified') && brHTML.includes('data-connections-slot'));
-const brAccess = render('brain', {content: '# Brain\n## Providers\n| Role | Provider | Access route | Account and scope |\n| --- | --- | --- | --- |\n| Brain | Drive | connector | personal, read |', url: URL_}, {now: NOW});
-assert(brAccess.includes('<p class="access"><span><span class="sr">Access route: </span>connector</span>'), 'Each source has one access line with labels for screen readers');
-
 // STRUCTURE: full paths for tree nodes, tags, and commands you can copy.
 const st = structure('# Structure\n\n## Map\n\n```text\nalpha/\n├── src/                 code (start here)\n│   └── app/             screens\n├── dist/                build output (generated; do not edit)\n└── package.json         commands\n```\n\n## Repository\n\nCommands: `bun install`, `bun test`.\n\n## Commands\n```sh\npython3 scripts/serve_gui.py\n```\nnode tests/run.cjs', 'https://github.com/example/alpha/blob/abc123/STRUCTURE.md');
 assert.deepEqual(st.trees[0].nodes.map(n => n.full), ['', 'src/', 'src/app/', 'dist/', 'package.json'], 'The project folder is the root');
@@ -276,15 +267,6 @@ assert.deepEqual(flat.trees[0].nodes.map(n => n.full), ['app/', 'docs/'], 'A fla
 const stHTML = render('structure', {content: '# Structure\n## Map\n```text\napp/ — operator workspace\n```\n## Commands\nbun test', url: 'https://github.com/example/alpha/blob/abc123/STRUCTURE.md'}, {now: NOW});
 assert(stHTML.includes('data-layout="map"') && stHTML.includes('data-copy="bun test"') && stHTML.includes('tree-note'));
 
-// TECHSTACK: component cards with versions and unknowns.
-const ts = techstack('# Technology and tools\n\nChecked: 2026-11-18 for the repository\n\n## Stack and tools\n| Tool and version | Need it addresses | What it needs | How it helps |\n| --- | --- | --- | --- |\n| Python 3.10+ (backend) | Reader | Python | Runs |\n| Hosting | Unknown | Unknown | Unknown |\n\n## Gaps and changes to verify\n- Hosting is unknown.');
-assert.deepEqual(ts.groups[0].cards.map(c => [c.name, c.version, c.unknown]), [['Python (backend)', '3.10+', false], ['Hosting', null, true]]);
-assert.equal(ts.checked, '2026-11-18');
-assert.deepEqual(ts.gaps.map(g => g.text), ['Hosting is unknown.']);
-const tsHTML = render('techstack', {content: '# Tech stack\n## Tools\n| Tool | Purpose |\n| --- | --- |\n| Python | Local reader |\n| GitHub CLI | Reads records |', url: URL_}, {now: NOW});
-assert.equal((tsHTML.match(/<tr class="tool-row/g) || []).length, 2, 'One table row for each tool');
-assert(tsHTML.includes('<th scope="col">Purpose</th>'), 'Source columns become table columns');
-
 // README: pitch, capabilities, and steps with copyable commands.
 const rd = readme('# Alpha\n\nAlpha keeps records close.\n\n## What you get\n- Search\n- Peek\n\n## Install\n```sh\nbun install\n```\n\n## Use\nRun `bun dev`.');
 assert.equal(rd.pitch.text, 'Alpha keeps records close.');
@@ -297,13 +279,21 @@ assert.equal(views.withoutTitle('\n# Alpha\nBody'), 'Body');
 assert.equal(views.withoutTitle('Body only'), 'Body only');
 
 // Every type has compact rows; unknown keys use section rows.
-for (const [key, text] of [['progress', template], ['changelog', '# Changelog\n## 2026-11-18\n- One'], ['vision', '# Vision\n## Why we exist\nBecause.'], ['brain', '# Brain\n## Providers\n- Drive'], ['structure', '# Structure\n## Map\n```text\napp/\n```'], ['techstack', '# Tech stack\n## Tools\n| Tool | Purpose |\n| --- | --- |\n| Python | Reader |'], ['readme', '# App\nPitch.\n## Use\nRun it.'], ['document', '# Notes\n## Findings\nOperators need a next step.']]) {
+for (const [key, text] of [['progress', template], ['changelog', '# Changelog\n## 2026-11-18\n- One'], ['vision', '# Vision\n## Why we exist\nBecause.'], ['usage', '# Usage\nBook walks.\n## Start\nOpen the app.\n## Features\n### Booking\nPick a date.'], ['structure', '# Structure\n## Map\n```text\napp/\n```'], ['readme', '# App\nPitch.\n## Use\nRun it.'], ['document', '# Notes\n## Findings\nOperators need a next step.']]) {
   const list = rows(key, text, URL_);
   assert(list.length > 0, key + ' has list rows');
   assert(list.every(r => typeof r.label === 'string' && Number.isInteger(r.line)), key + ' rows have labels and source lines');
   const out = render(key, {content: text, url: URL_}, {now: NOW, mode: key === 'progress' ? 'rich' : 'list'});
   assert(out && out.includes(key === 'progress' ? 'class="board4"' : 'class="rows-list"'), key + ' renders its second layout');
 }
+
+// v2 PROGRESS: the next action, Shipping as in progress, Next as up next, and dated Shipped items.
+const v2 = progress('# Progress\n\nNext action: Ship search (owner)\n\n## Shipping\n\n- Search: in review.\n\n## Next\n\n- Tags\n\n## Backlog\n\n- Themes\n\n## Shipped\n\n- 2026-11-01: Export. [PR](https://github.com/example/alpha/pull/1)\n', URL_);
+assert.equal(v2.next.text, 'Ship search (owner)');
+assert.deepEqual(v2.days[0].lanes.progress.map(i => i.text), ['Search: in review.']);
+assert.deepEqual(v2.days[0].lanes.next.map(i => i.text), ['Tags']);
+assert.equal(v2.days[0].lanes.shipped.length, 1);
+assert(JSON.stringify(v2).includes('Themes'), 'Backlog stays visible as a note');
 
 // Huge records stay fast and bounded.
 const big = '# Progress\n## Shipped\n' + Array.from({length: 6000}, (_, i) => `- **Item ${i}** (2026-11-${String(i % 28 + 1).padStart(2, '0')}): Delivered [PR #${i}](https://github.com/example/alpha/pull/${i})`).join('\n');
@@ -314,4 +304,4 @@ const bigList = render('progress', {content: big, url: URL_}, {now: NOW, mode: '
 assert(Date.now() - t < 1500, 'A 400 KB record renders in under 1.5 s');
 assert(bigHTML.length < 600000 && bigList.length < 600000, 'Huge records are capped');
 assert(bigHTML.includes('more items are in the full document') && bigList.includes('more items are in the full document'), 'The cap is stated');
-console.log('PASS: artifact views for progress, changelog, vision, brain, structure, techstack, readme, documents, lists, and failure modes');
+console.log('PASS: artifact views for progress (v1 and v2), changelog, vision, usage, structure, readme, documents, lists, and failure modes');

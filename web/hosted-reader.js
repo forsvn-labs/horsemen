@@ -4,12 +4,12 @@
    server never parses or keeps record content. tests/test_hosted_reader.cjs
    checks parity with the Python reader. Change both sides together. */
 (function (root) {
-  const FILES = { vision: 'VISION.md', progress: 'PROGRESS.md', brain: 'BRAIN.md', structure: 'ANATOMY.md', readme: 'README.md', changelog: 'CHANGELOG.md', 'design-doc': 'DESIGN.md', techstack: 'TECHSTACK.md' };
+  const FILES = { vision: 'VISION.md', usage: 'USAGE.md', progress: 'PROGRESS.md', structure: 'ANATOMY.md', readme: 'README.md', changelog: 'CHANGELOG.md', 'design-doc': 'DESIGN.md' };
   const EXCLUDED = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor']);
   const MAX_FILE = 512 * 1024;
   /* An own property, also for a key such as __proto__. */
   const put = (object, key, value) => { Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true }); return value; };
-  const CORE = ['vision', 'progress', 'brain', 'structure'];
+  const CORE = ['vision', 'usage', 'progress', 'structure'];
 
   class ProviderError extends Error { constructor(message, status = 502) { super(message); this.status = status; } }
   const now = () => new Date().toISOString().slice(0, 19) + '+00:00';
@@ -121,7 +121,7 @@
   }
 
   function discoverRoots(entries) {
-    const reverse = Object.fromEntries(Object.entries(FILES).map(([k, v]) => [v, k])); reverse['STATUS.md'] = 'progress'; reverse['STRUCTURE.md'] = 'structure';
+    const reverse = Object.fromEntries(Object.entries(FILES).map(([k, v]) => [v, k]));
     /* A folder can have the name of a built-in key, such as __proto__: each root is an own property. */
     const roots = {}, own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
     for (const entry of entries) {
@@ -132,13 +132,7 @@
       const root = parts.slice(0, -1).join('/');
       const files = own(roots, root) || put(roots, root, {});
       const key = reverse[name];
-      if (key === 'progress' && Object.hasOwn(files, key) && name === 'STATUS.md') continue;
-      const info = { path: entry.path ?? null, sha: entry.sha ?? null, size: entry.size ?? null };
-      if (key === 'structure' && Object.hasOwn(files, key)) {
-        if (name === 'STRUCTURE.md') { files[key].legacy = info; continue; }
-        info.legacy = files[key];
-      }
-      files[key] = info;
+      files[key] = { path: entry.path ?? null, sha: entry.sha ?? null, size: entry.size ?? null };
     }
     const out = {};
     for (const [root, files] of Object.entries(roots)) {
@@ -342,15 +336,6 @@
         if (file.size == null || file.size > MAX_FILE) throw new ProviderError('Record exceeds the 512 KiB size limit.', 413);
         if (blob === null) blob = await this.api(`/repos/${project.repo}/git/blobs/${file.sha}`);
         const text = decodeBlob(blob);
-        if (key === 'structure') {
-          const pointer = value => /^(?:#[ \t]+[^\n]+\n+)?\s*\[[^\]\n]+\]\((?:\.\/)?ANATOMY\.md\)\.?$/.test(value.trim());
-          if (name === 'STRUCTURE.md' && pointer(text)) throw new ProviderError('ANATOMY.md is missing; STRUCTURE.md is only a pointer.');
-          if (file.legacy && file.legacy.sha !== file.sha) {
-            const previous = await this.loadRecord({...project, files: {legacy: file.legacy}}, 'legacy', 'STRUCTURE.md');
-            if (previous.error) throw new ProviderError('Could not verify legacy STRUCTURE.md.');
-            if (previous.content !== text && !pointer(previous.content)) throw new ProviderError('ANATOMY.md and STRUCTURE.md differ. Reconcile them before using the record.');
-          }
-        }
         Object.assign(rec, { content: text, sections: sections(text), connections: await connections(text, path, project.repo, project.revision) });
       } catch (error) {
         rec.error = error instanceof ProviderError ? error.message : 'Record could not be decoded as UTF-8 Markdown.';

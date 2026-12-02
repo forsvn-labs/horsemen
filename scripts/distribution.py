@@ -1,4 +1,4 @@
-"""Build a self-contained skill archive from the same source as the CLI."""
+"""Build the skill archive: SKILL.md, its references, check.sh, and LICENSE. Instructions only."""
 import argparse
 import ast
 import hashlib
@@ -7,20 +7,13 @@ from pathlib import Path
 import stat
 import zipfile
 
-REQUIRED = {
-    "SKILL.md", "references/templates.md", "scripts/horsemen.py",
-    "scripts/brain.py", "scripts/records.py", "scripts/drive_adapter.py",
-    "scripts/horsemen_core/__init__.py", "scripts/horsemen_core/legacy.py",
-    "scripts/horsemen_core/cli.py", "scripts/horsemen_core/__main__.py",
-    "scripts/horsemen_core/plans.py", "scripts/horsemen_core/patches.py",
-    "scripts/horsemen_core/git_read.py", "scripts/horsemen_core/documents.py",
-    "scripts/horsemen_core/canvas.py", "scripts/horsemen_core/agent_tools.py",
-    "scripts/horsemen_core/mcp.py", "references/canvas.md",
-}
+REQUIRED = {"SKILL.md", "references/standard.md", "references/templates.md", "references/migrate.md", "scripts/check.sh"}
+ALLOWED = {".md", ".sh"}
+MAX_SKILL_BYTES = 2500  # SKILL.md loads in every session that uses the skill. Keep it small.
 
 
 def version(root):
-    source = root / "horsemen/scripts/horsemen_core/__init__.py"
+    source = root / "horsemen_core/__init__.py"
     for node in ast.parse(source.read_text()).body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "__version__"
@@ -43,12 +36,14 @@ def build_skill(root, output):
         if any(part == "__pycache__" or part.endswith(".egg-info") for part in path.parts) or path.suffix == ".pyc":
             continue
         if path.is_file():
-            if path.suffix not in {".py", ".md"} and path.name != "LICENSE":
+            if path.suffix not in ALLOWED and path.name != "LICENSE":
                 raise ValueError("Unexpected skill resource: " + str(path.relative_to(root)))
             files.append(path)
     names = {str(path.relative_to(root / "horsemen")) for path in files}
     if not REQUIRED.issubset(names):
         raise ValueError("Missing skill resources: " + ", ".join(sorted(REQUIRED - names)))
+    if (root / "horsemen/SKILL.md").stat().st_size > MAX_SKILL_BYTES:
+        raise ValueError(f"SKILL.md is over {MAX_SKILL_BYTES} bytes")
     license_path = root / "LICENSE"
     if not license_path.is_file() or license_path.is_symlink():
         raise ValueError("A regular LICENSE file is required")

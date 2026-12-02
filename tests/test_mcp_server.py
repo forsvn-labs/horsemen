@@ -9,7 +9,7 @@ Failure modes covered:
 - output limits: any `read` reply over 8,000 characters, an index over 800, a `canvas_edit` reply over 400
 - the server writes outside the project, or reads a file that the target does not name
 - end of input: the server must exit with code 0
-- both entry points start the same server: `python3 -m horsemen_core mcp` and `horsemen.py mcp`
+- both entry points start the same server: `python3 -m horsemen_core mcp` and `python3 horsemen_core/__main__.py mcp`
 """
 import json
 import os
@@ -21,18 +21,17 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'horsemen/scripts'
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(ROOT))
 from horsemen_core import mcp  # noqa: E402
 
 FIXTURES = ROOT / 'tests/fixtures/canvas'
 MODULE = [sys.executable, '-B', '-m', 'horsemen_core', 'mcp']
-LEGACY = [sys.executable, '-B', str(SCRIPTS / 'horsemen.py'), 'mcp']
+BY_PATH = [sys.executable, '-B', str(ROOT / 'horsemen_core/__main__.py'), 'mcp']  # What `mcp install` registers
 
 
 class Server:
     def __init__(self, cwd, command=MODULE, extra=()):
-        env = dict(os.environ, PYTHONPATH=str(SCRIPTS), PYTHONDONTWRITEBYTECODE='1')
+        env = dict(os.environ, PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE='1')
         self.process = subprocess.Popen([*command, *extra], cwd=cwd, env=env, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.next_id = 0
@@ -247,8 +246,8 @@ class McpServer(unittest.TestCase):
         text, _ = self.start(cwd=elsewhere, extra=['--path', str(self.root)]).call('read', {'target': ''})
         self.assertIn('workspace lantern-walks', text)
 
-    def test_legacy_entry_point_starts_the_same_server(self):
-        server = self.start(command=LEGACY)
+    def test_path_entry_point_starts_the_same_server(self):
+        server = self.start(command=BY_PATH)
         self.assertEqual(server.request('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}})['result']['serverInfo']['name'], 'horsemen')
         self.assertEqual(server.request('tools/list')['result']['tools'], mcp.TOOLS)
         text, is_error = server.call('read', {'target': 'progress.canvas'})

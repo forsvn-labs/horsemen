@@ -80,7 +80,7 @@ assert.equal(node('s-shipped').meta, '2 items');
 assert.equal(node('s-in-progress').meta, '', 'a count of one is not shown');
 assert.equal(node('s-upcoming-roadmap').meta, '');
 assert.ok(before.nodes.every(n => n.kind === 'section' && n.width === S.CARD.width && n.height === S.CARD.height));
-const tools = S.canvas('techstack', '# Tech stack\n## Tools\n| Tool | Purpose |\n| --- | --- |\n| Python 3.10+ | Local reader |\n| GitHub CLI | Read records |\n## Runtime\n```mermaid\nflowchart LR\n  A --> B\n```\n## Map\n```text\napp/ — workspace\ndocs/ — notes\n```\n## Empty\n\n## Screens\n![Pilot board](img/board.png)\n');
+const tools = S.canvas('structure', '# Anatomy\n## Tools\n| Tool | Purpose |\n| --- | --- |\n| Python 3.10+ | Local reader |\n| GitHub CLI | Read records |\n## Runtime\n```mermaid\nflowchart LR\n  A --> B\n```\n## Map\n```text\napp/ — workspace\ndocs/ — notes\n```\n## Empty\n\n## Screens\n![Pilot board](img/board.png)\n');
 assert.equal(tools.nodes[0].lead, 'Python 3.10+ · GitHub CLI', 'a table shows its first column, not its rules');
 assert.equal(tools.nodes[0].meta, '2 rows');
 assert.equal(tools.nodes[1].lead, 'Diagram', 'diagram code is not shown as text');
@@ -103,7 +103,7 @@ assert.deepEqual(S.canvas('readme', '').nodes, []); assert.deepEqual(S.canvas('r
 assert.deepEqual(S.canvas('home', RECORD).nodes, [], 'Home is not generated from one record');
 
 /* Card HTML: record text is always escaped. */
-const hostile = S.canvas('brain', '## <img src=x onerror=alert(1)> "quoted"\n<script>alert(1)</script> & more\n- one');
+const hostile = S.canvas('usage', '## <img src=x onerror=alert(1)> "quoted"\n<script>alert(1)</script> & more\n- one');
 const html = S.cardHTML(hostile.nodes[0]);
 assert.ok(!/<img|<script/.test(html), 'record text never becomes markup');
 assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;') || !html.includes('onerror=alert(1)>'), 'the title is escaped');
@@ -147,7 +147,7 @@ assert.equal(S.formatHash({ p: id, c: 'progress', n: 's-shipped', r: 'progress' 
 assert.equal(S.formatHash({ p: id, c: 'home', n: 's-shipped' }), '#p=' + id, 'Home needs no canvas in the link');
 assert.equal(S.formatHash({ p: id, c: 'progress', n: 'bad id' }), '#p=' + id + '&c=progress');
 assert.equal(S.formatHash({}), '');
-for (const state of [{ p: id, r: null, c: null, n: null }, { p: id, r: 'brain', c: 'brain', n: 's-providers' }, { p: id, r: null, c: 'changelog', n: null }, { p: id, r: 'vision', c: 'q3-2026', n: 'idea_1' }]) assert.deepEqual(S.parseHash(S.formatHash(state)), state, 'a place survives a round trip');
+for (const state of [{ p: id, r: null, c: null, n: null }, { p: id, r: 'usage', c: 'usage', n: 's-features' }, { p: id, r: null, c: 'changelog', n: null }, { p: id, r: 'vision', c: 'q3-2026', n: 'idea_1' }]) assert.deepEqual(S.parseHash(S.formatHash(state)), state, 'a place survives a round trip');
 
 /* Reading view: find the heading of a section among the rendered headings. */
 const headings = ['Latest day', 'Shipped', 'In progress', 'Upcoming roadmap'];

@@ -54,11 +54,11 @@
 
 - The Stop hook blocks only when it finds new record drift, and then asks the agent to end with its full task report again. Before, it blocked at every stop, and hosts that show only the last turn hid the task report. [PR #38](https://github.com/forsvn-labs/horsemen/pull/38).
 
-- `hooks install --pointer` selects a short session start for agents: the next action and the gates in 700 characters or less. The Stop hook now reports a canvas that the session broke and canvas files that are not pushed. Refresh your installation to get it. [Hooks](horsemen/references/hooks.md#pointer-mode). [PR #37](https://github.com/forsvn-labs/horsemen/pull/37).
+- `hooks install --pointer` selects a short session start for agents: the next action and the gates in 700 characters or less. The Stop hook now reports a canvas that the session broke and canvas files that are not pushed. Refresh your installation to get it. Hooks (removed in v2). [PR #37](https://github.com/forsvn-labs/horsemen/pull/37).
 
 ## 2026-11-19
 
-- Agents can read and change canvases with few tokens. `horsemen show` prints an index, a section, or a canvas outline, and `horsemen canvas apply` checks and writes a canvas file. `horsemen mcp install` gives Claude Code and Codex the same two tools, `read` and `canvas_edit`, through a local server. Refresh your installation to get it. [Canvas guide](horsemen/references/canvas.md). [PR #32](https://github.com/forsvn-labs/horsemen/pull/32).
+- Agents can read and change canvases with few tokens. `horsemen show` prints an index, a section, or a canvas outline, and `horsemen canvas apply` checks and writes a canvas file. `horsemen mcp install` gives Claude Code and Codex the same two tools, `read` and `canvas_edit`, through a local server. Refresh your installation to get it. Canvas guide (removed in v2). [PR #32](https://github.com/forsvn-labs/horsemen/pull/32).
 
 - The viewer shows canvas files (`.horsemen/canvas/*.canvas`): boards in the sidebar, and notes, images, link cards, groups, and connectors on the canvas of a record. A file that is not valid shows a message and the generated canvas. Read-only. See the [roadmap board of this project](https://horsemen.forsvn.com/forsvn-labs/horsemen?canvas=roadmap). [PR #33](https://github.com/forsvn-labs/horsemen/pull/33).
 
@@ -74,7 +74,7 @@
 
 - Added share links to the hosted viewer. Each project and record has a readable link, such as `horsemen.forsvn.com/owner/repo?record=progress`, and a Copy link button. People with GitHub access to the repository sign in and open the same record. Links carry no data. [PR #16](https://github.com/forsvn-labs/horsemen/pull/16).
 
-- The Stop hook now reminds an agent to commit and push a record it changed when the change has not reached the remote default branch, so the hosted viewer shows it. Refresh your installation to get it: `npx skills add forsvn-labs/horsemen --skill horsemen`. [Hooks](horsemen/references/hooks.md). [PR #14](https://github.com/forsvn-labs/horsemen/pull/14).
+- The Stop hook now reminds an agent to commit and push a record it changed when the change has not reached the remote default branch, so the hosted viewer shows it. Refresh your installation to get it: `npx skills add forsvn-labs/horsemen --skill horsemen`. Hooks (removed in v2). [PR #14](https://github.com/forsvn-labs/horsemen/pull/14).
 
 - Added type sets for easier reading: Engraved (default), Modern, and System. Choose one from the theme button or Ctrl/Cmd + K. Fixed the Impeccable design audit findings for small text, focus, and phone layout. [Design audit](docs/product/design-audit.md). [PR #10](https://github.com/forsvn-labs/horsemen/pull/10).
 

@@ -1,7 +1,7 @@
 import unittest
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'horsemen/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from unittest.mock import patch
 from horsemen_core.issue_preview import issue_preview
 from horsemen_core.gui import ProviderError

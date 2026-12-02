@@ -1,0 +1,230 @@
+"""Horsemen v2 records: find a project and check its four records.
+
+The rules match horsemen/scripts/check.sh (presence, word budgets, legacy
+files, at most 10 Shipped items) plus local checks the shell script cannot
+make: broken links, missing paths in ANATOMY, future dates, and canvas files.
+"""
+import os
+import re
+import subprocess
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import unquote
+
+BUDGETS = {"VISION.md": 300, "USAGE.md": 800, "PROGRESS.md": 600, "ANATOMY.md": 800}
+RECORDS = list(BUDGETS)
+LEGACY = ["BRAIN.md", "STRUCTURE.md", "TECHSTACK.md", "STATUS.md"]
+SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "AGENTS.md", "CLAUDE.md"]
+MARKERS = RECORDS + LEGACY
+RECORD_FILES = set(MARKERS + SUPPORTING)
+SHIPPED_LIMIT = 10
+DATE = r"\d{4}-\d{2}-\d{2}"
+
+
+def today():
+    return os.environ.get("HORSEMEN_TODAY") or date.today().isoformat()
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def latest_date():
+    """The latest date anywhere now (UTC+14). A date after it is in the future for every author."""
+    return os.environ.get("HORSEMEN_TODAY") or (utc_now() + timedelta(hours=14)).date().isoformat()
+
+
+def read(path):
+    try:
+        return Path(path).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
+def plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def git(root, *args, ok_codes=(0,)):
+    try:
+        proc = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10,
+                              env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"), errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout if proc.returncode in ok_codes else None
+
+
+def git_top(start):
+    out = git(start, "rev-parse", "--show-toplevel")
+    return Path(out.strip()).resolve() if out and out.strip() else None
+
+
+def find_root(start):
+    """Nearest folder with a record or a legacy record, searching up to the Git top level or home."""
+    start = Path(start).resolve()
+    top = git_top(start)
+    home = Path.home().resolve()
+    current = start
+    for _ in range(12):
+        if any((current / name).is_file() for name in MARKERS):
+            return current, top
+        if (top and current == top) or current == home or current.parent == current:
+            break
+        current = current.parent
+    return None, top
+
+
+def strip_code(text):
+    text = re.sub(r"(?ms)^(```|~~~).*?^\1[^\n]*$", "", text)
+    return re.sub(r"`[^`\n]*`", "", text)
+
+
+def sections(text):
+    """Map lowercased H2 title to its body."""
+    out, title, body = {}, None, []
+    for line in text.splitlines():
+        match = re.match(r"^##\s+(.*?)\s*$", line)
+        if match:
+            if title is not None:
+                out[title] = "\n".join(body)
+            title, body = match.group(1).lower(), []
+        elif title is not None:
+            body.append(line)
+    if title is not None:
+        out[title] = "\n".join(body)
+    return out
+
+
+def words(text):
+    return len(text.split())
+
+
+def progress_top(text):
+    """The next action and the Shipping section: everything before Next, Backlog, or Shipped."""
+    match = re.search(r"(?m)^##\s+(?:Next|Backlog|Shipped)\b", text)
+    return text[:match.start()] if match else text
+
+
+def shipped_lines(text):
+    """Top-level bullets under `## Shipped`, counted the way check.sh counts them."""
+    found, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## Shipped"):
+            inside = True
+        elif line.startswith("## "):
+            inside = False
+        elif inside and line.startswith("- "):
+            found.append(line)
+    return found
+
+
+def check_progress(text, add):
+    shipped = shipped_lines(text)
+    if len(shipped) > SHIPPED_LIMIT:
+        add("error", "shipped-list-long", "PROGRESS.md",
+            f"{len(shipped)} Shipped items. Keep {SHIPPED_LIMIT}; move older ones to CHANGELOG.md.")
+    for line in shipped:
+        when = re.match(rf"-\s+({DATE})\b", line)
+        if when and when.group(1) > latest_date():
+            add("error", "shipped-future", "PROGRESS.md", f"Shipped item dated {when.group(1)} is in the future.")
+    if not re.search(r"(?m)^\**Next action:?\**:?\s*\S", progress_top(text)):
+        add("warning", "next-action-missing", "PROGRESS.md", "No `Next action:` line at the top.")
+
+
+def path_tokens(text):
+    body = re.sub(r"(?ms)^(```|~~~).*?^\1[^\n]*$", "", text)
+    for token in re.findall(r"`([^`\n]+)`", body):
+        token = token.strip()
+        if "/" in token and re.fullmatch(r"[A-Za-z0-9_.@\-/\[\]]+", token) and not token.startswith(("/", "~", "-")):
+            yield token
+
+
+def check_paths(root, name, text, add):
+    for count, token in enumerate(path_tokens(text)):
+        if count > 200:
+            break
+        looks_local = token.endswith("/") or re.search(r"\.[A-Za-z0-9]{1,8}$", token) or (root / token.split("/", 1)[0]).exists()
+        if looks_local and not (root / token).exists():
+            add("error", "missing-path", name, f"Path `{token}` does not exist.")
+
+
+def check_links(root, name, text, add):
+    for target in re.findall(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", strip_code(text)):
+        if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", target) or target.startswith(("#", "<", "/")):
+            continue
+        clean = unquote(target.split("#", 1)[0])
+        if clean and not (root / clean).exists():
+            add("error", "broken-link", name, f"Link target `{clean}` does not exist.")
+
+
+def check(root, top=None):
+    root = Path(root).resolve()
+    report = {"root": str(root), "records": [], "errors": [], "warnings": [],
+              "info": {"words": {}, "legacy": []}}
+
+    def add(level, code, file, message):
+        report["errors" if level == "error" else "warnings"].append({"code": code, "file": file, "message": message})
+
+    texts = {name: read(root / name) for name in RECORDS + SUPPORTING}
+    for name, budget in BUDGETS.items():
+        text = texts[name]
+        if text is None:
+            add("error", "missing-record", name, f"{name} is missing.")
+            continue
+        report["records"].append(name)
+        count = report["info"]["words"][name] = words(text)
+        if count > budget:
+            add("error", "over-budget", name, f"{count} words (budget {budget}). Cut the weakest lines first.")
+    for name in LEGACY:
+        if (root / name).is_file():
+            report["info"]["legacy"].append(name)
+            add("warning", "legacy-file", name, "Legacy record. Run horsemen migrate to fold it into the four records.")
+    for name, text in texts.items():
+        if text is not None:
+            check_links(root, name, text, add)
+    if texts["ANATOMY.md"] is not None:
+        check_paths(root, "ANATOMY.md", texts["ANATOMY.md"], add)
+    if texts["PROGRESS.md"] is not None:
+        check_progress(texts["PROGRESS.md"], add)
+    changelog = texts["CHANGELOG.md"] or ""
+    for heading in re.findall(r"(?m)^##\s+(.*)$", changelog):
+        for found in re.findall(DATE, heading):
+            if found > latest_date():
+                add("error", "changelog-future-date", "CHANGELOG.md", f"Entry dated {found} is in the future.")
+    from . import canvas
+    for level, code, file, message in canvas.check_project(root):
+        add(level, code, file, message)
+    return report
+
+
+def commits_since(root, name="PROGRESS.md"):
+    """Work commits after the last commit that changed PROGRESS. Uncommitted PROGRESS edits count as current."""
+    if (git(root, "status", "--porcelain", "--", name) or "").strip():
+        return 0, today()
+    last = git(root, "log", "-1", "--format=%H %cs", "--", name)
+    if not last or not last.strip():
+        return None
+    sha, when = last.split()
+    out = git(root, "log", "--no-merges", "--relative", "--name-only", "--format=@@%H", f"{sha}..HEAD", "--", ".")
+    if out is None:
+        return None
+    count = 0
+    for block in out.split("@@")[1:]:
+        if any(f and f not in RECORD_FILES for f in block.split("\n")[1:]):
+            count += 1
+    return count, when
+
+
+def print_report(report):
+    print(f"Horsemen check: {report['root']}")
+    for name in RECORDS:
+        if name in report["info"]["words"]:
+            print(f"  {name:<12} {report['info']['words'][name]}/{BUDGETS[name]} words")
+    for kind in ("errors", "warnings"):
+        if report[kind]:
+            print(f"{kind.capitalize()} ({len(report[kind])})")
+            for item in report[kind]:
+                print(f"  {item['file']:<13} {item['message']}  [{item['code']}]")
+    if report["info"].get("commits_since_progress") is not None:
+        print(f"Commits since PROGRESS changed: {report['info']['commits_since_progress']}")
+    print("Result: " + ("errors found" if report["errors"] else "no errors"))

@@ -25,25 +25,20 @@
       add('Next action',latest.match(/^\s*(?:\*\*)?Next action:(?:\*\*)?\s*(.+)/mi)?.[1]);
       from('Needs attention',/decisions? needed|needs attention|blocked|blockers/i);
       from('Shipped',/^shipped$|^delivered$/i);if(!items.some(i=>i.label==='Needs attention'))from('Gates / blockers',/gates/i);
-      if(items.length<3)from('In progress',/in progress|up next|ready to/i);
-    }else if(key==='brain'){
-      for(const [label,pattern] of [['Decisions',/decisions?/i],['Discussions',/discussions?|interviews?|meeting notes/i],['Assets',/assets?|recordings?|attachments?/i]]){
-        const block=section(pattern);if(!block)continue;
-        const rows=toolsTable(block.body.join('\n')).rows;
-        add(label,rows.length?rows.slice(0,3).map(row=>row[0]).join(' · '):excerpt(block));
-      }
-      /* A provider table becomes its provider names, not raw table text. */
-      const sources=section(/providers|destinations|sources/i),table=sources&&toolsTable(sources.body.join('\n'));
-      if(table&&table.rows.length){const at=Math.max(0,table.headers.findIndex(h=>/provider|service|tool|source/i.test(h)));add('Knowledge sources',table.rows.map(r=>plain(r[at]||'')).filter(Boolean).join(' · '))}
-      else from('Knowledge sources',/providers|destinations|sources/i);
-      from('Access',/access|permissions/i);from('Save rules',/save|cleanup/i);
+      if(items.length<3)from('In progress',/in progress|^shipping$|up next|ready to/i);
+    }else if(key==='usage'){
+      const intro=blocks.find(b=>b.heading===title);add('About',excerpt(intro));from('Start',/^start|get started|install|quick.?start/i);
+      /* Features are ### subsections: list their names. */
+      const at=blocks.findIndex(b=>b.level===2&&/^features$/i.test(b.heading)),names=[];
+      if(at>=0)for(const b of blocks.slice(at+1)){if(b.level<=2)break;if(b.level===3)names.push(b.heading)}
+      if(names.length)add('Features',names.join(' · '));else from('Features',/features/i);
     }else if(key==='structure'){
       /* A tree becomes its top-level paths: the children of the project folder, or every path of a flat list. */
       const map=section(/^map$|tree|layout|repository|structure/i),fence=map&&map.body.join('\n').match(/```[^\n]*\n([\s\S]*?)\n\s*```/);
       if(fence){const nodes=tree(fence[1]).map(n=>({...n,path:n.path.split(/\s+/)[0]})),depth=n=>n.guide.length,rooted=nodes.length>1&&!nodes[0].guide&&nodes.slice(1).every(n=>n.guide),rest=rooted?nodes.slice(1):nodes,top=Math.min(...rest.map(depth));add('Project map',rest.filter(n=>depth(n)===top).map(n=>n.path).join(' · '))}
       else from('Project map',/^map$|tree|layout|repository|structure/i);
-      const stack=section(/^tools$|^dependencies$|^tech stack$/i);
-      if(stack){const rows=toolsTable(stack.body.join('\n')).rows;if(rows.length)add('Stack',rows.slice(0,5).map(row=>row[0]).join(' · '))}
+      const stack=section(/^tools$|^dependencies$|^(tech )?stack$/i);
+      if(stack){const rows=toolsTable(stack.body.join('\n')).rows;add('Stack',rows.length?rows.slice(0,5).map(row=>row[0]).join(' · '):excerpt(stack))}
       from('Start here',/read before|entry|start/i);from('Commands',/commands/i);
     }else if(key==='changelog'){
       const release=blocks.find(b=>b.heading&&b.heading!==title&&b.body.some(l=>l.trim()));
@@ -51,10 +46,6 @@
       const body=release?.body.join('\n')||text;
       const links=[...body.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)];
       if(links.length)add('Evidence links',links.map(m=>m[1]).slice(0,3).join(' · '));
-    }else if(key==='techstack'){
-      const tools=toolsTable(text).rows.map(row=>row[0]).filter(Boolean);
-      if(tools.length)add('Tools',tools.join(' · '));else from('Tools & purpose',/tools|stack|dependencies|technologies/i);
-      from('Connections',/runtime|integration|connections/i);
     }else if(key==='design-doc'){
       from('Overview',/^overview$/i);
     }else if(key==='readme'){
@@ -121,7 +112,7 @@
     });
   }
   function detail(key,text){
-    const layouts={vision:'brief',progress:'board',brain:'library',structure:'map',changelog:'timeline',techstack:'tools',readme:'guide'};
+    const layouts={vision:'brief',progress:'board',structure:'map',changelog:'timeline',readme:'guide',usage:'guide'};
     const sections=[];let current={title:'',body:''},fence=false;text=(text||'').replace(/<!--[^]*?-->/g,'');
     for(const line of text.split('\n')){
       if(/^\s*```/.test(line))fence=!fence;
@@ -288,7 +279,7 @@
     const col=(headers,re)=>headers.findIndex(h=>re.test(h));
 
     /* ---- PROGRESS ---- */
-    const LANES=[['shipped',/^(shipped|delivered|done|completed?|released|what shipped)\b/i],['progress',/^(in progress|doing|ongoing|current work|ready to ship|ready|active|building)\b/i],['next',/^(up next|next( steps| up)?|planned|to ?do|queued|coming up)\b/i],['attention',/^(blocked|blockers?|needs? (a )?decisions?|decisions? needed|gates?|risks?|waiting|open issues)\b/i]];
+    const LANES=[['shipped',/^(shipped|delivered|done|completed?|released|what shipped)\b/i],['progress',/^(in progress|shipping|doing|ongoing|current work|ready to ship|ready|active|building)\b/i],['next',/^(up next|next( steps| up)?|planned|to ?do|queued|coming up)\b/i],['attention',/^(blocked|blockers?|needs? (a )?decisions?|decisions? needed|gates?|risks?|waiting|open issues)\b/i]];
     const laneOf=title=>LANES.find(([,re])=>re.test(title))?.[0]||null;
     const startsWithDate=title=>/^\W*\d{4}-\d{2}-\d{2}/.test(title)&&isoDate(title);
     function newDay(date,latest,line){return {date,latest,line,lanes:{shipped:[],progress:[],next:[],attention:[]},decisions:[],notes:[],orphanProof:[],tracking:null,evidence:[],ships:[]}}
@@ -405,30 +396,6 @@
       return model;
     }
 
-    /* ---- BRAIN ---- */
-    function brain(text,base){
-      const doc=scan(text),model={title:doc.title,lede:intro(doc),sourcesNote:null,artifacts:[],providers:[],shelves:[],steps:[],saves:[],rules:[],questions:[],other:[],empty:true};
-      const cards=(table)=>{
-        const h=table.headers,role=col(h,/^role$/i),prov=col(h,/provider|service|tool|source/i),ver=col(h,/verified/i),title=prov>=0?prov:0;
-        return table.rows.map(r=>({title:strip(r.cells[title]||''),role:role>=0?strip(r.cells[role]||''):null,verified:ver>=0?isoDate(r.cells[ver]):null,hasVerified:ver>=0,fields:h.map((label,k)=>({label,value:r.cells[k]||''})).filter((f,k)=>k!==title&&k!==role&&k!==ver&&f.value),line:r.line}));
-      };
-      for(const s of sections(doc).filter(s=>s.level===2)){
-        const bs=blocks(doc,s.s,s.e),tables=bs.filter(b=>b.type==='table'),t=s.title;
-        if(/^(?:decisions?|discussions?|assets?|recordings?|attachments?|meeting notes)(?:$|\s)/i.test(t)){model.artifacts.push({title:t,raw:s.raw,line:s.line+1});continue}
-        if(/provider|destination|source|where it lives|tools/i.test(t)&&!model.providers.length){
-          const prose=bs.filter(b=>b.type==='para'||b.type==='label');if(prose.length)model.sourcesNote={text:prose.map(b=>b.raw).join('\n\n'),line:prose[0].line};
-          model.providers=tables.length?tables.flatMap(cards):itemsOf(bs,base).map(item=>({title:strip(item.name||item.text.match(/\[([^\]]+)\]\(/)?.[1]||item.text.split(/[:.]/)[0]),role:null,verified:null,hasVerified:false,fields:[],text:item.text,line:item.line,proof:[]}));
-        }else if(/what lives|knowledge/i.test(t)&&tables.length)model.shelves=tables.flatMap(cards);
-        else if(/retrieve|find|look/i.test(t))model.steps=textOf(bs,base);
-        else if(/^save/i.test(t)&&tables.length)model.saves={title:t,line:s.line+1,cards:tables.flatMap(cards),notes:textOf(bs,base)};
-        else if(/access|cleanup|permission|rules|never/i.test(t))model.rules.push({title:t,items:textOf(bs,base),raw:s.raw,line:s.line+1});
-        else if(/questions/i.test(t))model.questions=textOf(bs,base);
-        else{model.other.push({title:t,raw:s.raw,line:s.line+1});continue}
-      }
-      model.empty=!model.artifacts.length&&!model.providers.length&&!model.sourcesNote&&!model.shelves.length&&!model.steps.length&&!model.rules.length;
-      return model;
-    }
-
     /* ---- STRUCTURE ---- */
     const TAG=/\(([^()]*(?:start here|edit|generated|do not|history|entry)[^()]*)\)\s*$/i;
     function treeNodes(code,line,repoBase){
@@ -479,27 +446,6 @@
       return model;
     }
 
-    /* ---- TECHSTACK ---- */
-    function techstack(text,base){
-      const doc=scan(text),stated=facts(doc.text),model={title:doc.title,lede:intro(doc),checked:isoDate(stated.find(f=>/^checked$/i.test(f.label))?.value),groups:[],gaps:[],evidence:[],other:[],empty:true};
-      for(const s of sections(doc).filter(s=>s.level===2)){
-        const bs=blocks(doc,s.s,s.e),tables=bs.filter(b=>b.type==='table');
-        if(tables.length){
-          const cards=tables.flatMap(t=>t.rows.map(r=>{
-            const first=strip(r.cells[0]||''),v=first.match(/(?:^|\s)v?(\d+(?:\.[\dx]+)*\+?)(?=\s|$|\))/);
-            const fields=t.headers.slice(1).map((label,k)=>({label,value:r.cells[k+1]||''})).filter(f=>f.value);
-            return {name:v?first.replace(v[0],' ').replace(/\s+/g,' ').trim():first,version:v?v[1]:null,unknown:fields.some(f=>/^(unknown|not used)\b/i.test(strip(f.value))),fields,line:r.line};
-          })).filter(c=>c.name);
-          const notes=bs.filter(b=>b.type!=='table').map(b=>b.raw).join('\n\n');
-          model.groups.push({title:s.title,cards,notes,line:s.line+1});
-        }else if(/gaps|to verify|unknown/i.test(s.title))model.gaps=textOf(bs,base);
-        else if(/^evidence/i.test(s.title))model.evidence=textOf(bs,base);
-        else model.other.push({title:s.title,raw:s.raw,line:s.line+1});
-      }
-      model.empty=!model.groups.some(g=>g.cards.length);
-      return model;
-    }
-
     /* ---- README ---- */
     function readme(text,base){
       const doc=scan(text),model={title:doc.title,pitch:intro(doc),gets:[],steps:[],commands:[],records:[],other:[],empty:true};
@@ -533,16 +479,10 @@
         for(const r of m.roadmap)out.push({group:'Coming up',status:'plan',tag:r.tier,label:excerpt(r.text),text:'',line:r.line,proof:r.proof});
       }else if(key==='changelog'){
         for(const r of changelog(text,base).releases)for(const e of r.entries)out.push({group:r.title,groupDate:r.date,label:excerpt(e.text),text:e.group||'',line:e.line,proof:e.proof});
-      }else if(key==='brain'){
-        const m=brain(text,base);
-        for(const p of m.providers)out.push({group:'Sources',label:p.title,text:p.fields.map(f=>strip(f.value)).join(' · ')||excerpt(p.text),date:p.verified,line:p.line,proof:p.proof||[]});
-        for(const p of m.shelves)out.push({group:'What lives where',label:p.title,text:p.fields.map(f=>strip(f.value)).join(' · '),line:p.line,proof:[]});
       }else if(key==='structure'){
         const m=structure(text,base);
         for(const t of m.trees)for(const n of t.nodes)if(n.path)out.push({group:t.brain?t.title:'Paths',label:n.full||n.path,text:[n.note,...n.tags].filter(Boolean).join(' · '),line:n.line,proof:n.href?[{kind:'doc',label:'Open',href:n.href}]:[]});
         for(const c of m.commands)out.push({group:'Commands',label:c.text,text:'',line:c.line,proof:[],copy:c.text});
-      }else if(key==='techstack'){
-        for(const g of techstack(text,base).groups)for(const c of g.cards)out.push({group:g.title,label:c.name+(c.version?' '+c.version:''),text:c.fields.map(f=>strip(f.value)).slice(0,1).join(''),line:c.line,proof:[],tag:c.unknown?'Unknown':null});
       }
       return out.length?out:sectionRows(scan(text));
     }
@@ -557,8 +497,8 @@
     const src=(ctx,line)=>{const u=sourceLink(ctx.url,line);return u?A(u,'src','L'+line,'Open line '+line+' in the source'):''};
     const when=(i,now)=>i.date?'<span class="when">'+(i.dateLabel?esc(i.dateLabel)+' ':'')+time(i.date,now)+'</span>':i.when?'<span class="when">'+esc(i.when)+'</span>':'';
     /* Two layouts for each type: the first is the default. Progress reads best as a list; the board is the option. */
-    const LAYOUTS={progress:{list:'List',rich:'Board',first:'list'},vision:{rich:'Brief',list:'List',first:'rich'},brain:{rich:'Sources',list:'List',first:'rich'},structure:{rich:'Map',list:'List',first:'rich'},changelog:{rich:'Daily changes',list:'List',first:'rich'},techstack:{rich:'Table',list:'List',first:'rich'},readme:{rich:'Document',list:'List',first:'rich'}};
-    const LAYOUT={vision:'brief',progress:'board',brain:'library',structure:'map',changelog:'timeline',techstack:'tools',readme:'guide'};
+    const LAYOUTS={progress:{list:'List',rich:'Board',first:'list'},vision:{rich:'Brief',list:'List',first:'rich'},structure:{rich:'Map',list:'List',first:'rich'},changelog:{rich:'Daily changes',list:'List',first:'rich'},readme:{rich:'Document',list:'List',first:'rich'}};
+    const LAYOUT={vision:'brief',progress:'board',structure:'map',changelog:'timeline',readme:'guide'};
     const layouts=key=>LAYOUTS[key]||{rich:'Sections',list:'List',first:'rich'};
     const open=(key,mode,layout)=>{const l=layout||LAYOUT[key]||'document';return '<div class="view view-'+l+'" data-layout="'+l+'" data-density="'+mode+'">'};
     const part=(title,body,ctx,line,cls='')=>'<section class="part'+(cls?' '+cls:'')+'" data-outline="'+esc(title)+'"><h3 class="part-title">'+esc(title)+(line?src(ctx,line):'')+'</h3>'+body+'</section>';
@@ -701,20 +641,6 @@
       const access=p.fields.map(f=>'<span><span class="sr">'+esc(f.label)+': </span>'+inline(f.value,ctx.url)+'</span>').join('<span aria-hidden="true"> · </span>');
       return '<li class="item source"><span class="item-line"><strong class="item-name">'+esc(p.title)+'</strong>'+(p.role?' <span class="tag">'+esc(p.role)+'</span>':'')+'</span>'+(access?'<p class="access">'+access+'</p>':p.text?'<p class="access">'+inline(p.text,ctx.url)+'</p>':'')+meta(p.hasVerified?(p.verified?'<span class="badge ok">Verified '+time(p.verified,ctx.now)+'</span>':'<span class="badge warn">Not verified</span>'):'',chips(p.proof),src(ctx,p.line))+'</li>';
     }
-    function brainView(record,ctx){
-      const m=brain(record.content,ctx.url);if(m.empty)return null;
-      const sources=list=>'<ul class="items sources">'+list.map(p=>sourceItem(p,ctx)).join('')+'</ul>';
-      let html=open('brain','rich')+(m.lede?'<div class="intro prose">'+block(m.lede.text,ctx.url)+'</div>':'');
-      html+=generic(m.artifacts,ctx);
-      if(m.providers.length||m.sourcesNote)html+=part('Sources',(m.sourcesNote?'<div class="prose">'+block(m.sourcesNote.text,ctx.url)+'</div>':'')+(m.providers.length?sources(m.providers):''),ctx);
-      html+='<div data-connections-slot></div>';
-      if(m.shelves.length)html+=part('What lives where',sources(m.shelves),ctx);
-      if(m.steps.length)html+=part('How to find things',items(m.steps,ctx,'ol'),ctx);
-      if(m.saves.cards)html+=part('Where to save',sources(m.saves.cards)+items(m.saves.notes,ctx),ctx,m.saves.line);
-      for(const r of m.rules)html+=part(r.title,r.items.length?items(r.items,ctx):'<div class="prose">'+block(r.raw,ctx.url)+'</div>',ctx,r.line);
-      if(m.questions.length)html+=part('Open questions',items(m.questions,ctx),ctx);
-      return html+generic(m.other,ctx)+'</div>';
-    }
     function commandsHTML(list,ctx){return list.length?'<ul class="commands">'+list.map(c=>'<li><code>'+esc(c.text)+'</code><button type="button" class="copy" data-copy="'+esc(c.text)+'" aria-label="Copy '+esc(c.text)+'">Copy</button>'+src(ctx,c.line)+'</li>').join('')+'</ul>':''}
     function treeHTML(t){
       return '<div class="tree">'+t.nodes.map(n=>'<div class="tree-line'+(n.dir?' dir':'')+'"><span class="tree-path"><span class="tree-guide">'+esc(n.guide)+'</span>'+(n.href?'<a href="'+esc(n.href)+'" target="_blank" rel="noopener noreferrer" title="Open '+esc(n.full)+' on GitHub">'+esc(n.path)+'</a>':esc(n.path))+'</span><span class="tree-side"><span class="tree-note">'+esc(n.note)+'</span>'+n.tags.map(tag=>'<span class="tag'+(/start|entry/i.test(tag)?' start':/do not|generated|history/i.test(tag)?' hold':'')+'">'+esc(tag)+'</span>').join('')+'</span></div>').join('')+'</div>';
@@ -730,19 +656,6 @@
       return html+generic(m.other,ctx)+'</div>';
     }
     /* A compact table: one row for each tool, one column for each field the source names. */
-    function techstackView(record,ctx){
-      const m=techstack(record.content,ctx.url);if(m.empty)return null;
-      let html=open('techstack','rich')+(m.lede?'<div class="intro prose">'+block(m.lede.text,ctx.url)+'</div>':'');
-      if(m.gaps.length)html+=part('To verify',items(m.gaps,ctx),ctx);
-      for(const g of m.groups){
-        const cols=[...new Set(g.cards.flatMap(c=>c.fields.map(f=>f.label)))],version=g.cards.some(c=>c.version);
-        const rows=g.cards.filter(()=>take(ctx)).map(c=>'<tr class="tool-row'+(c.unknown?' unknown':'')+'"><th scope="row">'+esc(c.name)+(c.unknown?' <span class="badge warn">Not confirmed</span>':'')+'</th>'+(version?'<td class="num">'+esc(c.version||'')+'</td>':'')+cols.map(label=>'<td>'+inline(c.fields.find(f=>f.label===label)?.value||'',ctx.url)+'</td>').join('')+'<td class="src-cell">'+src(ctx,c.line)+'</td></tr>').join('');
-        html+=part(g.title,'<div class="table-wrap"><table class="stack"><thead><tr><th scope="col">Tool</th>'+(version?'<th scope="col">Version</th>':'')+cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'<th scope="col"><span class="sr">Source line</span></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(g.notes.trim()?'<div class="prose">'+block(g.notes,ctx.url)+'</div>':''),ctx,g.line);
-      }
-      if(m.evidence.length)html+=part('Evidence',items(m.evidence,ctx),ctx);
-      return html+generic(m.other,ctx)+capNote(ctx)+'</div>';
-    }
-    /* README reads best as the document itself. The title is in the header, so it is not repeated. */
     function readmeView(record,ctx){
       const text=withoutTitle(record.content);if(!text.trim())return null;
       return open('readme','rich')+'<div class="prose document">'+block(text,ctx.url)+'</div></div>';
@@ -761,7 +674,7 @@
       if(group!==null)html+='</ol></section>';
       return html+'</div>'+capNote(ctx)+'</div>';
     }
-    const VIEWS={progress:progressBoard,changelog:changelogView,vision:visionView,brain:brainView,structure:structureView,techstack:techstackView,readme:readmeView};
+    const VIEWS={progress:progressBoard,changelog:changelogView,vision:visionView,structure:structureView,readme:readmeView};
     const defaultMode=key=>layouts(key).first;
     /* HTML for a record, or null when the record does not follow its template and the plain document reads better.
        Progress: "list" is the reading list (default) and "rich" is the board. Other types: "rich" is their own layout. */
@@ -772,6 +685,6 @@
       if(mode==='list')return listView(key,record,ctx);
       return VIEWS[key]?VIEWS[key](record,ctx):null;
     }
-    return {flow,isoDate,relative,proofKind,linksIn,sourceLink,prRef,progress,changelog,vision,brain,structure,techstack,readme,rows,render,layouts,defaultMode,withoutTitle};
+    return {flow,isoDate,relative,proofKind,linksIn,sourceLink,prRef,progress,changelog,vision,structure,readme,rows,render,layouts,defaultMode,withoutTitle};
   }
 })(globalThis);

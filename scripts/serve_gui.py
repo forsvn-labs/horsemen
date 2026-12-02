@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 import sys
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'horsemen/scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from horsemen_core.gui import GitHubReader, ScanState, make_server
 
 def main():

@@ -1,0 +1,28 @@
+# Migrate old records
+
+Old projects can have BRAIN.md, STRUCTURE.md, TECHSTACK.md, STATUS.md,
+long PROGRESS logs, and a README that holds usage. Convert them in one pass.
+
+1. **BRAIN.md**: move only the live external sources (Drive folder, tracker,
+   dashboards, accounts) to `## Sources` in ANATOMY, one line each. Drop
+   provider interviews, save rules, access-problem procedures, and open
+   questions about the brain. Delete BRAIN.md.
+2. **STRUCTURE.md, TECHSTACK.md**: merge the useful lines into ANATOMY
+   (`## Map`, `## Stack`). Delete both files.
+3. **STATUS.md**: rename it to PROGRESS.md and apply the template.
+4. **PROGRESS.md**: keep the next action, Shipping, Next, Backlog, and the
+   last 10 Shipped items, one line each. Move older Shipped items to
+   CHANGELOG.md, or delete them. Delete dated update logs, evidence tables,
+   gates that no longer apply, and `<details>` blocks.
+5. **USAGE.md**: build it from the README's usage parts and from the
+   features in the code. Leave the README as a short front door that
+   links to USAGE.
+6. **VISION.md**: cut it to the budget without changing the owner's intent.
+   If a cut changes meaning, ask the owner.
+7. **AGENTS.md or CLAUDE.md**: replace links to BRAIN, STRUCTURE, or
+   TECHSTACK with links to the four records. Remove instructions that only
+   existed to maintain the old records.
+8. Run `horsemen check`. Commit with the message "Migrate records to Horsemen v2".
+
+Do not create a substitute for BRAIN. Do not keep redirect stubs unless a
+live external link needs one.

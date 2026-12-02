@@ -1,6 +1,6 @@
 # Shared canvas fixtures
 
-These cases keep the Python reader (`horsemen/scripts/horsemen_core/canvas.py`)
+These cases keep the Python reader (`horsemen_core/canvas.py`)
 and the JavaScript reader the same. Each reader runs each case and must give
 the same errors and the same canonical text. All data is fictional.
 

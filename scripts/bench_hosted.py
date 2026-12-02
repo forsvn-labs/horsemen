@@ -33,7 +33,7 @@ args.output.mkdir(parents=True, exist_ok=True)
 root = Path(__file__).resolve().parents[1]
 
 RECORDS = {'VISION.md': '# Vision\n## Why we exist\nFictional purpose.', 'PROGRESS.md': '# Progress\nNext action: Ship the fictional pilot.\n## Shipped\n- A fictional result.',
-           'BRAIN.md': '# Brain\n## Providers\n- None.', 'STRUCTURE.md': '# Structure\n## Map\n```text\napp/ — code\n```'}
+           'USAGE.md': '# Usage\n## Start\n- Open it.', 'ANATOMY.md': '# Anatomy\n## Map\n```text\napp/ — code\n```'}
 FILLER = [{'path': f'src/module{i}/file{j}.ts', 'type': 'blob', 'mode': '100644', 'sha': f'{i:04d}{j:036d}', 'size': 100} for i in range(40) for j in range(10)]
 def sha(text): return hashlib.sha1(text.encode()).hexdigest()
 REPOS = [{'id': i + 1, 'full_name': f'example/repo{i:03d}', 'default_branch': 'main', 'private': True, 'archived': False,

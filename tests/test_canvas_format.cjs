@@ -146,7 +146,8 @@ assert.equal({}.polluted, undefined, 'a file cannot change shared objects');
 /* Names of canvas files. */
 for (const name of ['progress', 'launch-plan', 'a', '0', 'a'.repeat(64), 'q3-2026']) assert.equal(F.validName(name), true, name);
 for (const name of ['', 'Progress', '-a', 'a_b', 'a.b', 'a/b', '../a', 'a'.repeat(65), 'launch plan', null, undefined, 7]) assert.equal(F.validName(name), false, String(name));
-assert.deepEqual(['home', 'vision', 'progress', 'brain', 'structure', 'readme', 'changelog', 'techstack'].map(F.reserved), Array(8).fill(true));
+assert.deepEqual(['home', 'vision', 'usage', 'progress', 'structure', 'readme', 'changelog', 'design-doc'].map(F.reserved), Array(8).fill(true));
+assert.deepEqual(['brain', 'techstack'].map(F.reserved), [false, false], 'v1 record names are free for boards');
 assert.deepEqual(['launch-plan', 'constructor', 'toString', 'homes'].map(F.reserved), Array(4).fill(false));
 assert.deepEqual([F.canvasName('.horsemen/canvas/launch-plan.canvas', ''), F.canvasName('apps/web/.horsemen/canvas/progress.canvas', 'apps/web'), F.canvasName('apps/web/.horsemen/canvas/progress.canvas', ''),
   F.canvasName('.horsemen/canvas/sub/x.canvas', ''), F.canvasName('.horsemen/canvas/Bad.canvas', ''), F.canvasName('.horsemen/canvas/x.json', ''), F.canvasName('.horsemen/media/x.canvas', '')],

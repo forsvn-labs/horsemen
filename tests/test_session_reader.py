@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'horsemen/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from horsemen_core.session_reader import SessionReader
 from horsemen_core.gui import ScanState
