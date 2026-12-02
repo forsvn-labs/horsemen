@@ -16,23 +16,32 @@ it?" If not, delete it.
    why, constraints, gotchas, how parts connect, and the next decision. Do
    not list files, dependencies, or functions that a reader can find in
    seconds.
-3. **One owner per fact.** Each fact lives in one record. Other places link to it.
-4. **Link evidence; do not paste it.** Use a PR, commit, issue, or URL. Do not
+3. **Draw the connections.** When a system has three or more parts, show
+   `## How it connects` in ANATOMY as one Mermaid flowchart of at most about
+   15 nodes. Put the path in each node label. A diagram replaces prose; do
+   not also describe it in words. Fenced code blocks do not count against
+   the word budget, so use them only for diagrams and commands.
+4. **Major versions in the Stack.** Name each framework, runtime, and key
+   service with its major version ("Next.js 15, Postgres 16"). A major
+   version changes which docs and APIs apply. Exact versions belong to the
+   lockfile, unless one is pinned on purpose; then say why.
+5. **One owner per fact.** Each fact lives in one record. Other places link to it.
+6. **Link evidence; do not paste it.** Use a PR, commit, issue, or URL. Do not
    paste test output, logs, or long command transcripts.
-5. **Current state only.** Delete stale lines; do not strike them through or
+7. **Current state only.** Delete stale lines; do not strike them through or
    archive them in the file. Git is the archive. Keep at most 10 Shipped
    items in PROGRESS; move older ones to CHANGELOG.md, or delete them.
-6. **No process noise.** No "Updated:" stamps on unchanged facts, no
+8. **No process noise.** No "Updated:" stamps on unchanged facts, no
    maintenance logs, no checklists that prove a review happened, no
    instructions to agents that repeat their defaults.
-7. **Leave room for agents.** Give the goal, the constraint, and the reason.
+9. **Leave room for agents.** Give the goal, the constraint, and the reason.
    Do not script steps that a capable agent can work out.
-8. **Plain words.** Use simple, active sentences and present tense. Keep
+10. **Plain words.** Use simple, active sentences and present tense. Keep
    exact names, commands, paths, and limits. Define a term once or do not
    use it.
-9. **Fixed shape.** Keep the template headings so readers know where to
+11. **Fixed shape.** Keep the template headings so readers know where to
    look. Delete an empty section. Do not leave a placeholder.
-10. **No secrets.** Name the account or vault item. Never write the value.
+12. **No secrets.** Name the account or vault item. Never write the value.
 
 ## Signs of bloat
 

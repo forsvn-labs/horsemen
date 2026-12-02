@@ -95,8 +95,28 @@ def sections(text):
     return out
 
 
+FENCE = re.compile(r"^ {0,3}(```|~~~)")
+
+
+def prose(text):
+    """The text outside closed fenced code blocks. Diagrams do not count against a budget;
+    an unclosed fence does not hide the rest of the file. check.sh uses the same rule."""
+    lines, out, i = text.splitlines(), [], 0
+    while i < len(lines):
+        match = FENCE.match(lines[i])
+        if match:
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].lstrip(" ").startswith(match.group(1))
+                        and len(lines[j]) - len(lines[j].lstrip(" ")) <= 3), None)
+            if end is not None:
+                i = end + 1
+                continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out)
+
+
 def words(text):
-    return len(text.split())
+    return len(prose(text).split())
 
 
 def progress_top(text):

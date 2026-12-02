@@ -3,6 +3,7 @@
 Failure modes covered:
 - a missing record passes, or hides problems in the other three
 - a record over its word budget passes; Python and check.sh count words differently
+- a diagram or other fenced code block counts against the word budget, or the two counters disagree on it
 - a legacy file (BRAIN, STRUCTURE, TECHSTACK, STATUS) fails the CLI check instead of being reported
 - more than 10 Shipped items pass; bullets in other sections or nested bullets count as Shipped
 - a Shipped date in the future passes
@@ -66,6 +67,25 @@ class Checker(unittest.TestCase):
         out = self.shell().stdout
         for name, count in report['info']['words'].items():
             self.assertIn(f'{name}: {count}/{records.BUDGETS[name]} words', out)
+
+    def test_fenced_code_blocks_do_not_count_against_the_budget(self):
+        diagram = '```mermaid\nflowchart LR\n' + 'a --> b\n' * 400 + '```\n'
+        tilde = '~~~\n' + 'x ' * 50 + '\n~~~\n'
+        (self.root / 'ANATOMY.md').write_text('# Anatomy\n\n' + 'w ' * 700 + '\n\n' + diagram + tilde + 'after fence\n')
+        report = records.check(self.root)
+        self.assertEqual(report['info']['words']['ANATOMY.md'], 704)
+        self.assertNotIn(('ANATOMY.md', 'over-budget'), self.codes())
+        self.assertIn('ANATOMY.md: 704/800 words', self.shell().stdout)
+
+    def test_prose_outside_fences_still_counts(self):
+        (self.root / 'ANATOMY.md').write_text('```\ncode\n```\n' + 'w ' * 801 + '\n')
+        self.assertIn(('ANATOMY.md', 'over-budget'), self.codes())
+        self.assertIn('ANATOMY.md: 801 words (budget 800)', self.shell().stdout)
+
+    def test_an_unclosed_fence_counts_as_prose(self):
+        (self.root / 'ANATOMY.md').write_text('```\n' + 'w ' * 801 + '\n')
+        self.assertEqual(records.check(self.root)['info']['words']['ANATOMY.md'], 802)
+        self.assertIn('ANATOMY.md: 802 words (budget 800)', self.shell().stdout)
 
     def test_legacy_files_are_reported_not_required(self):
         write(self.root, {name: '# Old\n' for name in records.LEGACY})

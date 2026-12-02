@@ -8,7 +8,11 @@ long PROGRESS logs, and a README that holds usage. Convert them in one pass.
    provider interviews, save rules, access-problem procedures, and open
    questions about the brain. Delete BRAIN.md.
 2. **STRUCTURE.md, TECHSTACK.md**: merge the useful lines into ANATOMY
-   (`## Map`, `## Stack`). Delete both files.
+   (`## Map`, `## Stack`). Keep each tool's major version in the Stack; drop
+   dependency tables. Keep any diagram: convert it to Mermaid if needed,
+   update it to match the code, and put it in `## How it connects`. If there
+   is no diagram and the system has three or more parts, draw one from the
+   code. Delete both files.
 3. **STATUS.md**: rename it to PROGRESS.md and apply the template.
 4. **PROGRESS.md**: keep the next action, Shipping, Next, Backlog, and the
    last 10 Shipped items, one line each. Move older Shipped items to
