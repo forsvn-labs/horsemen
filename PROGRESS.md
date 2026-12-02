@@ -5,7 +5,7 @@ migrates his other projects with "horsemen migrate".
 
 ## Shipping
 
-- Horsemen v2 (four lean records, no hooks): in review.
+- Horsemen v2 (four lean records, no hooks): in review in [PR #64](https://github.com/forsvn-labs/horsemen/pull/64).
 - Canvas workspace: all slices are live. Waiting for the owner's use on real
   projects; open audit items are in the [design audit](docs/product/design-audit.md).
 
