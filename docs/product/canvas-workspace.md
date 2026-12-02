@@ -1,5 +1,7 @@
 # Canvas workspace design
 
+> Horsemen v2 removed the hooks, pointer mode, and the skill script `horsemen.py`. The MCP server now starts with `python3 horsemen_core/__main__.py mcp`; see [USAGE.md](../../USAGE.md). The rest of this design is unchanged.
+
 Status: the owner approved this design and all eleven proposed answers on
 2026-11-19. Slice 1 (the sidebar and generated canvases, read-only) is live.
 See [slice 1 as built](#slice-1-as-built). The browser half of slice 2a
@@ -742,7 +744,7 @@ not ask for canvas edits at each stop.
 ### Agent tools as built
 
 Slice 3a and the Python half of slice 2a are built as this section says, with
-these additions. The [canvas guide](../../horsemen/references/canvas.md) is
+these additions. The canvas guide (removed in v2) is
 the reference for agents.
 
 | Item | As built |
@@ -757,7 +759,7 @@ the reference for agents.
 ### Hooks as built
 
 Slice 3b is built as the Hooks table says, with these details. The
-[hook reference](../../horsemen/references/hooks.md#pointer-mode) has the
+hook reference (removed in v2) has the
 full rules.
 
 | Item | As built |

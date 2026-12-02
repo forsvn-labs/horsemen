@@ -5,7 +5,7 @@
 {"id":"g-live","type":"group","x":-40,"y":-60,"width":1480,"height":460,"label":"Live"},
 {"id":"g-next","type":"group","x":1960,"y":-60,"width":760,"height":460,"label":"Next"},
 {"id":"design","type":"file","x":1540,"y":0,"width":320,"height":160,"file":"docs/product/canvas-workspace.md"},
-{"id":"in-progress","type":"file","x":2000,"y":0,"width":320,"height":160,"file":"PROGRESS.md","subpath":"#In progress"},
+{"id":"in-progress","type":"file","x":2000,"y":0,"width":320,"height":160,"file":"PROGRESS.md","subpath":"#Shipping"},
 {"id":"next-use","type":"text","x":2360,"y":0,"width":320,"height":160,"color":"6","text":"**Next:** use the canvas editor on real projects, and note what to improve."},
 {"id":"pr-tools","type":"link","x":1540,"y":200,"width":320,"height":160,"title":"Agent tools pull request","url":"https://github.com/forsvn-labs/horsemen/pull/32"},
 {"id":"shipped","type":"file","x":0,"y":200,"width":320,"height":160,"file":"PROGRESS.md","subpath":"#Shipped"},
@@ -14,7 +14,7 @@
 {"id":"slice-2b","type":"text","x":720,"y":0,"width":320,"height":160,"color":"4","text":"**Slice 2b: players and tables.** Video and document players that load on click, and CSV tables."},
 {"id":"slice-3","type":"text","x":720,"y":200,"width":320,"height":160,"color":"4","text":"**Slice 3: agent tools.** A local MCP server with `read` and `canvas_edit`, and a short hook pointer."},
 {"id":"slice-4","type":"text","x":1080,"y":0,"width":320,"height":360,"color":"4","text":"**Slice 4: edit in the browser.** Each save is one commit by the person who saves.\n\n- 4a: add, move, connect, and remove cards.\n- 4b: drop or paste images, tables, and links.\n- 4c: a protected branch saves to `horsemen/canvas` with a pull request link."},
-{"id":"why","type":"file","x":0,"y":0,"width":320,"height":160,"file":"VISION.md","subpath":"#The world we are building"}
+{"id":"why","type":"file","x":0,"y":0,"width":320,"height":160,"file":"VISION.md","subpath":"#Problem"}
 ],
 "edges":[
 {"id":"e-1-2a","fromNode":"slice-1","toNode":"slice-2a","label":"then"},

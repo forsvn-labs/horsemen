@@ -85,10 +85,7 @@ browser ──/gh/* (CSRF token + encrypted cookie)──▶ Worker ──user t
   commit, and push. A canvas file that an agent writes by hand shows after
   the push, at the next check of the branch. A file that is not valid shows
   a message and the generated canvas of the record.
-  The viewer shows the default branch, so unpushed edits do not appear. The
-  Horsemen Stop hook reminds the agent when a record it changed has not
-  reached the remote default branch (see the Publish rule in
-  [hooks](../horsemen/references/hooks.md)).
+  The viewer shows the default branch, so unpushed edits do not appear.
 
 ## Canvas editing
 
