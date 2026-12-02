@@ -4,7 +4,7 @@
    Card text is a source excerpt only; nothing is inferred. */
 (function(root){
   const P=typeof module!=='undefined'&&module.exports?require('./previews.js'):root.HorsemenPreview;
-  const TITLES={vision:'Vision',usage:'Usage',progress:'Progress',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design'};
+  const TITLES={vision:'Vision',progress:'Progress',usage:'Usage',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design'};
   /* The ID rule of the canvas file format: a section card is "s-" plus the heading slug. */
   const NODE_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
   const CARD={width:320,height:196},PITCH={x:360,y:248},COLUMNS=3,SLUG_MAX=56;

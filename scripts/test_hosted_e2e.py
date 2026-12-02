@@ -39,8 +39,8 @@ root = Path(__file__).resolve().parents[1]
 SOURCES = {
     'VISION.md': '# Vision\n## Why we exist\nHelp small teams keep decisions close to their work.\n## Who we build for\nIndependent builders.',
     'PROGRESS.md': '# Progress\nNext action: Invite three operators to the pilot.\n## Shipped\n- Search is available to the pilot group.',
-    'BRAIN.md': '# Brain\n## Providers\n- [Research notebook](docs/research.md): interviews.',
-    'STRUCTURE.md': '# Structure\n## Map\n```text\napp/ — workspace\n```',
+    'USAGE.md': '# Usage\n## Features\n- [Research notebook](docs/research.md): interviews.',
+    'ANATOMY.md': '# Anatomy\n## Map\n```text\napp/ — workspace\n```',
     'docs/research.md': ('# Research notebook\nOperators need a clear next step.\n## Flow\n```mermaid\nflowchart LR\n  Operator --> Notebook[Research notebook]\n  Notebook --> Decision\n```\n'
                          '## Interviews\n```mermaid\npie title Interviews\n  "Operators" : 6\n  "Builders" : 4\n```\n## Draft\n```mermaid\nflowchart LR\n  A[Open --> B\n```\n'
                          '## Screens\n![Pilot board](img/board.png) ![Pilot logo](img/logo.svg)\n\n![Old screen](img/missing.png)'),
@@ -207,7 +207,7 @@ try:
     assert value("!!document.querySelector('#sign-out') && document.querySelector('#choose-repos').href.includes('/apps/horsemen-fictional/installations/new')")
     assert value("document.querySelector('[data-artifact=progress]').innerText.includes('Invite three operators')")
     browser('screenshot', str(args.output / '02-project.png'))
-    browser('click', '[data-artifact="brain"]')
+    browser('click', '[data-artifact="usage"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek').innerText.includes('Research notebook')")
     # Diagrams and images in a linked document: Mermaid comes from /vendor through the Worker, images through the proxy.
     browser('click', '.mode-bar [data-peek-mode="overview"]')
@@ -235,7 +235,7 @@ try:
     # Canvases: the rail lists Home and each record; a record opens as a canvas of its sections, and the address names the place.
     place = "JSON.stringify(location.pathname + location.search)"
     shown = "JSON.stringify([canvasKey, [...selected], document.querySelector('#peek').open])"
-    assert value("JSON.stringify([...document.querySelectorAll('#canvases [data-canvas]')].map(b => b.dataset.canvas))") == ['home', 'vision', 'progress', 'brain', 'structure'], 'the rail lists Home and the records that are found'
+    assert value("JSON.stringify([...document.querySelectorAll('#canvases [data-canvas]')].map(b => b.dataset.canvas))") == ['home', 'vision', 'progress', 'usage', 'structure'], 'the rail lists Home and the records that are found'
     assert value("JSON.stringify([document.querySelector('#workspace-name').textContent, document.querySelector('#connect-repo').href.includes('/apps/horsemen-fictional/installations/new')])") == ['alpha', True], 'the switcher names the project and leads to the page that adds a repository'
     browser('focus', '[data-canvas="progress"]'); browser('press', 'Enter')
     until("document.querySelector('#project-name').textContent === 'Progress' && document.querySelectorAll('.section-card').length === 1")
@@ -265,7 +265,7 @@ try:
         browser('eval', f'document.querySelector(\'[data-canvas="{name}"]\').scrollIntoView({{block:"center"}})'); browser('click', f'[data-canvas="{name}"]')
     world['canvases'] = {'pilot': PILOT}; world['rev'] = 'c' * 40
     until("document.querySelector('[data-canvas=pilot]') && document.body.dataset.state === 'ready'", 30)
-    assert value(rail) == ['home', 'vision', 'progress', 'brain', 'structure', 'pilot'], 'after the push the rail lists the new board'
+    assert value(rail) == ['home', 'vision', 'progress', 'usage', 'structure', 'pilot'], 'after the push the rail lists the new board'
     open_canvas('pilot')
     assert value(place) == '/example/alpha?canvas=pilot', 'the address names the board'
     assert value("JSON.stringify([document.querySelector('#project-name').textContent, document.querySelector('#project-description').textContent.startsWith('2 elements from pilot.canvas · example/alpha'), document.querySelector('#canvas-notice').hidden])") == ['Pilot', True, True]
@@ -279,7 +279,7 @@ try:
     # A second push adds a file for the Structure record, more boards, a file that is not valid, and a file of 2 MiB.
     world['canvases'] = {**CANVASES, 'pilot': PILOT}; world['heavy'] = True; world['rev'] = 'd' * 40
     until("document.querySelector('[data-canvas=review]') && document.body.dataset.state === 'ready' && canvasKey === 'pilot'", 30)
-    assert value(rail) == ['home', 'vision', 'progress', 'brain', 'structure', *sorted([*BOARDS, 'pilot'])], 'the rail lists the boards in name order; home.canvas is not a board'
+    assert value(rail) == ['home', 'vision', 'progress', 'usage', 'structure', *sorted([*BOARDS, 'pilot'])], 'the rail lists the boards in name order; home.canvas is not a board'
     assert value(place) == '/example/alpha?canvas=pilot&node=s-shipped', 'a live update keeps the board and the selected element'
     assert world['heavy_reads'] == 0, 'the 2 MiB file is refused by its listed size; its content is never requested'
     watch_csp(); open_canvas('structure')
@@ -295,13 +295,13 @@ try:
     until("document.querySelector('#peek').open && document.querySelector('#peek-content').innerText.includes('Operators need a clear next step.')", 20)
     browser('press', 'Escape'); until("!document.querySelector('#peek').open")
     # A file that is not valid: a message and the generated canvas of the record.
-    open_canvas('brain')
-    assert value("JSON.stringify([document.querySelector('#canvas-notice').hidden, document.querySelector('#canvas-notice p').textContent, document.querySelector('#canvas-notice a').href, [...document.querySelectorAll('.canvas-node')].map(e => e.dataset.node), !!document.querySelector('[data-canvas=brain] .canvas-fault')])") == [False, 'brain.canvas is not a valid canvas file: file is not valid JSON. The canvas shows the sections of the record.', 'https://github.com/example/alpha/blob/' + 'd' * 40 + '/.horsemen/canvas/brain.canvas', ['s-providers'], True], 'a file that is not valid shows a message and the generated canvas'
+    open_canvas('usage')
+    assert value("JSON.stringify([document.querySelector('#canvas-notice').hidden, document.querySelector('#canvas-notice p').textContent, document.querySelector('#canvas-notice a').href, [...document.querySelectorAll('.canvas-node')].map(e => e.dataset.node), !!document.querySelector('[data-canvas=usage] .canvas-fault')])") == [False, 'usage.canvas is not a valid canvas file: file is not valid JSON. The canvas shows the sections of the record.', 'https://github.com/example/alpha/blob/' + 'd' * 40 + '/.horsemen/canvas/usage.canvas', ['s-features'], True], 'a file that is not valid shows a message and the generated canvas'
     browser('screenshot', str(args.output / '03d-canvas-file-invalid.png'))
     # A push repairs the file; the open canvas shows its element and the message goes.
-    world['canvases'] = {**world['canvases'], 'brain': canvas([node('note-fixed', 'text', 400, 0, 320, 140, text='The file is valid now.')])}; world['rev'] = 'e' * 40
-    until("document.querySelector('[data-node=note-fixed]') && document.querySelector('#canvas-notice').hidden && canvasKey === 'brain'", 30)
-    assert value("JSON.stringify([[...document.querySelectorAll('.canvas-node')].map(e => e.dataset.node).sort(), !!document.querySelector('[data-canvas=brain] .canvas-fault')])") == [['note-fixed', 's-providers'], False], 'after the repair the note shows beside the generated section card'
+    world['canvases'] = {**world['canvases'], 'usage': canvas([node('note-fixed', 'text', 400, 0, 320, 140, text='The file is valid now.')])}; world['rev'] = 'e' * 40
+    until("document.querySelector('[data-node=note-fixed]') && document.querySelector('#canvas-notice').hidden && canvasKey === 'usage'", 30)
+    assert value("JSON.stringify([[...document.querySelectorAll('.canvas-node')].map(e => e.dataset.node).sort(), !!document.querySelector('[data-canvas=usage] .canvas-fault')])") == [['note-fixed', 's-features'], False], 'after the repair the note shows beside the generated section card'
     # Hostile elements and limits.
     watch_csp(); open_canvas('review')
     assert value("JSON.stringify([document.querySelector('#canvas-notice p').textContent, [...document.querySelectorAll('.canvas-node')].map(e => e.dataset.node).sort(), document.querySelectorAll('#map script, #map [onerror], a[href^=\"javascript\" i]').length, [...document.querySelectorAll('.canvas-node')].some(e => /url\\(|background:/.test(e.getAttribute('style'))), window.pwned ?? null, window.__csp])") == ['review.canvas has 3 elements that do not show. First fault: node evil: url must be an http or https address of 2,048 characters or less.', ['label', 'ok', 'quoted'], 0, False, None, []], 'a script address, CSS in a colour, and a path with ".." do not show; script text is text'
@@ -360,11 +360,11 @@ try:
     browser('screenshot', str(args.output / '04-signed-out.png'))
 
     # Share links: a signed-out visitor signs in and lands on the shared record.
-    browser('open', origin + '/example/alpha?record=brain')
+    browser('open', origin + '/example/alpha?record=usage')
     assert value("document.body.innerText.includes('Sign in to open example/alpha')"), 'the sign-in page names the shared project'
     browser('click', 'a.btn')
     until("document.querySelector('#peek').open && document.querySelector('#peek').innerText.includes('Research notebook')", 20)
-    assert value("location.pathname + location.search === '/example/alpha?record=brain'"), 'the shared link survives sign-in'
+    assert value("location.pathname + location.search === '/example/alpha?record=usage'"), 'the shared link survives sign-in'
     assert value("!!document.querySelector('#share-record') && !!document.querySelector('#share-link')"), 'copy link buttons exist'
     browser('click', '#share-record')
     until("['Link copied','Copy failed'].some(t => document.querySelector('#toast').textContent.includes(t))", 5)

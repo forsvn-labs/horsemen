@@ -42,7 +42,7 @@ sys.path.insert(0, str(root / 'scripts'))
 SOURCES = {
     'VISION.md': '# Vision\n## Why we exist\nHelp small teams keep decisions close to their work.\n',
     'PROGRESS.md': '# Progress\nNext action: Invite three operators to the pilot.\n## Shipped\n- Search is available to the pilot group.\n## Up next\n- Invite three operators.\n',
-    'BRAIN.md': '# Brain\n## Providers\n- Research notebook.\n',
+    'USAGE.md': '# Usage\n## Features\n- Research notebook.\n',
 }
 CANVAS = '.horsemen/canvas/progress.canvas'
 SIDE = 'horsemen/canvas'
