@@ -1,4 +1,7 @@
-"""Distribution failures: missing resources, drift, leaked files, and overwrites."""
+"""Distribution failures: missing resources, drift, leaked files, overwrites, and a skill that grows.
+
+The skill is instructions only: no Python, no hooks. The CLI ships separately as a wheel.
+"""
 import hashlib
 import importlib.util
 import json
@@ -24,50 +27,55 @@ class Distribution(unittest.TestCase):
         self.source = self.root / "source"
         shutil.copytree(ROOT / "horsemen", self.source / "horsemen")
         shutil.copy2(ROOT / "LICENSE", self.source / "LICENSE")
+        (self.source / "horsemen_core").mkdir()
+        shutil.copy2(ROOT / "horsemen_core/__init__.py", self.source / "horsemen_core/__init__.py")
         self.output = self.root / "artifacts"
 
     def test_project_paths_work_in_a_renamed_checkout(self):
         source = self.root / "renamed-checkout"
-        shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
-        result = subprocess.run(
-            [sys.executable, "-B", str(source / "horsemen/scripts/horsemen.py"),
-             "check", str(source), "--json"], capture_output=True, text=True,
-        )
-        report = json.loads(result.stdout)
+        shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
+        result = subprocess.run([sys.executable, "-B", "-m", "horsemen_core", "check", str(source), "--json"],
+                                cwd=source, capture_output=True, text=True)
+        report = json.loads(result.stdout)["report"]
         self.assertEqual(report["errors"], [])
         self.assertEqual(result.returncode, 0)
+        shell = subprocess.run(["sh", str(source / "horsemen/scripts/check.sh"), str(source)], capture_output=True, text=True)
+        self.assertEqual(shell.returncode, 0, shell.stdout)
 
     def test_archive_is_complete_and_reproducible(self):
         archive = distribution.build_skill(self.source, self.output)
         other = distribution.build_skill(self.source, self.root / "other")
         self.assertEqual(archive.read_bytes(), other.read_bytes())
         with zipfile.ZipFile(archive) as package:
+            names = set(package.namelist())
             for path in (self.source / "horsemen").rglob("*"):
-                if path.is_file() and "__pycache__" not in path.parts:
+                if path.is_file():
                     self.assertEqual(package.read(str(path.relative_to(self.source))), path.read_bytes())
-            self.assertIn("horsemen/scripts/horsemen_core/legacy.py", package.namelist())
-            self.assertIn("horsemen/references/templates.md", package.namelist())
-            for name in ("scripts/horsemen_core/canvas.py", "scripts/horsemen_core/agent_tools.py",
-                         "scripts/horsemen_core/mcp.py", "scripts/test_canvas_cli.py", "references/canvas.md"):
-                self.assertIn("horsemen/" + name, package.namelist())
+            self.assertEqual(names, {"horsemen/" + name for name in distribution.REQUIRED} | {"horsemen/LICENSE"})
             self.assertEqual(package.read("horsemen/LICENSE"), (ROOT / "LICENSE").read_bytes())
         receipt = json.loads((self.output / "skill-manifest.json").read_text())
         self.assertEqual(receipt["version"], distribution.version(self.source))
         self.assertEqual(receipt["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
 
-    def test_packaged_skill_routes_writes_to_a_self_contained_editing_pass(self):
-        archive = distribution.build_skill(self.source, self.output)
-        with zipfile.ZipFile(archive) as package:
-            entry = package.read("horsemen/SKILL.md").decode()
-            guidance = package.read("horsemen/references/sync.md").decode()
-            templates = package.read("horsemen/references/templates.md").decode()
-        self.assertIn("## Before every prose write", entry)
-        self.assertIn("references/sync.md#pre-save-edit", entry)
-        self.assertIn("no-ai-slop", entry)
-        self.assertIn("## Pre-save edit", guidance)
-        self.assertIn("If the skill is unavailable", guidance)
-        self.assertIn("changed prose", guidance)
-        self.assertIn("sync.md#pre-save-edit", templates)
+    def test_skill_stays_small_and_has_no_hooks_or_code(self):
+        skill = ROOT / "horsemen/SKILL.md"
+        self.assertLess(skill.stat().st_size, distribution.MAX_SKILL_BYTES)
+        text = "\n".join(p.read_text() for p in (ROOT / "horsemen").rglob("*.md"))
+        for word in ("SessionStart", "Stop hook", "hooks install", "hook stop"):
+            self.assertNotIn(word, text)
+        self.assertFalse(list((ROOT / "horsemen").rglob("*.py")))
+
+    def test_oversized_skill_fails_before_output(self):
+        (self.source / "horsemen/SKILL.md").write_text("x" * (distribution.MAX_SKILL_BYTES + 1))
+        with self.assertRaises(ValueError):
+            distribution.build_skill(self.source, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_python_in_the_skill_fails_before_output(self):
+        (self.source / "horsemen/scripts/helper.py").write_text("print('no')\n")
+        with self.assertRaises(ValueError):
+            distribution.build_skill(self.source, self.output)
+        self.assertFalse(self.output.exists())
 
     def test_symlinks_fail_before_output(self):
         target = self.source / "horsemen/private.md"
@@ -82,58 +90,22 @@ class Distribution(unittest.TestCase):
             distribution.build_skill(self.source, self.output)
         self.assertFalse(self.output.exists())
 
-    def test_local_install_metadata_is_not_distributed(self):
-        metadata = self.source / "horsemen/scripts/horsemen.egg-info"
-        metadata.mkdir()
-        (metadata / "PKG-INFO").write_text("Generated by a local pip install")
-        archive = distribution.build_skill(self.source, self.output)
-        with zipfile.ZipFile(archive) as package:
-            self.assertFalse(any(".egg-info" in name for name in package.namelist()))
-
-    def test_missing_hook_dependency_fails_before_output(self):
-        (self.source / "horsemen/scripts/horsemen_core/legacy.py").unlink()
+    def test_missing_reference_fails_before_output(self):
+        (self.source / "horsemen/references/migrate.md").unlink()
         with self.assertRaises(ValueError):
             distribution.build_skill(self.source, self.output)
         self.assertFalse(self.output.exists())
 
-    def test_missing_canvas_module_fails_before_output(self):
-        for name in ("canvas.py", "agent_tools.py", "mcp.py"):
-            source = self.root / ("source-" + name)
-            shutil.copytree(self.source, source)
-            (source / "horsemen/scripts/horsemen_core" / name).unlink()
-            with self.assertRaises(ValueError):
-                distribution.build_skill(source, self.root / ("out-" + name))
-            self.assertFalse((self.root / ("out-" + name)).exists())
-
-    def test_packaged_skill_explains_canvases(self):
-        archive = distribution.build_skill(self.source, self.output)
-        with zipfile.ZipFile(archive) as package:
-            entry = package.read("horsemen/SKILL.md").decode()
-            guide = package.read("horsemen/references/canvas.md").decode()
-        self.assertIn("## Canvases", entry)
-        self.assertIn("references/canvas.md", entry)
-        for words in ("canvas_edit", "horsemen.py show", "horsemen.py canvas apply", "horsemen.py mcp install", ".horsemen/canvas/"):
-            self.assertIn(words, guide)
-
-    def test_packaged_skill_serves_the_tools_without_the_wheel(self):
+    def test_check_script_runs_from_the_unpacked_skill(self):
         archive = distribution.build_skill(self.source, self.output)
         unpacked = self.root / "unpacked"
         with zipfile.ZipFile(archive) as package:
             package.extractall(unpacked)
         project = self.root / "project"
-        shutil.copytree(ROOT / "tests/fixtures/canvas/workspace", project)
-        requests = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}}},
-                    {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-                    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "read", "arguments": {"target": "progress.canvas"}}}]
-        result = subprocess.run([sys.executable, "-B", str(unpacked / "horsemen/scripts/horsemen.py"), "mcp"], cwd=project,
-                                input="".join(json.dumps(r) + "\n" for r in requests), capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        replies = [json.loads(line) for line in result.stdout.splitlines()]
-        self.assertEqual([tool["name"] for tool in replies[1]["result"]["tools"]], ["read", "canvas_edit"])
-        self.assertIn("11 nodes 7 edges", replies[2]["result"]["content"][0]["text"])
-        check = subprocess.run([sys.executable, "-B", str(unpacked / "horsemen/scripts/horsemen_core/legacy.py"), "check", str(project), "--json"],
-                               capture_output=True, text=True, timeout=60)
-        self.assertFalse(any(item["code"].startswith("canvas") for item in json.loads(check.stdout)["errors"]), check.stdout)
+        project.mkdir()
+        result = subprocess.run(["sh", str(unpacked / "horsemen/scripts/check.sh"), str(project)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing  USAGE.md", result.stdout)
 
     def test_existing_output_is_preserved(self):
         archive = distribution.build_skill(self.source, self.output)
@@ -149,11 +121,11 @@ class Distribution(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_executable_mode_is_preserved(self):
-        script = self.source / "horsemen/scripts/horsemen.py"
+        script = self.source / "horsemen/scripts/check.sh"
         script.chmod(0o755)
         archive = distribution.build_skill(self.source, self.output)
         with zipfile.ZipFile(archive) as package:
-            mode = package.getinfo("horsemen/scripts/horsemen.py").external_attr >> 16
+            mode = package.getinfo("horsemen/scripts/check.sh").external_attr >> 16
             self.assertEqual(mode & 0o777, 0o755)
 
     def test_output_cannot_be_inside_source(self):

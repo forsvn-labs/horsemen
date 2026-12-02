@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "horsemen/scripts"))
+sys.path.insert(0, str(ROOT))
 from horsemen_core import canvas  # noqa: E402
 
 HOSTS = ("claude", "codex")
@@ -139,7 +139,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--output", required=True, type=Path, help="New output directory outside the checkout")
     parser.add_argument("--host", choices=HOSTS, help="One host only (default: both)")
-    parser.add_argument("--script", type=Path, default=ROOT / "horsemen/scripts/horsemen.py", help="The horsemen.py that starts the server")
+    parser.add_argument("--script", type=Path, default=ROOT / "horsemen_core/__main__.py", help="The horsemen_core/__main__.py that starts the server")
     parser.add_argument("--timeout", type=int, default=300, help="Seconds for one session (default: 300)")
     args = parser.parse_args(argv)
     output = args.output.resolve()

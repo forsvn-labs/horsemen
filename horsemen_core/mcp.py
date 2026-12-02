@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, agent_tools, legacy
+from . import __version__, agent_tools, records
 
 SERVER = 'horsemen'
 PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
@@ -90,7 +90,7 @@ def call_tool(name, arguments, path=None):
     if missing:
         return f'{missing[0]} is required', True
     start = Path(path) if path else Path(os.getcwd())
-    root = legacy.find_root(start)[0] if start.is_dir() else None
+    root = records.find_root(start)[0] if start.is_dir() else None
     if root is None:
         text = agent_tools.NO_RECORDS.format('this folder or above it')
         return (text + agent_tools.NOT_WRITTEN if name == 'canvas_edit' else text), True
@@ -168,17 +168,23 @@ def serve(path=None, stdin=None, stdout=None):
 
 # ---------------------------------------------------------------- registration
 
-def server_command(script_path=None):
-    """The command that a host runs to start the server. Prefers the skill script, which needs no installed wheel."""
-    python = sys.executable if sys.executable and os.path.isabs(sys.executable) and sys.executable != '/usr/bin/python3' else legacy.find_python()
+def find_python():
+    """An absolute python3 that is not the macOS /usr/bin stub (which can open an install dialog)."""
+    if sys.executable and os.path.isabs(sys.executable) and sys.executable != '/usr/bin/python3':
+        return sys.executable
+    for candidate in (shutil.which('python3'), '/opt/homebrew/bin/python3', '/usr/local/bin/python3'):
+        if candidate and candidate != '/usr/bin/python3' and os.access(candidate, os.X_OK):
+            return candidate
+    return '/usr/bin/python3' if sys.platform != 'darwin' else ''
+
+
+def server_command():
+    """The command that a host runs to start the server: this package's __main__.py by path.
+    It works from a source checkout and from an installed wheel, with no PYTHONPATH."""
+    python = find_python()
     if not python:
         raise ValueError('No python3 found for the server command.')
-    script = Path(script_path).expanduser().resolve() if script_path else Path(__file__).resolve().parent.parent / 'horsemen.py'
-    if script_path and not script.is_file():
-        raise ValueError(f'Script not found: {script}. Install the skill first or pass --script-path.')
-    if script.is_file():
-        return [python, str(script), 'mcp']
-    return [python, '-m', 'horsemen_core', 'mcp']
+    return [python, str(Path(__file__).resolve().parent / '__main__.py'), 'mcp']
 
 
 def _host(executable, *args):
@@ -189,9 +195,9 @@ def _host(executable, *args):
     return done.returncode, (done.stderr or done.stdout).strip()
 
 
-def install(hosts, scope, dry_run, script_path=None):
+def install(hosts, scope, dry_run):
     """Register the server through each host's own command. This function edits no host file."""
-    command = server_command(script_path)
+    command = server_command()
     registered = failed = 0
     for host in hosts:
         add = ['mcp', 'add'] + (['--scope', scope] if host == 'claude' else []) + [SERVER, '--'] + command
@@ -245,7 +251,6 @@ def cli(argv):
     parser.add_argument('--path', help='Project directory for the server (default: the folder where the host starts it)')
     parser.add_argument('--host', choices=HOSTS, help='One host only (default: Claude Code and Codex)')
     parser.add_argument('--scope', choices=('user', 'project', 'local'), default='user', help='Claude Code scope for install (default: user)')
-    parser.add_argument('--script-path', help='The horsemen.py of the installed skill (default: the script next to this module)')
     parser.add_argument('--dry-run', action='store_true', help='Print the host commands; run nothing')
     args = parser.parse_args(argv)
     hosts = (args.host,) if args.host else HOSTS
@@ -253,7 +258,7 @@ def cli(argv):
         return serve(args.path)
     try:
         if args.action == 'install':
-            return install(hosts, args.scope, args.dry_run, args.script_path)
+            return install(hosts, args.scope, args.dry_run)
         return status(hosts)
     except ValueError as error:
         print(str(error), file=sys.stderr)

@@ -20,7 +20,7 @@ from horsemen_core.gui_links import canvas_links
 CSV = b'week,guests\n1,12\n2,19\n'
 TSV = b'stop\tminutes\nHarbour\t12\n'
 LFS = b'version https://git-lfs.github.com/spec/v1\noid sha256:' + b'a' * 64 + b'\nsize 4000000\n'
-RECORD = ('# Brain\n[Signups](data/signups.csv) [Stops](data/stops.TSV) [Budget](data/budget.xlsx) [Big](data/big.csv) '
+RECORD = ('# Usage\n[Signups](data/signups.csv) [Stops](data/stops.TSV) [Budget](data/budget.xlsx) [Big](data/big.csv) '
           '[Huge](data/huge.csv) [Latin](data/latin.csv) [Nul](data/nul.csv) [Lfs](data/lfs.csv) [Bom](data/bom.csv) '
           '[Gone](data/gone.csv) [Folder](data/folder.csv) ![Flow](img/flow.png) [Doc](docs/a.md) [Remote](https://example.com/x.csv) [Up](../../outside.csv)')
 
@@ -45,7 +45,7 @@ class TableFake(Fake):
 
 def loaded():
     f=TableFake();s=ScanState(GitHubReader(f));s.scan_sync();pid=s.snapshot()['projects'][0]['id']
-    links={l['title']:l for l in s.load_project(pid)['records']['brain']['connections']}
+    links={l['title']:l for l in s.load_project(pid)['records']['usage']['connections']}
     return f,s,pid,links
 
 class DecodeTests(unittest.TestCase):

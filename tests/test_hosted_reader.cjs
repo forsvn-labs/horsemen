@@ -46,7 +46,7 @@ for c in json.load(sys.stdin):
     else: out.append(discover_roots(c['entries']))
 print(json.dumps(out))`;
   return JSON.parse(execFileSync('python3', ['-B', '-c', code], {
-    input: JSON.stringify(cases), env: { ...process.env, PYTHONPATH: path.join(root, 'horsemen/scripts') },
+    input: JSON.stringify(cases), env: { ...process.env, PYTHONPATH: root },
   }));
 }
 

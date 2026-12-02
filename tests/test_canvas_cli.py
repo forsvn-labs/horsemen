@@ -5,9 +5,8 @@ Failure modes covered:
 - `canvas apply`: bad ops input, a refused edit that still writes, a dry run that writes, a stale `--base-rev`
 - `mcp`: the installed command does not start the server
 - `mcp install`: a host command that is not on PATH, a host that fails, a host file edited directly,
-  a server command that points at a missing script
+  a server command that does not start the server without PYTHONPATH
 - `mcp status`: a host without the server reported as ready
-- the legacy script (`horsemen.py`) must reach the same commands, and its old commands must not change
 """
 import json
 import os
@@ -19,13 +18,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from e2e import Env, healthy_project
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fixture_project import ROOT, Env, healthy_project  # noqa: E402
 
-SCRIPTS = Path(__file__).resolve().parent
 INSTALLED = os.environ.get('HORSEMEN_CLI')
 CANVAS = ('{\n"horsemen":{"version":1},\n"nodes":[\n'
           '{"id":"note-plan","type":"text","x":0,"y":0,"width":320,"height":140,"text":"Ask two testers about export."},\n'
-          '{"id":"s-up-next","type":"file","x":400,"y":0,"width":320,"height":200,"file":"PROGRESS.md","subpath":"#Up next"}\n'
+          '{"id":"s-up-next","type":"file","x":400,"y":0,"width":320,"height":200,"file":"PROGRESS.md","subpath":"#Next"}\n'
           '],\n"edges":[\n{"id":"e-plan","fromNode":"note-plan","toNode":"s-up-next","label":"feeds"}\n]\n}\n')
 FAKE_HOST = '''#!/bin/sh
 printf '%s\\n' "$0 $*" >> "$HOST_LOG"
@@ -49,7 +48,7 @@ class CanvasCLI(unittest.TestCase):
 
     def run_cli(self, *args, cwd=None, stdin=None, env=None):
         command = [INSTALLED] if INSTALLED else [sys.executable, '-B', '-m', 'horsemen_core']
-        environment = dict(self.env.env, PYTHONPATH=str(SCRIPTS), PYTHONDONTWRITEBYTECODE='1', **(env or {}))
+        environment = dict(self.env.env, PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE='1', **(env or {}))
         if INSTALLED:
             environment.pop('PYTHONPATH', None)
         return subprocess.run(command + list(args), cwd=cwd or self.root, env=environment, text=True, capture_output=True, input=stdin, timeout=60)
@@ -65,19 +64,19 @@ class CanvasCLI(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('workspace tiny notes', p.stdout)
         self.assertIn('canvases: progress 2 nodes 1 edges', p.stdout)
-        self.assertIn('next: Hung finishes the editor.', p.stdout)
+        self.assertIn('next: ask two testers about export (owner).', p.stdout)
         self.assertLessEqual(len(p.stdout.rstrip('\n')), 800)
         p = self.run_cli('show', 'progress.canvas')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('note-plan note "Ask two testers about export." @0,0 320x140', p.stdout)
-        self.assertIn('s-up-next section PROGRESS.md#Up next @400,0 320x200', p.stdout)
-        p = self.run_cli('show', 'progress#Up next')
-        self.assertIn('**Export to PDF**', p.stdout)
+        self.assertIn('s-up-next section PROGRESS.md#Next @400,0 320x200', p.stdout)
+        p = self.run_cli('show', 'progress#Next')
+        self.assertIn('- Search.', p.stdout)
         p = self.run_cli('show', 'progress.canvas#note-plan', '--max-chars', '200')
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertLessEqual(len(p.stdout.rstrip('\n')), 200)
         p = self.run_cli('show', 'progress', '--path', str(self.root), cwd=self.base)
-        self.assertIn('## Up next', p.stdout)
+        self.assertIn('## Next', p.stdout)
 
     def test_show_from_a_subfolder_and_if_rev(self):
         p = self.run_cli('show', 'progress.canvas', cwd=self.root / 'src/app')
@@ -145,7 +144,7 @@ class CanvasCLI(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout)
         report = json.loads(p.stdout)['report']
         self.assertEqual([w['code'] for w in report['warnings']], ['canvas-not-canonical'])
-        self.canvas.write_text(CANVAS.replace('#Up next', '#Renamed'), encoding='utf-8')
+        self.canvas.write_text(CANVAS.replace('#Next', '#Renamed'), encoding='utf-8')
         p = self.run_cli('check', str(self.root), '--json')
         self.assertEqual(p.returncode, 1)
         self.assertEqual([e['code'] for e in json.loads(p.stdout)['report']['errors']], ['canvas-dangling-ref'])
@@ -169,7 +168,7 @@ class CanvasCLI(unittest.TestCase):
         return [json.loads(line) for line in p.stdout.splitlines()]
 
     def test_mcp_serves_over_stdio(self):
-        command = [INSTALLED, 'mcp'] if INSTALLED else [sys.executable, '-B', str(SCRIPTS / 'horsemen.py'), 'mcp']
+        command = [INSTALLED, 'mcp'] if INSTALLED else [sys.executable, '-B', str(ROOT / 'horsemen_core/__main__.py'), 'mcp']
         replies = self.serve(command)
         self.assertEqual([r['id'] for r in replies], [1, 2, 3])
         self.assertEqual([t['name'] for t in replies[1]['result']['tools']], ['read', 'canvas_edit'])
@@ -194,18 +193,18 @@ class CanvasCLI(unittest.TestCase):
 
     def test_mcp_install_uses_the_host_commands(self):
         env = self.hosts('claude', 'codex')
-        script = SCRIPTS / 'horsemen.py'
-        p = self.run_cli('mcp', 'install', '--script-path', str(script), env=env)
+        p = self.run_cli('mcp', 'install', env=env)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         calls = self.log()
         claude = next(line for line in calls if '/claude mcp add' in line)
         codex = next(line for line in calls if '/codex mcp add' in line)
-        self.assertRegex(claude, r'/claude mcp add --scope user horsemen -- \S+ ' + re.escape(str(script)) + ' mcp$')
-        self.assertRegex(codex, r'/codex mcp add horsemen -- \S+ ' + re.escape(str(script)) + ' mcp$')
+        self.assertRegex(claude, r'/claude mcp add --scope user horsemen -- \S+ \S+/horsemen_core/__main__\.py mcp$')
+        self.assertRegex(codex, r'/codex mcp add horsemen -- \S+ \S+/horsemen_core/__main__\.py mcp$')
         self.assertEqual(list((self.base / 'home').iterdir()), [], 'install must not write host files itself')
-        python = claude.split(' -- ')[1].split(' ')[0]
+        python, script = claude.split(' -- ')[1].split(' ')[:2]
         self.assertTrue(os.path.isabs(python))
-        replies = self.serve([python, '-B', str(script), 'mcp'])
+        # The host starts the server with no PYTHONPATH.
+        replies = self.serve([python, '-B', script, 'mcp'])
         self.assertEqual(replies[0]['result']['serverInfo']['name'], 'horsemen')
         p = self.run_cli('mcp', 'status', env=env)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -214,13 +213,12 @@ class CanvasCLI(unittest.TestCase):
 
     def test_mcp_install_options(self):
         env = self.hosts('claude', 'codex')
-        script = SCRIPTS / 'horsemen.py'
-        p = self.run_cli('mcp', 'install', '--host', 'claude', '--scope', 'project', '--script-path', str(script), env=env)
+        p = self.run_cli('mcp', 'install', '--host', 'claude', '--scope', 'project', env=env)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(len([line for line in self.log() if ' mcp add ' in line]), 1)
         self.assertIn('--scope project', self.log()[-1])
         before = len(self.log())
-        p = self.run_cli('mcp', 'install', '--dry-run', '--script-path', str(script), env=env)
+        p = self.run_cli('mcp', 'install', '--dry-run', env=env)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('claude mcp add --scope user horsemen --', p.stdout)
         self.assertIn('codex mcp add horsemen --', p.stdout)
@@ -228,15 +226,12 @@ class CanvasCLI(unittest.TestCase):
 
     def test_mcp_install_failures(self):
         env = self.hosts()
-        p = self.run_cli('mcp', 'install', '--script-path', str(SCRIPTS / 'horsemen.py'), env=env)
+        p = self.run_cli('mcp', 'install', env=env)
         self.assertEqual(p.returncode, 1)
         self.assertIn('claude: not found on PATH', p.stdout + p.stderr)
         self.assertIn('codex: not found on PATH', p.stdout + p.stderr)
         env = self.hosts('claude')
-        p = self.run_cli('mcp', 'install', '--script-path', str(self.base / 'missing/horsemen.py'), env=env)
-        self.assertEqual(p.returncode, 2)
-        self.assertEqual(self.log(), [])
-        p = self.run_cli('mcp', 'install', '--host', 'claude', '--script-path', str(SCRIPTS / 'horsemen.py'), env=dict(env, HOST_FAIL='1'))
+        p = self.run_cli('mcp', 'install', '--host', 'claude', env=dict(env, HOST_FAIL='1'))
         self.assertEqual(p.returncode, 1)
         self.assertIn('claude: failed', p.stdout + p.stderr)
 
@@ -247,27 +242,6 @@ class CanvasCLI(unittest.TestCase):
         self.assertIn('claude: not registered', p.stdout)
         self.assertIn('codex: not found on PATH', p.stdout)
         self.assertFalse(any(' mcp add ' in line for line in self.log()))
-
-    # ---- legacy script
-    @unittest.skipIf(INSTALLED, 'the legacy script is part of the skill, not the wheel')
-    def test_legacy_script_reaches_the_same_commands(self):
-        def legacy(*args, stdin=None):
-            return subprocess.run([sys.executable, '-B', str(SCRIPTS / 'horsemen.py'), *args], cwd=self.root, env=self.env.env,
-                                  text=True, capture_output=True, input=stdin, timeout=60)
-        p = legacy('show', 'progress.canvas')
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(p.stdout, self.run_cli('show', 'progress.canvas').stdout)
-        p = legacy('canvas', 'apply', 'progress', '--ops', '-', stdin=json.dumps([{'op': 'remove', 'id': 'e-plan'}]))
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertNotIn('"id":"e-plan"', self.canvas.read_text(encoding='utf-8'))
-        p = legacy('mcp', 'install', '--dry-run', '--script-path', str(SCRIPTS / 'horsemen.py'))
-        self.assertIn('mcp add', p.stdout)
-        # Old commands keep their results.
-        p = legacy('nonsense')
-        self.assertEqual(p.returncode, 2)
-        self.assertIn('horsemen.py check', p.stdout)
-        p = legacy('check', str(self.root), '--json')
-        self.assertEqual(json.loads(p.stdout)['errors'], [])
 
 
 if __name__ == '__main__':

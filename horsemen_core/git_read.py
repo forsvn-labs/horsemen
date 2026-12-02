@@ -1,8 +1,8 @@
 """Disable configured executable helpers for standalone local Git inspection."""
 import re
-from . import legacy
+from . import records
 
-_run = legacy.git
+_run = records.git
 _BASE = ('-c','core.fsmonitor=false','-c','core.hooksPath=/dev/null')
 
 

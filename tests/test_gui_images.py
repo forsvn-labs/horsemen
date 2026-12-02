@@ -22,7 +22,7 @@ SVG = b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="4"
 JPG = b'\xff\xd8\xff\xe0' + b'\x00' * 16
 GIF = b'GIF89a' + b'\x00' * 10
 WEBP = b'RIFF\x10\x00\x00\x00WEBPVP8 ' + b'\x00' * 8
-RECORD = ('# Brain\n![Flow](img/flow.png) ![Logo](img/logo.svg) ![Photo](img/photo.jpg) ![Big](img/big.png) '
+RECORD = ('# Usage\n![Flow](img/flow.png) ![Logo](img/logo.svg) ![Photo](img/photo.jpg) ![Big](img/big.png) '
           '![Huge](img/huge.png) ![Fake](img/fake.png) ![Gone](img/gone.png) ![Folder](img/folder.png) '
           '![Report](docs/report.pdf) [Doc](docs/a.md) ![Remote](https://example.com/x.png) ![Up](../../outside.png)')
 
@@ -48,7 +48,7 @@ class ImageFake(Fake):
 
 def loaded():
     f=ImageFake();s=ScanState(GitHubReader(f));s.scan_sync();pid=s.snapshot()['projects'][0]['id']
-    links={l['title']:l for l in s.load_project(pid)['records']['brain']['connections']}
+    links={l['title']:l for l in s.load_project(pid)['records']['usage']['connections']}
     return f,s,pid,links
 
 class DecodeTests(unittest.TestCase):
@@ -69,7 +69,7 @@ class DecodeTests(unittest.TestCase):
 
 class StateTests(unittest.TestCase):
     def test_links_classify_images_and_drop_traversal(self):
-        links=connections(RECORD,'BRAIN.md','example/alpha','a'*40)
+        links=connections(RECORD,'USAGE.md','example/alpha','a'*40)
         kinds={l['title']:l['kind'] for l in links}
         self.assertEqual(kinds['Flow'],'attachment');self.assertEqual(kinds['Remote'],'external');self.assertNotIn('Up',kinds)
     def test_only_registered_repository_images_load_at_the_pinned_revision(self):

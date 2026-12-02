@@ -4,8 +4,7 @@ A canvas is a JSON Canvas 1.0 file with the Horsemen profile, in
 `.horsemen/canvas/<name>.canvas`. The JavaScript reader follows the same rules;
 `tests/fixtures/canvas/` in the source repository holds the shared cases.
 
-Standard library only, and no import from this package: the legacy script and
-the hooks load this module on their own.
+Standard library only, and no import from this package.
 """
 import copy
 import hashlib
@@ -40,8 +39,8 @@ MEDIA_TOO_LARGE = 'canvas-media-too-large'
 NAME = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 COLOR = re.compile(r'[1-6]|#[0-9A-Fa-f]{6}')
-RECORDS = {'vision': 'VISION.md', 'progress': 'PROGRESS.md', 'brain': 'BRAIN.md', 'structure': 'ANATOMY.md',
-           'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'design-doc': 'DESIGN.md', 'techstack': 'TECHSTACK.md'}
+RECORDS = {'vision': 'VISION.md', 'usage': 'USAGE.md', 'progress': 'PROGRESS.md', 'structure': 'ANATOMY.md',
+           'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'design-doc': 'DESIGN.md'}
 MEDIA = {'.png': 'PNG', '.jpg': 'JPEG', '.jpeg': 'JPEG', '.gif': 'GIF', '.webp': 'WebP', '.svg': 'SVG',
          '.csv': 'CSV', '.tsv': 'TSV', '.xlsx': 'XLSX'}
 IMAGES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg')

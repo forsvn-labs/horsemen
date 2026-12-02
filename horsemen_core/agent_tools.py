@@ -13,7 +13,7 @@ from collections import namedtuple
 from pathlib import Path
 from urllib.parse import urlencode
 
-from . import canvas, legacy
+from . import canvas, records
 
 INDEX_LIMIT = 800
 HEADINGS_LIMIT = 1200
@@ -24,7 +24,7 @@ LINE = 100
 RECORD_LIMIT = 2 * 1024 * 1024
 NOT_WRITTEN = '; nothing written'
 TARGETS = 'use "" (index), a record (progress), a section (progress#Shipped), a canvas (progress.canvas), or an element (progress.canvas#id)'
-NO_RECORDS = 'no Horsemen records (VISION, BRAIN, PROGRESS, ANATOMY) in {}. Ask the user before you set them up.'
+NO_RECORDS = 'no Horsemen records (VISION, USAGE, PROGRESS, ANATOMY) in {}. Ask the user before you set them up.'
 
 Reply = namedtuple('Reply', 'ok text code')  # code: 0 done, 1 refused, 2 input that cannot be used
 
@@ -52,7 +52,7 @@ def _refuse(message, code=1):
 
 
 def is_workspace(root):
-    return any((Path(root) / name).is_file() for name in legacy.MARKERS)
+    return any((Path(root) / name).is_file() for name in records.MARKERS)
 
 
 def _file_bytes(root, relative, limit):
@@ -77,22 +77,9 @@ def _file_bytes(root, relative, limit):
 
 
 def record_file(root, name):
-    """(file name, bytes) of a record, or (file name, None). Legacy STATUS.md stands in for a missing PROGRESS.md."""
+    """(file name, bytes) of a record, or (file name, None)."""
     filename = canvas.RECORDS[name]
-    data = _file_bytes(root, filename, RECORD_LIMIT)
-    if name == 'structure':
-        old = _file_bytes(root, legacy.LEGACY_ANATOMY, RECORD_LIMIT)
-        current_text = _markdown(data) if data is not None else None
-        old_text = _markdown(old) if old is not None else None
-        if legacy.anatomy_conflict(current_text, old_text):
-            raise ValueError('ANATOMY.md and STRUCTURE.md differ. Reconcile them before reading Anatomy.')
-        if legacy.anatomy_name(current_text, old_text) == legacy.LEGACY_ANATOMY:
-            return legacy.LEGACY_ANATOMY, old
-    if data is None and name == 'progress':
-        legacy_data = _file_bytes(root, legacy.LEGACY_PROGRESS, RECORD_LIMIT)
-        if legacy_data is not None:
-            return legacy.LEGACY_PROGRESS, legacy_data
-    return filename, data
+    return filename, _file_bytes(root, filename, RECORD_LIMIT)
 
 
 def _markdown(data):
@@ -132,19 +119,19 @@ def _wrap(prefix, items, separator):
 # ---------------------------------------------------------------- read
 
 def _git_state(root):
-    top = legacy.git_top(root)
+    top = records.git_top(root)
     if not top:
         return ''
-    branch = (legacy.git(root, 'rev-parse', '--abbrev-ref', 'HEAD') or '').strip()
-    head = (legacy.git(root, 'rev-parse', '--short=7', 'HEAD') or '').strip()
+    branch = (records.git(root, 'rev-parse', '--abbrev-ref', 'HEAD') or '').strip()
+    head = (records.git(root, 'rev-parse', '--short=7', 'HEAD') or '').strip()
     if not head:
         return ' @ ' + clip(branch or 'no commits', 40) if branch else ''
     text = f' @ {clip(branch, 40)} {head}'
-    ahead = (legacy.git(root, 'rev-list', '--count', '@{upstream}..HEAD') or '').strip()
+    ahead = (records.git(root, 'rev-list', '--count', '@{upstream}..HEAD') or '').strip()
     if ahead.isdigit() and int(ahead):
-        text += f", {legacy.plural(int(ahead), 'commit')} not pushed"
-    names = [name for name in sorted(legacy.RECORD_FILES) if (root / name).exists()] + ['.horsemen']
-    if (legacy.git(root, 'status', '--porcelain', '--', *names) or '').strip():
+        text += f", {records.plural(int(ahead), 'commit')} not pushed"
+    names = [name for name in sorted(records.RECORD_FILES) if (root / name).exists()] + ['.horsemen']
+    if (records.git(root, 'status', '--porcelain', '--', *names) or '').strip():
         text += ', uncommitted changes'
     return text
 
@@ -164,14 +151,14 @@ def _index(root):
     for name in canvas.RECORDS:
         filename, data = record_file(root, name)
         if data is None:
-            if filename in legacy.RECORDS:
+            if filename in records.RECORDS:
                 missing.append(filename[:-3])
             continue
         sections = sum(level == 2 for level, _, _ in canvas.headings(_markdown(data)))
         counts.append(f"{filename[:-3]} {sections}{'' if counts else ' sections'}")
     lines = ['records: ' + ' · '.join(counts) + (' · missing: ' + ', '.join(missing) if missing else '')]
     progress = record_file(root, 'progress')[1]
-    action = re.search(r'(?m)^\**Next action:?\**:?[ \t]*(\S.*)$', legacy.split_progress(_markdown(progress))[0]) if progress else None
+    action = re.search(r'(?m)^\**Next action:?\**:?[ \t]*(\S.*)$', records.progress_top(_markdown(progress))) if progress else None
     next_line = 'next: ' + clip(flat(action.group(1)), 240) if action else ''
     names, _ = canvas.canvas_names(root)
     names = [name[:-len(canvas.SUFFIX)] for name in names]
@@ -352,7 +339,7 @@ def _element(root, name, element):
         lines = [node['text']] if kind == 'note' else []
         skip = canvas.NODE_FIRST + ('color',) + (('text',) if kind == 'note' else ())
         lines += [f'{clip(flat(key), 40)}: {_value(node[key])}' for key in sorted(node) if key not in skip]
-        if kind == 'section' and node['file'] in (*canvas.RECORDS.values(), legacy.LEGACY_ANATOMY):
+        if kind == 'section' and node['file'] in canvas.RECORDS.values():
             lines.append(f"read: {node['file'][:-3].lower()}{flat(node['subpath'])}")
         touching = [_edge_text(edge) for edge in edges if element in (edge['fromNode'], edge['toNode'])]
         if touching:
@@ -362,8 +349,8 @@ def _element(root, name, element):
     if edge is None:
         return f'{element} is not on {name}.canvas; read "{name}.canvas" for its elements'
     lines = [f'{clip(flat(key), 40)}: {_value(edge[key])}' for key in sorted(edge) if key not in canvas.EDGE_FIRST]
-    top = legacy.git_top(root)
-    remote = (legacy.git(root, 'remote', 'get-url', 'origin') or '').strip() if top else ''
+    top = records.git_top(root)
+    remote = (records.git(root, 'remote', 'get-url', 'origin') or '').strip() if top else ''
     repo = re.fullmatch(r'(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+/[\w.-]+)', remote)
     prefix = 'https://horsemen.forsvn.com/' + repo[1].removesuffix('.git') if repo else ''
     params = {'root': root.relative_to(top).as_posix()} if top and root != top else {}
@@ -527,7 +514,7 @@ def canvas_edit(root, name, ops, base_rev=None, dry_run=False):
 def workspace_root(path=None):
     """The project root for a path (default: the current folder), or None when no record is found."""
     start = Path(path).expanduser() if path else Path.cwd()
-    return legacy.find_root(start)[0] if start.is_dir() else None
+    return records.find_root(start)[0] if start.is_dir() else None
 
 
 def cli_show(argv):

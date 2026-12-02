@@ -67,7 +67,7 @@ def loaded(fake=None):
 class DiscoveryTests(unittest.TestCase):
     def test_canvas_files_belong_to_a_project_root(self):
         paths = ['VISION.md', 'PROGRESS.md', '.horsemen/canvas/progress.canvas', '.horsemen/canvas/launch-plan.canvas',
-                 'apps/web/VISION.md', 'apps/web/BRAIN.md', 'apps/web/.horsemen/canvas/brain.canvas',
+                 'apps/web/VISION.md', 'apps/web/USAGE.md', 'apps/web/.horsemen/canvas/brain.canvas',
                  'other/.horsemen/canvas/x.canvas', '.horsemen/canvas/sub/deep.canvas', '.horsemen/canvas/Bad.canvas', '.horsemen/canvas/a_b.canvas',
                  '.horsemen/canvas/.canvas', '.horsemen/canvas/x.json', '.horsemen/media/x.canvas', 'docs/.horsemen/canvas/y.canvas', 'x.horsemen/canvas/z.canvas',
                  '.horsemen/canvas/' + 'a' * 64 + '.canvas', '.horsemen/canvas/' + 'a' * 65 + '.canvas']
