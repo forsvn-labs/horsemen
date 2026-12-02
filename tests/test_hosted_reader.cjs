@@ -29,7 +29,7 @@ import json,sys
 import base64,hashlib
 from horsemen_core.gui import discover_roots, discover_canvases, decode_image, decode_table, ProviderError
 from horsemen_core.gui_links import connections, canvas_links
-from horsemen_core.legacy import sections
+from horsemen_core.records import sections
 out=[]
 for c in json.load(sys.stdin):
     if c['kind']=='links': out.append(connections(c['text'],c['source'],c['repo'],c['revision']))
@@ -75,6 +75,7 @@ test('links, sections, and discovery match the Python reader', async () => {
     { kind: 'roots', entries: entries(['one/VISION.md', 'one/STATUS.md', 'one/BRAIN.md', 'one/STRUCTURE.md', 'two/VISION.md', 'two/PROGRESS.md', 'two/DESIGN.md', 'node_modules/pkg/VISION.md', 'node_modules/pkg/PROGRESS.md', 'README.md', 'three/BRAIN.md', 'three/STRUCTURE.md']) },
     { kind: 'roots', entries: [...entries(['VISION.md', 'PROGRESS.md', 'STATUS.md', 'CHANGELOG.md']), { path: 'BRAIN.md', type: 'blob', mode: '120000', sha: 'x', size: 1 }, { path: 'STRUCTURE.md', type: 'tree', mode: '040000', sha: 'x' }] },
     { kind: 'roots', entries: entries(['STATUS.md', 'PROGRESS.md', 'BRAIN.md']) },
+    { kind: 'roots', entries: entries(['USAGE.md', 'ANATOMY.md', 'four/VISION.md', 'four/USAGE.md', 'four/PROGRESS.md', 'four/ANATOMY.md', 'five/USAGE.md', 'five/ANATOMY.md']) },
   ];
   const expected = python(cases);
   for (const [i, c] of cases.entries()) {
@@ -104,7 +105,7 @@ function fake() {
     if (f.fail) throw new R.ProviderError('GitHub access failed', 403);
     if (p === '/user') return { login: f.login };
     if (p.includes('/commits/')) { if (f.empty && p.includes('empty')) throw new R.ProviderError('Empty repository.', 409); return { sha: f.rev, commit: { tree: { sha: 'b'.repeat(40) } } }; }
-    if (p.includes('/git/trees/')) return { truncated: f.truncated && p.includes('big'), tree: ['VISION.md', 'BRAIN.md', 'PROGRESS.md', 'STRUCTURE.md'].map(n => ({ path: n, type: 'blob', mode: '100644', sha: n[0].toLowerCase().repeat(40), size: 40 })) };
+    if (p.includes('/git/trees/')) return { truncated: f.truncated && p.includes('big'), tree: ['VISION.md', 'USAGE.md', 'PROGRESS.md', 'ANATOMY.md'].map(n => ({ path: n, type: 'blob', mode: '100644', sha: n[0].toLowerCase().repeat(40), size: 40 })) };
     if (p.includes('/git/blobs/')) { const sha = p.split('/').pop(); return f.blobs[sha] || { encoding: 'base64', content: Buffer.from('# Record\n\n[Doc](docs/d.md)').toString('base64') }; }
     if (p.includes('/contents/docs/d.md')) return { type: 'file', sha: 'e'.repeat(40), size: 20, encoding: 'base64', content: Buffer.from('# Doc\nBody').toString('base64') };
     if (p.includes('/pulls/7')) return { number: 7, title: 'T', html_url: 'https://github.com/example/alpha/pull/7', body: 'b', state: 'closed', merged: true, merged_at: 'x', merge_commit_sha: 'y', secret: 'dropped' };
@@ -240,10 +241,10 @@ test('share links round-trip between a project and a readable URL', () => {
   const p = { repo: 'Example/Alpha', root: '' }, nested = { repo: 'example/mono', root: 'apps/web app' };
   assert.equal(R.shareURL('https://h.test', p), 'https://h.test/Example/Alpha');
   assert.equal(R.shareURL('https://h.test', p, 'progress'), 'https://h.test/Example/Alpha?record=progress');
-  assert.equal(R.shareURL('https://h.test', nested, 'brain'), 'https://h.test/example/mono?root=apps%2Fweb+app&record=brain');
+  assert.equal(R.shareURL('https://h.test', nested, 'usage'), 'https://h.test/example/mono?root=apps%2Fweb+app&record=usage');
   assert.equal(R.shareURL('https://h.test', p, 'unknown'), 'https://h.test/Example/Alpha', 'unknown records are dropped');
-  const t = R.shareTarget(new URL('https://h.test/example/mono?root=apps%2Fweb+app&record=brain'));
-  assert.deepEqual(t, { repo: 'example/mono', root: 'apps/web app', record: 'brain', canvas: null, node: null });
+  const t = R.shareTarget(new URL('https://h.test/example/mono?root=apps%2Fweb+app&record=usage'));
+  assert.deepEqual(t, { repo: 'example/mono', root: 'apps/web app', record: 'usage', canvas: null, node: null });
   assert.ok(R.matchesTarget(nested, t)); assert.ok(R.matchesTarget(p, R.shareTarget(new URL('https://h.test/example/alpha'))), 'repository names ignore case');
   assert.ok(!R.matchesTarget(p, R.shareTarget(new URL('https://h.test/example/alpha?root=x'))));
   for (const bad of ['/', '/only', '/a/b/c', '/assets/icons', '/auth/login', '/api/x', '/gh/user', '/a%2Fb/c', '/-bad/x', '/a/..', '/a/b?record=Vision%22']) {
@@ -261,14 +262,14 @@ test('share links carry a canvas and one element', () => {
   assert.equal(R.shareURL('https://h.test', p, null, 'progress'), 'https://h.test/Example/Alpha?canvas=progress');
   assert.equal(R.shareURL('https://h.test', p, null, 'progress', 's-shipped'), 'https://h.test/Example/Alpha?canvas=progress&node=s-shipped');
   assert.equal(R.shareURL('https://h.test', nested, 'progress', 'progress', 's-shipped'), 'https://h.test/example/mono?root=apps%2Fweb&canvas=progress&node=s-shipped&record=progress');
-  assert.equal(R.shareURL('https://h.test', p, 'brain', 'home', 's-shipped'), 'https://h.test/Example/Alpha?record=brain', 'Home needs no canvas; an element needs a record canvas');
+  assert.equal(R.shareURL('https://h.test', p, 'usage', 'home', 's-shipped'), 'https://h.test/Example/Alpha?record=usage', 'Home needs no canvas; an element needs a record canvas');
   assert.equal(R.shareURL('https://h.test', p, null, 'Boards', 'bad id'), 'https://h.test/Example/Alpha');
   assert.equal(R.shareURL('https://h.test', p, null, 'launch-plan', 'note-risk'), 'https://h.test/Example/Alpha?canvas=launch-plan&node=note-risk', 'a board has the name of its canvas file');
   assert.equal(R.shareURL('https://h.test', p, null, '../x', 'a'), 'https://h.test/Example/Alpha');
   assert.equal(R.shareURL('https://h.test', p, null, 'vision', 'bad id'), 'https://h.test/Example/Alpha?canvas=vision');
   const t = R.shareTarget(new URL('https://h.test/example/mono?root=apps%2Fweb&canvas=progress&node=s-shipped&record=progress'));
   assert.deepEqual(t, { repo: 'example/mono', root: 'apps/web', record: 'progress', canvas: 'progress', node: 's-shipped' });
-  assert.deepEqual(R.shareTarget(new URL(R.shareURL('https://h.test', nested, 'brain', 'brain', 's-providers'))), { repo: 'example/mono', root: 'apps/web', record: 'brain', canvas: 'brain', node: 's-providers' }, 'a link survives a round trip');
+  assert.deepEqual(R.shareTarget(new URL(R.shareURL('https://h.test', nested, 'usage', 'usage', 's-features'))), { repo: 'example/mono', root: 'apps/web', record: 'usage', canvas: 'usage', node: 's-features' }, 'a link survives a round trip');
   const old = R.shareTarget(new URL('https://h.test/example/alpha?record=progress'));
   assert.deepEqual([old.record, old.canvas, old.node], ['progress', null, null], 'a link from before canvases opens the record over Home');
   for (const [query, canvas, node] of [['canvas=Progress&node=s-a', null, null], ['canvas=home&node=s-a', null, null], ['node=s-a', null, null], ['canvas=constructor', 'constructor', null], ['canvas=launch-plan&node=note-risk', 'launch-plan', 'note-risk'],
@@ -387,7 +388,7 @@ const CANVAS = JSON.stringify({ nodes: [fileNode({ id: 'img', file: 'img/board.p
   fileNode({ id: 'up', file: '../outside.png' }), fileNode({ id: 'abs', file: '/etc/passwd' }), fileNode({ id: 'portal', file: '.horsemen/canvas/launch-plan.canvas' }), { id: 'note', type: 'text', x: 0, y: 0, width: 320, height: 160, text: 'A note.' }] });
 
 test('canvas discovery and canvas links match the Python reader', async () => {
-  const paths = ['VISION.md', 'PROGRESS.md', '.horsemen/canvas/progress.canvas', '.horsemen/canvas/launch-plan.canvas', 'apps/web/VISION.md', 'apps/web/BRAIN.md', 'apps/web/.horsemen/canvas/brain.canvas',
+  const paths = ['VISION.md', 'PROGRESS.md', '.horsemen/canvas/progress.canvas', '.horsemen/canvas/launch-plan.canvas', 'apps/web/VISION.md', 'apps/web/USAGE.md', 'apps/web/.horsemen/canvas/brain.canvas',
     'other/.horsemen/canvas/x.canvas', '.horsemen/canvas/sub/deep.canvas', '.horsemen/canvas/Bad.canvas', '.horsemen/canvas/a_b.canvas', '.horsemen/canvas/.canvas', '.horsemen/canvas/x.json', '.horsemen/media/x.canvas',
     'docs/.horsemen/canvas/y.canvas', 'x.horsemen/canvas/z.canvas', '.horsemen/canvas/' + 'a'.repeat(64) + '.canvas', '.horsemen/canvas/' + 'a'.repeat(65) + '.canvas', '.horsemen/canvas/constructor.canvas', '.horsemen/canvas/2026.canvas'];
   const bad = ['../outside.png', 'a/../../b.png', '/etc/passwd', 'a\\b.png', 'a\nb.png', 'a\u0000.png', './a.png', 'a/./b.png', 'a//b.png', 'a/', '', 'x'.repeat(1025), '..', '.', 7, null, ['a.png'], '\ud800.png', '😀'.repeat(1025)];
@@ -419,7 +420,7 @@ test('canvas discovery and canvas links match the Python reader', async () => {
 });
 
 test('a folder with the name of a built-in key does not change shared objects', async () => {
-  const tree = entries(['__proto__/VISION.md', '__proto__/PROGRESS.md', '__proto__/.horsemen/canvas/progress.canvas', 'constructor/VISION.md', 'constructor/BRAIN.md', 'constructor/.horsemen/canvas/toString.canvas', 'constructor/.horsemen/canvas/valueof.canvas']);
+  const tree = entries(['__proto__/VISION.md', '__proto__/PROGRESS.md', '__proto__/.horsemen/canvas/progress.canvas', 'constructor/VISION.md', 'constructor/USAGE.md', 'constructor/.horsemen/canvas/toString.canvas', 'constructor/.horsemen/canvas/valueof.canvas']);
   const [roots, canvases] = python([{ kind: 'roots', entries: tree }, { kind: 'canvases', entries: tree }]);
   assert.deepEqual(R.discoverRoots(tree), roots); assert.deepEqual(R.discoverCanvases(tree, R.discoverRoots(tree)), canvases);
   assert.deepEqual([{}.vision, {}.progress, Object.keys(Object.prototype)], [undefined, undefined, []]);
@@ -486,7 +487,7 @@ test('the saved index lists canvas files without their text; an index from befor
   assert.equal(state(canvasFake()).restore({ ...index, version: 1 }, 'operator'), false, 'an index from before canvas files starts a new scan');
 });
 
-test('Anatomy links and readers support old, migrated, and conflicting roots', async () => {
+test('Anatomy reads ANATOMY.md only; a legacy STRUCTURE.md is not a record', async () => {
   const entry = (path, sha) => ({path, sha, size: 100, type: 'blob', mode: '100644'});
   const legacy = entry('STRUCTURE.md','legacy'), canonical = entry('ANATOMY.md','canonical');
   const project = {repo:'owner/repo',revision:'rev'};
@@ -494,13 +495,11 @@ test('Anatomy links and readers support old, migrated, and conflicting roots', a
   const reader = new R.Reader(async url => ({
     encoding:'base64', content:Buffer.from(data[url.split('/').at(-1)]).toString('base64')
   }));
-  const load = (...paths) => reader.loadRecord({...project, files:R.discoverRoots([entry('VISION.md','vision'),...paths])['']},'structure','ANATOMY.md');
-  assert.match((await load(legacy)).content,/Old project/);
-  assert.match((await load(legacy, canonical)).error,/differ/);
-  data.legacy = '# Structure\n\n[See Anatomy](ANATOMY.md).\n';
-  assert.match((await load(legacy)).error,/missing/);
-  assert.match((await load(legacy,canonical)).content,/New project/);
-  assert.match((await load(canonical,legacy)).content,/New project/);
+  const roots = (...paths) => R.discoverRoots([entry('VISION.md','vision'),...paths]);
+  assert.deepEqual(roots(legacy), {}, 'VISION and a legacy STRUCTURE are not a project');
+  const files = roots(legacy, canonical)[''];
+  assert.equal(files.structure.path, 'ANATOMY.md');
+  assert.match((await reader.loadRecord({...project, files},'structure','ANATOMY.md')).content,/New project/);
   for(const key of ['anatomy','structure']) {
     assert.equal(R.shareTarget(new URL('https://h.test/owner/repo?record='+key)).record,'structure');
     assert.equal(R.shareURL('https://h.test',project,key),'https://h.test/owner/repo?record=anatomy');
