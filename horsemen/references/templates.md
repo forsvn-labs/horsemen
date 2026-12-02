@@ -71,7 +71,7 @@ Next action: <the one thing to do next, and who does it>
 
 ## ANATOMY.md
 
-```markdown
+````markdown
 # Anatomy
 
 <One sentence: the system's shape, for example "a Next.js app on Vercel
@@ -79,7 +79,9 @@ with a Postgres database".>
 
 ## Stack
 
-- <Layer>: <tool>. <Why this choice, if not obvious.>
+- <Layer>: <tool and major version, for example "React 19, Vite 6">. <Why
+  this choice, if not obvious. Give an exact version only when it is pinned
+  on purpose, and say why.>
 
 ## Map
 
@@ -87,7 +89,13 @@ with a Postgres database".>
 
 ## How it connects
 
-<The main data or request flow, in 2-5 steps or one small diagram.>
+```mermaid
+flowchart LR
+  ui["<Part><br/>src/<path>/"] -->|<call or event>| api["<Part><br/>server/<path>"]
+  api --> db["<Store or service>"]
+```
+
+- <Only what the diagram cannot show: order, auth, money, retries.>
 
 ## Run
 
@@ -102,4 +110,4 @@ with a Postgres database".>
 ## Gotchas
 
 - <A trap that costs time, and how to avoid it>
-```
+````

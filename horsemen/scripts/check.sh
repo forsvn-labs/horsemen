@@ -20,7 +20,15 @@ for f in VISION.md USAGE.md PROGRESS.md ANATOMY.md; do
     status=1
     continue
   fi
-  words=$(wc -w < "$path" | tr -d ' ')
+  # Words outside closed ``` or ~~~ fences: diagrams do not count; an unclosed fence does.
+  words=$(awk '{ l[NR] = $0 }
+    function fence(s) { if (s ~ /^ ? ? ?```/) return "```"; if (s ~ /^ ? ? ?~~~/) return "~~~"; return "" }
+    END { i = 1
+      while (i <= NR) {
+        f = fence(l[i]); e = 0
+        if (f != "") for (j = i + 1; j <= NR; j++) if (fence(l[j]) == f) { e = j; break }
+        if (e) { i = e + 1; continue }
+        print l[i]; i++ } }' "$path" | wc -w | tr -d ' ')
   max=$(budget "$f")
   if [ "$words" -gt "$max" ]; then
     echo "over     $f: $words words (budget $max)"

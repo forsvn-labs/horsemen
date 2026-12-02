@@ -2,6 +2,10 @@
 
 ## 2026-12-02
 
+- ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65).
+
+- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64).
+
 - `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63).
 
 - Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50).
