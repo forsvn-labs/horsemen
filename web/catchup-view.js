@@ -9,7 +9,7 @@
    showToast, icon, escapeHTML, renderPositions, fitCanvas, cardOf. */
 (function () {
   const C = window.HorsemenCatchup;
-  if (!C) return;
+  if (!C || typeof world === 'undefined') return;  // app.js did not load: there is no map to draw on.
   const CORE = ['vision', 'progress', 'usage', 'structure'];
   const NAMES = { vision: 'VISION', progress: 'PROGRESS', usage: 'USAGE', structure: 'ANATOMY' };
   const PLATE_ITEMS = 3;
