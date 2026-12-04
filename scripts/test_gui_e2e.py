@@ -37,7 +37,29 @@ class ProgressiveFake(Fake):
         'changelog':'# Changelog\n## 2026-11-18\n- Search reached the fictional pilot. [PR #12](https://github.com/example/alpha/pull/12)\n## 2026-11-10\nFirst walkthrough delivered.',
         'anatomy':'# Anatomy\n## Map\n```text\napp/ — operator workspace (start here)\ndocs/ — decisions and references\ntests/ — verification\n```\n## Read before changing\nStart with the current progress snapshot.\n## Commands\npython3 scripts/serve_gui.py'
     }
+    # Catch-up (fictional): at the anchor commit VISION named a wider audience; one commit since then changed it, an agent made another.
+    BASE='b'*40
+    def catchup(self,path):
+        from datetime import datetime,timedelta,timezone
+        day=lambda n:(datetime.now(timezone.utc)-timedelta(days=n)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        from horsemen_core.gui import ProviderError
+        commit=lambda sha,date,message,login:{'sha':sha,'html_url':'https://github.com/example/alpha/commit/'+sha,'author':{'login':login},'commit':{'message':message,'author':{'name':login.title(),'date':date},'committer':{'date':date}}}
+        if '/commits?' in path and 'until=' in path:return [commit(self.BASE,day(40),'Start the pilot','operator')]
+        if '/commits?' in path and 'path=VISION.md' in path:return [commit('1'*40,day(2),'Narrow the pilot to operators','operator')]
+        if '/commits?' in path and 'path=' in path:return []
+        if '/commits?' in path:return [commit('1'*40,day(2),'Narrow the pilot to operators','operator'),
+                                       commit('2'*40,day(1),'Tidy styles\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>','operator')]
+        if f'?ref={self.BASE}' in path:
+            name=path.split('/contents/',1)[1].split('?')[0]
+            if name=='VISION.md':return {'type':'file','sha':'vision-old','size':100,'encoding':'base64','content':base64.b64encode(self.sources['vision'].replace('Independent builders and project operators.','Independent builders.').encode()).decode()}
+            if name in ('PROGRESS.md','USAGE.md','ANATOMY.md'):return {'type':'file','sha':name.split('.')[0].lower(),'size':100,'encoding':'base64','content':''}
+            raise ProviderError('Repository or record is no longer accessible.',404)
+        if '/pulls?state=closed' in path:return [{'number':3,'title':'Pilot styles','html_url':'https://github.com/example/alpha/pull/3','merged_at':day(1),'updated_at':day(1),'user':{'login':'operator'}}]
+        if '/pulls?state=open' in path:return [{'number':4,'title':'Pilot invite links','html_url':'https://github.com/example/alpha/pull/4','user':{'login':'teammate'},'requested_reviewers':[{'login':'operator'}]}]
+        return None
     def __call__(self,path,paginate=False):
+        found=self.catchup(path)
+        if found is not None:return found
         # Canvas files and the media that they name. The 2 MiB file has a size in the tree only: a request for its content is a fault.
         if '/git/blobs/canvas-' in path:
             self.calls.append(path);name=path.rsplit('/git/blobs/canvas-',1)[1]
@@ -115,7 +137,42 @@ try:
 
     assert value('JSON.stringify([document.querySelector("#privacy").hidden,document.querySelector("#privacy").textContent])')==[False,'Private repository'], 'A private repository shows a lock next to its name'
     assert value('JSON.stringify(!document.querySelector(".legend,.canvas-hint,.canvas-controls,#search,#clear-button,.notice"))') is True, 'No legend, hint lines, tool dock, or second search field'
-    assert value('JSON.stringify(document.querySelectorAll(".topbar button,.topbar a").length)')<=3, 'The header has at most three actions'
+    assert value('JSON.stringify(document.querySelectorAll(".topbar button:not(.catchup-bar *),.topbar a").length)')<=3, 'The header has at most three actions besides catch-up'
+
+    # Catch-up home: the Since control, a plate under each record card, the change rail, and Mark caught up.
+    browser('eval','localStorage.removeItem("horsemen-catchup:"+JSON.stringify(["example/alpha",""]))');browser('eval','HorsemenCatchupView.load()')
+    browser('wait','--fn','!!HorsemenCatchupView.briefing')
+    assert value('JSON.stringify([document.querySelector("#catchup-bar").hidden,document.querySelector("#since").value,document.querySelector("#since option[value=visit]").textContent])')==[False,'visit','Last visit (none yet)'], 'With no visit marked, Since says so'
+    assert 'No visit marked yet. Showing 7 days.' in browser('get','text','#catchup-top'), 'With no visit marked, the rail shows 7 days and says so'
+    rail=value('JSON.stringify([...document.querySelectorAll("#change-rail .catchup-section h2")].map(h=>h.textContent))')
+    assert rail==['Waiting on you','Decisions'], rail
+    waiting=value('JSON.stringify([...document.querySelectorAll("#change-rail .waiting .catchup-title")].map(e=>e.textContent))')
+    assert waiting==['PR #4 “Pilot invite links” asks for your review.','Invite three operators to the pilot.'], waiting
+    plate=value('JSON.stringify((p=>[p.querySelector(".plate-stamp").textContent,p.querySelector(".change-line").textContent,[...p.querySelectorAll("a")].map(a=>a.textContent)])(document.querySelector("[data-plate=vision]")))')
+    assert plate[0].startswith('Direction changed · ') and 'Independent builders.' in plate[1] and 'Independent builders and project operators.' in plate[1] and plate[2]==['VISION diff','commit 1111111'], plate
+    assert value('JSON.stringify(document.querySelector("[data-plate=vision] a").href.includes("/compare/"+"b".repeat(40)+"..."))') is True, 'The diff link compares the anchor with the head'
+    assert value('JSON.stringify(document.querySelector("[data-plate=progress]").textContent)').startswith('No change since'), 'An unchanged record says so'
+    assert value('JSON.stringify(document.querySelector(".folded-line").textContent)')=='1 other commit by 1 agent and 1 person · 1 merged PR not yet in PROGRESS'
+    assert value('JSON.stringify((()=>{const c=document.querySelector("[data-artifact=vision]").getBoundingClientRect(),p=document.querySelector("[data-plate=vision]").getBoundingClientRect(),u=document.querySelector("[data-artifact=usage]").getBoundingClientRect();return [Math.abs(p.top-c.bottom)<3,u.top>p.bottom]})())')==[True,True], 'A plate sits under its card and the next row moves down'
+    small=value('JSON.stringify([...document.querySelectorAll("#change-rail *, .change-plate *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).map(e=>parseFloat(getComputedStyle(e).fontSize)).filter(s=>s<11))')
+    assert small==[], 'Catch-up text is 11 px or larger'
+    browser('select','#since','30d');browser('wait','--fn','!!HorsemenCatchupView.briefing')
+    assert value('JSON.stringify(JSON.parse(localStorage.getItem("horsemen-catchup:"+JSON.stringify(["example/alpha",""]))).choice)')=='30d', 'The Since choice is kept per project'
+    browser('click','#caught-up');browser('wait','--fn','!!HorsemenCatchupView.briefing')
+    saved=value('localStorage.getItem("horsemen-catchup:"+JSON.stringify(["example/alpha",""]))')
+    assert saved['visit']['sha']=='a'*40 and saved['choice']=='visit', saved
+    assert value('JSON.stringify(document.querySelector(".catchup-summary").textContent)').startswith('Nothing changed since'), 'After Mark caught up nothing is new'
+    assert value('JSON.stringify(document.querySelector("#since option[value=visit]").textContent)').startswith('Last visit · '), 'Since names the visit'
+    browser('click','#list-view')
+    order=value('JSON.stringify([...document.querySelector("#map").children].filter(e=>!e.hidden&&getComputedStyle(e).display!=="none").map(e=>e.dataset.artifact||e.dataset.plate&&"plate"||e.id).slice(0,4))')
+    assert order==['catchup-top','vision','plate','progress'], order
+    assert value('JSON.stringify(document.querySelector("#change-rail").hidden)') is True, 'List view shows the rail blocks in the list'
+    browser('click','#canvas-view')
+    assert value('JSON.stringify([document.querySelector("#change-rail").hidden,document.querySelector("#catchup-top").parentNode.id])')==[False,'change-rail'], 'Canvas view returns them to the rail'
+    browser('eval','showCanvas("vision")')
+    assert value('JSON.stringify([document.querySelector("#catchup-bar").hidden,document.querySelector("#change-rail").hidden,[...document.querySelectorAll(".change-plate")].every(p=>p.hidden)])')==[True,True,True], 'Catch-up shows on Home only'
+    browser('eval','showCanvas("home")')
+    browser('eval','localStorage.removeItem("horsemen-catchup:"+JSON.stringify(["example/alpha",""]))')
     assert value('JSON.stringify(document.querySelector(".project-search").hidden)') is True, 'Project search appears only for long lists'
     assert value('JSON.stringify(!document.body.innerText.match(/Conquest|Famine|Campaign|pinned/))') is True, 'Cards carry no rider lore or Git jargon'
     assert value('document.querySelectorAll("#projects [data-project]").length')==0, 'Closed project switcher builds no project buttons during scan'
@@ -523,6 +580,7 @@ try:
     browser('screenshot',str(args.output/'canvas-progress.png'))
     browser('click','[data-node="s-gates"]')
     browser('wait','#peek[open]');browser('press','Escape')
+    browser('wait','--fn','!document.querySelector("#peek").open && location.hash.endsWith("&n=s-gates")')
     assert value(shown)==['progress',['s-gates'],False] and value(place)=='&c=progress&n=s-gates', 'One click selects a card and the address names it'
     spot=value('JSON.stringify(position("s-gates"))');camera_before=value('JSON.stringify(camera)')
     box=value('JSON.stringify((()=>{const r=document.querySelector("[data-node=s-gates]").getBoundingClientRect();return {x:r.x,y:r.y}})())')
@@ -566,6 +624,7 @@ try:
     assert value('JSON.stringify([...document.querySelectorAll(".section-card")].every(e=>{const r=e.getBoundingClientRect(),c=document.querySelector(".canvas").getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=c.top&&r.bottom<=c.bottom}))') is True, 'A canvas first seen as a list fits the screen when it opens'
     # Links: a reload returns to the same canvas, card, and record. A link from before canvases still opens its record on Home.
     browser('click','[data-canvas="progress"]');browser('click','[data-node="s-shipped"]');browser('press','Escape')
+    browser('wait','--fn','!document.querySelector("#peek").open && location.hash.endsWith("&n=s-shipped")')
     browser('reload');browser('wait','--fn','document.body.dataset.state === "ready"')
     assert value(shown)==['progress',['s-shipped'],False] and value('JSON.stringify(document.querySelector("#project-name").textContent)')=='Progress', 'A reload returns to the canvas and the card'
     assert value('JSON.stringify(document.activeElement.dataset.node)')=='s-shipped', 'The card a link names has focus'
@@ -593,7 +652,7 @@ try:
     browser('click','#workspace-toggle');browser('click','[data-project]:not(.active)');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/alpha"')
     assert value('JSON.stringify(canvasKey)')=='usage', 'A project opens on its last canvas'
     browser('click','[data-canvas="home"]')
-    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===["design-doc","taste-doc"].includes(e.dataset.artifact)),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
+    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===["taste-doc","decisions"].includes(e.dataset.artifact)),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
 
     # Canvas files (.horsemen/canvas): boards in the rail, the elements of a file over the generated canvas, and a message for a file that is not valid.
     assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','usage','structure','changelog','design-doc','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'
@@ -989,7 +1048,8 @@ try:
     assert browser('get','text','#source-content').strip()==''
     assert browser('get','text','#peek-content').strip()==''
     assert browser('get','text','#project-name').strip()=='Workspace cleared'
-    assert not browser('errors').strip()
+    errors=json.loads(browser('--json','errors'))['data']['errors']
+    assert not errors, errors
     print('PASS: local sign-in scan, real-provider adapter, record peek/source/missing states, safe Markdown, canvas/list, generated canvases with section links and keyboard use, canvas files (boards, elements, connectors, list, messages, hostile content, the SVG blob test), players and tables against a fake player, mobile bounds, every theme at desktop and phone width, no browser errors.')
 except BaseException:
     try:

@@ -26,7 +26,8 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
   holds the commands, `gui.py` and `session_reader.py` serve the local viewer,
   `canvas.py` reads canvas files, and `agent_tools.py` and `mcp.py` serve agents.
 - `web/`: the viewer for both modes. `web/hosted-reader.js` is the browser
-  port of the Python GitHub reader.
+  port of the Python GitHub reader. `web/catchup.js` holds the catch-up signal
+  rules (pure); `web/catchup-view.js` draws them on Home.
 - `worker/`: the Worker for horsemen.forsvn.com.
 - `scripts/`: `scripts/verify.py` (release check), `scripts/distribution.py`
   (skill ZIP), browser E2E checks, and `scripts/serve_gui.py`.
@@ -42,8 +43,11 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
    The CLI adds link, path, date, and canvas checks.
 3. The viewer reads records and canvas files from GitHub: locally through
    `gh`, hosted through the Worker with the user's own token.
-4. A hosted canvas save is one commit by the person who saves.
-5. One version in `horsemen_core/__init__.py` names the wheel and the skill ZIP.
+4. Catch-up: both readers return raw history since an anchor (`/api/changes`);
+   `web/catchup.js` turns it into plates and the change rail. The anchor lives
+   in browser storage, per project.
+5. A hosted canvas save is one commit by the person who saves.
+6. One version in `horsemen_core/__init__.py` names the wheel and the skill ZIP.
 
 ## Run
 
@@ -77,6 +81,8 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
   `tests/test_hosted_reader.cjs` compares them. Change both together.
 - The Python and JavaScript canvas readers share `tests/fixtures/canvas/`.
   Add a new case there, not in one language only.
+- Every GitHub call the hosted reader makes needs a route with strict query
+  rules in `worker/src/index.js`. Add Worker tests for allowed and refused queries.
 - The viewer's internal key for Anatomy is `structure`; share links use
   `?record=anatomy`, and the old spelling still opens.
 - The hosted viewer stores no project data. Saves write only canvas and media files

@@ -50,6 +50,9 @@
       from('Overview',/^overview$/i);
     }else if(key==='taste-doc'){
       from('North star',/^north star$/i);
+    }else if(key==='decisions'){
+      const line=text.split('\n').find(l=>/^- \d{4}-\d{2}-\d{2} · /.test(l));
+      if(line)add('Latest decision',line.slice(2).split(' · ').slice(0,3).filter(f=>!/^(Why|By|Discussion):/.test(f)).join(' · '));
     }else if(key==='readme'){
       const intro=blocks.find(b=>b.heading===title);add('About',excerpt(intro));from('Get started',/get started|quick.?start|install|setup/i);
     }

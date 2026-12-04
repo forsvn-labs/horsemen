@@ -189,12 +189,25 @@ const ROUTES = [
   [new RegExp(`^/repos/${NAME}/${NAME}/git/blobs/[0-9a-f]{40}(?:[0-9a-f]{24})?$`), []],
   [new RegExp(`^/repos/${NAME}/${NAME}/contents/[^?#]{1,1024}$`), ['ref']],
   [new RegExp(`^/repos/${NAME}/${NAME}/pulls/[1-9][0-9]{0,8}$`), []],
-  /* Slice 4c: the open pull request of horsemen/canvas, so the editor can link it. Signed-in view only. */
-  [new RegExp(`^/repos/${NAME}/${NAME}/pulls$`), ['state', 'head', 'per_page'], 'pulls'],
+  /* Catch-up: the commits of one branch head since or until a time, optionally for one path. */
+  [new RegExp(`^/repos/${NAME}/${NAME}/commits$`), ['sha', 'since', 'until', 'path', 'per_page', 'page'], 'commits'],
+  /* Slice 4c: the open pull request of horsemen/canvas, so the editor can link it. Catch-up: the open pull requests
+     and the recently updated closed ones. Signed-in view only. */
+  [new RegExp(`^/repos/${NAME}/${NAME}/pulls$`), ['state', 'head', 'sort', 'direction', 'per_page'], 'pulls'],
 ];
-/* The pull request list needs exactly state=open and head=<owner of the repository>:horsemen/canvas. */
-const PULLS_QUERY = { head: /^[A-Za-z0-9][A-Za-z0-9-]{0,38}:horsemen\/canvas$/ };
-const pullsQueryValid = (path, query) => query.get('state') === 'open' && query.get('head') === path.split('/')[2] + ':horsemen/canvas';
+const PER_PAGE = /^(?:[1-9]|[1-9][0-9]|100)$/;
+/* The pull request list: state=open with head=<owner of the repository>:horsemen/canvas, or a list with no head:
+   state=open, or state=closed sorted by update time, newest first. */
+const PULLS_QUERY = { head: /^[A-Za-z0-9][A-Za-z0-9-]{0,38}:horsemen\/canvas$/, state: /^(?:open|closed)$/, sort: /^updated$/, direction: /^desc$/, per_page: PER_PAGE };
+const pullsQueryValid = (path, query) => query.has('head')
+  ? query.get('state') === 'open' && query.get('head') === path.split('/')[2] + ':horsemen/canvas' && !query.has('sort') && !query.has('direction')
+  : query.has('state');
+/* The commit list: a full commit SHA, a UTC time to the second, and a record path inside the repository. */
+const RECORD_PATH = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+){0,19}$/;
+const COMMITS_QUERY = { sha: /^[0-9a-f]{40}$/, since: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, until: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+  path: RECORD_PATH, per_page: PER_PAGE, page: /^(?:[1-9]|10)$/ };
+const commitsQueryValid = query => query.has('sha') && (query.has('since') || query.has('until'));
+const QUERY_RULES = { pulls: PULLS_QUERY, commits: COMMITS_QUERY };
 const ERRORS = {
   401: [401, 'Your GitHub session ended. Sign in again.'],
   403: [403, 'GitHub denied access or reached a rate limit. Check access, then retry.'],
@@ -213,8 +226,15 @@ function allowedTarget(path, search, routes = ROUTES) {
     if (decoded.includes('/') && !(route[2] === 'ref' && i === segments.length - 1)) return null;
   }
   const query = new URLSearchParams();
-  for (const [k, v] of new URLSearchParams(search)) if (route[1].includes(k) && !query.has(k) && ((route[2] === 'pulls' && PULLS_QUERY[k]) || /^[A-Za-z0-9._-]{1,255}$/).test(v)) query.append(k, v);
+  /* A query value that breaks its rule rejects the request; an unknown key is dropped. */
+  const rules = QUERY_RULES[route[2]];
+  for (const [k, v] of new URLSearchParams(search)) {
+    if (!route[1].includes(k) || query.has(k)) continue;
+    if (!(rules?.[k] || /^[A-Za-z0-9._-]{1,255}$/).test(v)) { if (rules) return null; continue; }
+    query.append(k, v);
+  }
   if (route[2] === 'pulls' && !pullsQueryValid(path, query)) return null;
+  if (route[2] === 'commits' && !commitsQueryValid(query)) return null;
   const qs = query.toString();
   return path + (qs ? '?' + qs : '');
 }

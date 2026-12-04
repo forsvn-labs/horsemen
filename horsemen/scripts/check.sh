@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check a project's Horsemen records against the word budgets, and the optional design records.
+# Check a project's Horsemen records against the word budgets, and the optional design and decision records.
 # Usage: sh check.sh [project-root]   Exit 1 if a problem is found.
 root="${1:-.}"
 status=0
@@ -10,11 +10,13 @@ budget() {
     USAGE.md) echo 800 ;;
     PROGRESS.md) echo 600 ;;
     ANATOMY.md) echo 800 ;;
+    DECISIONS.md) echo 600 ;;
   esac
 }
 
-for f in VISION.md USAGE.md PROGRESS.md ANATOMY.md; do
+for f in VISION.md USAGE.md PROGRESS.md ANATOMY.md DECISIONS.md; do
   path="$root/$f"
+  [ "$f" = DECISIONS.md ] && [ ! -f "$path" ] && continue
   if [ ! -f "$path" ]; then
     echo "missing  $f"
     status=1
@@ -49,6 +51,42 @@ if [ -f "$root/PROGRESS.md" ]; then
   shipped=$(awk '/^## Shipped/{s=1;next} /^## /{s=0} s&&/^- /{n++} END{print n+0}' "$root/PROGRESS.md")
   if [ "$shipped" -gt 10 ]; then
     echo "over     PROGRESS.md: $shipped Shipped items (keep 10; move older ones to CHANGELOG.md)"
+    status=1
+  fi
+fi
+
+# Optional DECISIONS.md: each top-level bullet (with its indented lines) is
+# date · [Open ·] decision · Why: … · By: … · Discussion: link. Open needs no Why.
+if [ -f "$root/DECISIONS.md" ]; then
+  bad=$(awk '
+    function check(e, n,   f, k, i, at, open, miss, why, by, link, d) {
+      k = split(e, f, " \302\267 ")
+      for (i = 1; i <= k; i++) { gsub(/^[ \t]+|[ \t]+$/, "", f[i]) }
+      miss = ""
+      if (f[1] !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) miss = miss ", a date"
+      open = (k > 1 && f[2] == "Open"); at = open ? 3 : 2
+      d = (k >= at) ? f[at] : ""
+      if (d == "" || d ~ /^(Why|By|Discussion):/) { miss = miss ", a decision"; at-- }
+      why = 0; by = 0; link = 0
+      for (i = at + 1; i <= k; i++) {
+        if (f[i] ~ /^Why:/) why = 1
+        if (f[i] ~ /^By:/) by = 1
+        if (f[i] ~ /^Discussion:/ && (index(f[i], "](") || index(f[i], "http://") || index(f[i], "https://"))) link = 1
+      }
+      if (!open && !why) miss = miss ", Why"
+      if (!by) miss = miss ", By"
+      if (!link) miss = miss ", a Discussion link"
+      if (miss != "") print "format   DECISIONS.md line " n ": needs " substr(miss, 3)
+    }
+    function flush() { if (has) check(entry, start); has = 0 }
+    /^ ? ? ?(```|~~~)/ { flush(); fenced = !fenced; next }
+    fenced { next }
+    /^- / { flush(); entry = substr($0, 3); start = NR; has = 1; next }
+    has && /^[ \t]+[^ \t]/ { t = $0; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t); entry = entry " " t; next }
+    { flush() }
+    END { flush() }' "$root/DECISIONS.md")
+  if [ -n "$bad" ]; then
+    echo "$bad"
     status=1
   fi
 fi

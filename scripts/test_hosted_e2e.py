@@ -56,7 +56,7 @@ IMAGES = {'docs/img/board.png': png(48, 24, (51, 64, 122)),
           'docs/img/logo.svg': b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" onload="window.pwned=1"><script>window.pwned=1</script><circle cx="20" cy="20" r="18" fill="#a8301d"/></svg>'}
 UPDATED = '# Progress\nNext action: Publish the pilot results.\n## Shipped\n- Pilot results reached all operators.'
 # Canvas files come with a later push: world['canvases'] has the text of each file, by name.
-world = {'app_calls': 0, 'rev': 'a' * 40, 'sources': dict(SOURCES), 'revoked': 0, 'tokens': 0, 'not_modified': 0, 'canvases': {}, 'heavy': False, 'heavy_reads': 0}
+world = {'app_calls': 0, 'rev': 'a' * 40, 'sources': dict(SOURCES), 'revoked': 0, 'tokens': 0, 'not_modified': 0, 'canvases': {}, 'heavy': False, 'heavy_reads': 0, 'catchup': [], 'pulls': 0}
 # A canvas file as a person or an agent writes it by hand: indented JSON, not in canonical order.
 PILOT = '''{
   "nodes": [
@@ -69,6 +69,9 @@ PILOT = '''{
 }
 '''
 def sha(text): return hashlib.sha1(text.encode()).hexdigest()
+BASE = 'c' * 40
+OLD_VISION = '# Vision\n## Why we exist\nHelp teams keep notes.\n## Who we build for\nIndependent builders.'
+def stamp(days): return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + days * 86400))
 
 
 class FakeGitHub(BaseHTTPRequestHandler):
@@ -107,6 +110,20 @@ class FakeGitHub(BaseHTTPRequestHandler):
             etag = f'"{world["rev"]}"'
             if self.headers.get('If-None-Match') == etag: world['not_modified'] += 1; return self.send(304, None, {'ETag': etag})
             return self.send(200, {'sha': world['rev'], 'commit': {'tree': {'sha': world['rev'][:1] * 40}}}, {'ETag': etag})
+        # Catch-up: one commit since the anchor, a base commit before it with an older VISION, one merged pull request.
+        if p == '/repos/example/alpha/commits':
+            world['catchup'].append('until' if 'until' in q else 'since')
+            if 'until' in q: return self.send(200, [{'sha': BASE, 'commit': {'committer': {'date': stamp(-9)}, 'message': 'Start the pilot'}}])
+            if q.get('page', ['1']) != ['1']: return self.send(200, [])
+            return self.send(200, [{'sha': world['rev'], 'html_url': 'https://github.com/example/alpha/commit/' + world['rev'],
+                                    'author': {'login': 'operator'}, 'commit': {'committer': {'date': stamp(-1)}, 'author': {'name': 'Operator'},
+                                    'message': 'Narrow the pilot\n\nCo-Authored-By: Claude <noreply@anthropic.com>'}}])
+        if p == '/repos/example/alpha/pulls' and q.get('state') in (['open'], ['closed']) and 'head' not in q:
+            world['pulls'] += 1
+            if q['state'] == ['open']: return self.send(200, [])
+            return self.send(200, [{'number': 7, 'title': 'Pilot invites', 'html_url': 'https://github.com/example/alpha/pull/7', 'merged_at': stamp(-2), 'user': {'login': 'operator'}}])
+        if p == '/repos/example/alpha/contents/VISION.md' and q.get('ref') == [BASE]:
+            return self.send(200, {'type': 'file', 'sha': sha(OLD_VISION), 'size': len(OLD_VISION), 'encoding': 'base64', 'content': base64.b64encode(OLD_VISION.encode()).decode()})
         if p.startswith('/repos/example/alpha/git/trees/'):
             files = {**world['sources'], **{f'.horsemen/canvas/{name}.canvas': text for name, text in world['canvases'].items()}}
             tree = [{'path': k, 'type': 'blob', 'mode': '100644', 'sha': sha(v), 'size': len(v.encode())} for k, v in files.items()]
@@ -206,7 +223,13 @@ try:
     assert value("document.querySelector('#menu #choose-repos') && document.querySelector('#menu #sign-out') && !document.querySelector('.demo,.notice')"), 'hosted items sit in the account menu'
     assert value("!!document.querySelector('#sign-out') && document.querySelector('#choose-repos').href.includes('/apps/horsemen-fictional/installations/new')")
     assert value("document.querySelector('[data-artifact=progress]').innerText.includes('Invite three operators')")
+    # Catch-up through the Worker: commit and pull request lists, and a record at the anchor commit.
+    until("!!document.querySelector('[data-plate=vision] .plate-stamp:not(.quiet)')", 20)
+    got = value("JSON.stringify([document.querySelector('#since').value, document.querySelector('[data-plate=vision]').innerText, document.querySelector('.folded-line')?.textContent || ''])")
+    assert got[0] == 'visit' and 'Help small teams keep decisions close' in got[1] and got[2] == 'No other commits · 1 merged PR not yet in PROGRESS', ('catch-up reads history through the Worker', got)
+    assert sorted(set(world['catchup'])) == ['since', 'until'] and world['pulls'] == 2, 'the Worker passes commit and pull request lists'
     browser('screenshot', str(args.output / '02-project.png'))
+    browser('click', '#fit')  # The plates move the second row down; on a short screen, Fit shows it.
     browser('click', '[data-artifact="usage"]')
     until("document.querySelector('#peek').open && document.querySelector('#peek').innerText.includes('Research notebook')")
     # Diagrams and images in a linked document: Mermaid comes from /vendor through the Worker, images through the proxy.
@@ -407,6 +430,9 @@ try:
     assert value("!!document.querySelector('#public-sign-in') && !document.querySelector('#sign-out')"), 'public view offers sign-in, not sign-out'
     assert value("localStorage.getItem('horsemen.discovery.v1') === null"), 'public view saves no index'
     assert value("location.pathname + location.search === '/example/open?record=progress'")
+    pulls = world['pulls']; browser('press', 'Escape')
+    until("!!document.querySelector('[data-plate=vision] .plate-stamp:not(.quiet)') && /not checked/.test(document.querySelector('.folded-line')?.textContent || '')", 20)
+    assert world['pulls'] == pulls, 'the public view reads no pull request list'
     browser('screenshot', str(args.output / '07-public-view.png'))
     # Public view of a canvas link: the same canvas and card, with no sign-in and nothing saved.
     public = '/example/open?canvas=vision&node=s-who-we-build-for'

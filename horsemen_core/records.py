@@ -1,7 +1,8 @@
 """Horsemen v2 records: find a project and check its four records.
 
 The rules match horsemen/scripts/check.sh (presence, word budgets, legacy
-files, at most 10 Shipped items, TASTE.md sections) plus local checks the shell
+files, at most 10 Shipped items, TASTE.md sections, DECISIONS.md budget and line
+format) plus local checks the shell
 script cannot make: broken links, missing paths in ANATOMY, future dates,
 DESIGN.md front matter, the design canvas in ANATOMY Sources, and canvas files.
 """
@@ -15,7 +16,9 @@ from urllib.parse import unquote
 BUDGETS = {"VISION.md": 300, "USAGE.md": 800, "PROGRESS.md": 600, "ANATOMY.md": 800}
 RECORDS = list(BUDGETS)
 LEGACY = ["BRAIN.md", "STRUCTURE.md", "TECHSTACK.md", "STATUS.md"]
-SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "TASTE.md", "AGENTS.md", "CLAUDE.md"]
+SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "TASTE.md", "DECISIONS.md", "AGENTS.md", "CLAUDE.md"]
+# Optional records with a word budget: checked only when present.
+OPTIONAL_BUDGETS = {"DECISIONS.md": 600}
 TASTE_SECTIONS = ["North star", "References", "Always", "Never", "Voice", "Decisions", "Open questions"]
 TASTE_LINES = 120
 DESIGN_CANVAS = re.compile(r"https://(?:www\.)?doop\.design/")
@@ -181,6 +184,71 @@ def check_links(root, name, text, add):
             add("error", "broken-link", name, f"Link target `{clean}` does not exist.")
 
 
+DECISION_SEP = " \u00b7 "
+
+
+def decision_entries(text):
+    """(line number, joined text) of each top-level bullet with its indented continuation lines.
+    Fenced code blocks are skipped. check.sh reads entries the same way."""
+    out, entry, start, fenced = [], None, 0, False
+    for number, line in enumerate(text.splitlines(), 1):
+        if FENCE.match(line):
+            fenced = not fenced
+            if entry is not None:
+                out.append((start, entry))
+                entry = None
+            continue
+        if fenced:
+            continue
+        if line.startswith("- "):
+            if entry is not None:
+                out.append((start, entry))
+            entry, start = line[2:], number
+        elif entry is not None and re.match(r"[ \t]+\S", line):
+            entry += " " + line.strip()
+        elif entry is not None:
+            out.append((start, entry))
+            entry = None
+    if entry is not None:
+        out.append((start, entry))
+    return out
+
+
+def decision_problems(entry):
+    """What a decision line lacks, in a fixed order. Empty when the line is complete."""
+    fields = [f.strip() for f in entry.split(DECISION_SEP)]
+    missing = []
+    if not re.fullmatch(DATE, fields[0]):
+        missing.append("a date")
+    at = 1
+    is_open = len(fields) > 1 and fields[1] == "Open"
+    if is_open:
+        at = 2
+    rest = fields[at + 1:]
+    decision = fields[at] if len(fields) > at else ""
+    if not decision or re.match(r"(Why|By|Discussion):", decision):
+        missing.append("a decision")
+        rest = fields[at:]
+    if not is_open and not any(f.startswith("Why:") for f in rest):
+        missing.append("Why")
+    if not any(f.startswith("By:") for f in rest):
+        missing.append("By")
+    discussion = [f for f in rest if f.startswith("Discussion:")]
+    if not any("](" in f or "http://" in f or "https://" in f for f in discussion):
+        missing.append("a Discussion link")
+    return missing
+
+
+def check_decisions(text, add):
+    for number, entry in decision_entries(text):
+        missing = decision_problems(entry)
+        if missing:
+            add("error", "decision-format", "DECISIONS.md", f"Line {number}: needs {', '.join(missing)}.")
+        when = re.match(DATE, entry)
+        if when and when.group(0) > latest_date():
+            add("error", "decision-future", "DECISIONS.md", f"Line {number}: dated {when.group(0)}, in the future.")
+
+
 def check_design(texts, add):
     """DESIGN.md front matter parses; TASTE.md has its sections; ANATOMY Sources links the canvas."""
     from . import yaml_subset
@@ -230,6 +298,13 @@ def check(root, top=None):
         count = report["info"]["words"][name] = words(text)
         if count > budget:
             add("error", "over-budget", name, f"{count} words (budget {budget}). Cut the weakest lines first.")
+    for name, budget in OPTIONAL_BUDGETS.items():
+        if texts.get(name) is not None:
+            count = report["info"]["words"][name] = words(texts[name])
+            if count > budget:
+                add("error", "over-budget", name, f"{count} words (budget {budget}). Cut the weakest lines first.")
+    if texts.get("DECISIONS.md") is not None:
+        check_decisions(texts["DECISIONS.md"], add)
     for name in LEGACY:
         if (root / name).is_file():
             report["info"]["legacy"].append(name)
@@ -273,9 +348,9 @@ def commits_since(root, name="PROGRESS.md"):
 
 def print_report(report):
     print(f"Horsemen check: {report['root']}")
-    for name in RECORDS:
+    for name, budget in {**BUDGETS, **OPTIONAL_BUDGETS}.items():
         if name in report["info"]["words"]:
-            print(f"  {name:<12} {report['info']['words'][name]}/{BUDGETS[name]} words")
+            print(f"  {name:<12} {report['info']['words'][name]}/{budget} words")
     for kind in ("errors", "warnings"):
         if report[kind]:
             print(f"{kind.capitalize()} ({len(report[kind])})")

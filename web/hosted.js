@@ -75,6 +75,8 @@
     return snap;
   }
   const reader = new R.Reader(gh, repositories, 30000, login);
+  /* The public view reads no pull request lists (the Worker does not proxy them) and has no viewer. */
+  if (PUBLIC) reader.pulls = false;
   /* Head checks use ETags: an unchanged branch returns 304 and does not use rate limit. */
   const heads = new Map();
   reader.head = async target => {
@@ -145,6 +147,8 @@
         case '/api/project': { const data = await state.loadProject(q('id')); watch(q('id')); return data; }
         case '/api/document': return await state.loadDocument(q('id'), q('link'));
         case '/api/pr': return await state.pullRequest(q('project'), q('number'));
+        /* Catch-up inputs since a commit or a time; web/catchup.js applies the signal rules. */
+        case '/api/changes': return await state.changes(q('id'), q('sha') || null, q('since') || null);
         /* Image bytes for a registered image link; the app shows them as a blob: URL. */
         case '/api/image': return await state.loadImage(q('id'), q('link'));
         /* The text of a registered CSV or TSV link; the app draws it as a table. */
