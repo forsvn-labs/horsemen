@@ -139,6 +139,29 @@ class HTTPTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as err:urlopen(Request(self.base+'/api/status',headers=headers))
             self.assertEqual(err.exception.code,403);err.exception.close()
         r=urlopen(Request(self.base+'/api/status',headers={'X-Horsemen-Session':self.server.session}));self.assertEqual(json.load(r)['phase'],'idle');self.assertEqual(r.headers['Cache-Control'],'no-store')
+    def test_changes_route_reads_catch_up_inputs(self):
+        state=self.server.state;state.scan_sync();pid=state.snapshot()['projects'][0]['id']
+        fake=state.reader.api;head='a'*40
+        def api(path,paginate=False):
+            if '/pulls?' in path:return []
+            if '/commits?' in path and 'until=' in path:return []
+            if '/commits?' in path:return []
+            if path.endswith('/commits/'+head):return {'sha':head,'commit':{'committer':{'date':'2026-12-01T00:00:00Z'}}}
+            return fake(path,paginate)
+        state.reader.api=api
+        h={'X-Horsemen-Session':self.server.session}
+        data=json.load(urlopen(Request(self.base+'/api/changes?id='+pid+'&since=2026-11-26T09:00:00Z',headers=h)))
+        self.assertEqual((data['anchor']['status'],data['head'],data['viewer']),('before-history',head,'operator'))
+        data=json.load(urlopen(Request(self.base+'/api/changes?id='+pid+'&sha='+head,headers=h)))
+        self.assertEqual(data['anchor']['sha'],head);self.assertEqual(data['commits']['items'],[])
+        with self.assertRaises(HTTPError) as e:urlopen(Request(self.base+'/api/changes?id='+pid,headers=h))
+        self.assertEqual(e.exception.code,400);e.exception.close()
+    def test_working_copy_has_no_catch_up(self):
+        import tempfile
+        from horsemen_core.session_reader import SessionReader
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ProviderError) as e:SessionReader(folder,repo='example/alpha').changes({},None,'2026-11-26T09:00:00Z')
+        self.assertEqual(e.exception.status,422)
     def test_no_arbitrary_files(self):
         with self.assertRaises(HTTPError) as e:urlopen(self.base+'/../BRAIN.md')
         self.assertEqual(e.exception.code,404);e.exception.close()

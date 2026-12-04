@@ -26,6 +26,9 @@ class SessionReader(gui.GitHubReader):
     def profile(self):
         return 'Working copy'
 
+    def changes(self, project, sha=None, since=None):
+        raise gui.ProviderError('Catch-up reads GitHub history. A working-copy preview has none; open the project from GitHub.', 422)
+
     def repositories(self):
         return [{'full_name': self.repo}]
 

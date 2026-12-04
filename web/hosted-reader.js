@@ -375,6 +375,108 @@
     async head(target) { return (await this.api(`/repos/${target.repo}/commits/${quote(target.branch, '')}`)).sha; }
   }
 
+  /* Catch-up: raw inputs for "what changed since an anchor". Same requests and result as ChangeReader.changes in
+     horsemen_core.gui; web/catchup.js applies the signal rules. At most 300 commits are read. */
+  const CHANGE_KEYS = ['vision', 'progress', 'usage', 'structure', 'decisions'], COMMIT_PAGES = 3, PAGE = 100;
+  const SINCE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, ANCHOR_SHA = /^[0-9a-f]{7,40}$/;
+  const PULLS_OFF = 'Pull requests are not available in the public view.';
+  function commitRow(item) {
+    item = item && typeof item === 'object' ? item : {};
+    const commit = item.commit || {}, author = commit.author || {}, committer = commit.committer || {};
+    return { sha: item.sha ?? null, date: committer.date || author.date || null, message: commit.message || '',
+      author_name: author.name || '', author_login: (item.author || {}).login || '', url: item.html_url || '' };
+  }
+  function decodeText(blob) {
+    if (!blob || typeof blob !== 'object' || Array.isArray(blob) || ![undefined, null, 'file'].includes(blob.type)) throw new ProviderError('The record path is not a file.', 422);
+    if (blob.encoding === 'none' || (Number.isInteger(blob.size) && blob.size > MAX_FILE)) throw new ProviderError('Record exceeds the size limit.', 413);
+    if (blob.encoding !== 'base64' || typeof blob.content !== 'string') throw new ProviderError('Unsupported record encoding.');
+    return decodeBlob(blob);
+  }
+  Reader.prototype.pulls = true;
+  Reader.prototype.changes = async function (project, sha = null, since = null) {
+    const repo = project.repo, head = project.revision;
+    sha = String(sha || '').trim().toLowerCase() || null;
+    since = since && SINCE.test(since) ? since : null;
+    const anchor = { sha: null, date: null, status: 'ok', requested: { sha, since } };
+    const blank = () => ({ items: [], truncated: false, error: null });
+    const out = { anchor, head, commits: blank(), records: {}, merged: blank(), open: { items: [], error: null }, viewer: null };
+    let cut = null;
+    if (sha) {
+      let data = null;
+      if (ANCHOR_SHA.test(sha)) {
+        try { data = await this.api(`/repos/${repo}/commits/${sha}`); }
+        catch (error) { if (!(error instanceof ProviderError) || ![404, 422].includes(error.status)) throw error; }
+      }
+      if (data && typeof data.sha === 'string') { cut = data.sha; Object.assign(anchor, { sha: cut, date: commitRow(data).date }); }
+      else { anchor.status = 'unknown-commit'; if (!since) return out; }
+    }
+    if (!anchor.date) {
+      if (!since) throw new ProviderError('Choose a starting point: a date or a commit.', 400);
+      anchor.date = since;
+      const found = await this.api(`/repos/${repo}/commits?sha=${head}&until=${since}&per_page=1`);
+      if (found.length) anchor.sha = commitRow(found[0]).sha;
+      else if (anchor.status === 'ok') anchor.status = 'before-history';
+    }
+    const date = anchor.date, base = anchor.sha;
+    const commitsSince = async (path = null, pages = COMMIT_PAGES) => {
+      const rows = []; let seen = false;
+      for (let page = 1; page <= pages; page++) {
+        const items = await this.api(`/repos/${repo}/commits?sha=${head}&since=${date}` + (path ? `&path=${quote(path, '/')}` : '') + `&per_page=${PAGE}&page=${page}`);
+        for (const item of items) { if (cut && item.sha === cut) { seen = true; break; } rows.push(commitRow(item)); }
+        if (seen || items.length < PAGE) return [rows, false, seen];
+      }
+      return [rows, true, seen];
+    };
+    const record = async key => {
+      const file = project.files[key], path = file ? file.path : (project.root ? project.root + '/' : '') + FILES[key];
+      const rec = { path, before: null, changed: false, commits: [], error: null };
+      if (base === head) return rec;
+      try {
+        let old = null;
+        if (base) {
+          try { old = await this.api(`/repos/${repo}/contents/${quote(path, '/')}?ref=${base}`); }
+          catch (error) { if (!(error instanceof ProviderError) || error.status !== 404) throw error; }
+        }
+        if (old === null && !file) return null;
+        if (old !== null && file && old.sha === file.sha) return rec;
+        rec.changed = true;
+        if (old !== null) rec.before = decodeText(old);
+      } catch (error) {
+        Object.assign(rec, { error: error instanceof ProviderError ? error.message : 'Record could not be decoded as UTF-8 Markdown.', changed: false, before: null });
+        return rec;
+      }
+      try { rec.commits = (await commitsSince(path, 1))[0].map(row => row.sha); } catch { /* The change still shows; only its author is unknown. */ }
+      return rec;
+    };
+    const merged = async () => {
+      if (!this.pulls) return { items: [], truncated: false, error: PULLS_OFF };
+      const items = await this.api(`/repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=${PAGE}`);
+      return { items: items.filter(pr => pr.merged_at && pr.merged_at >= date).map(pr => ({ number: pr.number ?? null, title: pr.title || '', url: pr.html_url || '', merged_at: pr.merged_at, author: (pr.user || {}).login || '' })),
+        truncated: items.length >= PAGE && String(items[items.length - 1].updated_at || '') >= date, error: null };
+    };
+    const openPulls = async () => {
+      if (!this.pulls) return { items: [], error: PULLS_OFF };
+      const items = await this.api(`/repos/${repo}/pulls?state=open&per_page=${PAGE}`);
+      return { items: items.map(pr => ({ number: pr.number ?? null, title: pr.title || '', url: pr.html_url || '', author: (pr.user || {}).login || '',
+        reviewers: (pr.requested_reviewers || []).filter(r => r && typeof r === 'object' && r.login).map(r => r.login) })), error: null };
+    };
+    const safely = async (job, empty) => { try { return await job(); } catch (error) { if (!(error instanceof ProviderError)) throw error; return { ...empty, error: error.message }; } };
+    const [listed, recs, gotMerged, gotOpen] = await Promise.all([
+      (base === head ? Promise.resolve([[], false, true]) : commitsSince()).then(v => v, error => { if (error instanceof ProviderError) return error; throw error; }),
+      Promise.all(CHANGE_KEYS.map(async key => [key, await record(key)])),
+      safely(merged, { items: [], truncated: false }), safely(openPulls, { items: [] })]);
+    if (listed instanceof ProviderError) out.commits.error = listed.message;
+    else {
+      const [rows, truncated, seen] = listed;
+      out.commits = { items: rows, truncated, error: null };
+      if (cut && !seen && !truncated && anchor.status === 'ok') anchor.status = 'not-on-branch';
+    }
+    for (const [key, rec] of recs) if (rec !== null) out.records[key] = rec;
+    out.merged = gotMerged; out.open = gotOpen;
+    try { out.viewer = this.pulls ? await this.profile() : null; } catch { out.viewer = null; }
+    return out;
+  };
+
   const blank = () => ({ phase: 'idle', account: null, projects: [], issues: [], completed: 0, total: 0, finished_at: null });
 
   /* Same lifecycle as the Python ScanState: generations cancel stale work. */
@@ -475,6 +577,13 @@
       const table = await this.reader.loadTable(project, clone(link));
       if (generation !== this.generation) throw new ProviderError('Discovery changed. Open the project again.', 409);
       return table;
+    }
+    /* Raw catch-up inputs since a commit or a time. Not cached: each anchor is different. */
+    async changes(key, sha = null, since = null) {
+      const generation = this.generation, project = await this.project(key);
+      const result = await this.reader.changes(project, sha, since);
+      if (generation !== this.generation) throw new ProviderError('Discovery changed. Open the project again.', 409);
+      return result;
     }
     async pullRequest(key, number) {
       const generation = this.generation, project = await this.project(key);
@@ -600,6 +709,6 @@
     ? [...repos.filter(r => r.full_name.toLowerCase() === target.repo.toLowerCase()), ...repos.filter(r => r.full_name.toLowerCase() !== target.repo.toLowerCase())]
     : repos;
 
-  const api = { MAX_CANVASES, discoverCanvases, canvasLinks, MAX_IMAGE, imageType, decodeImage, MAX_TABLE, tableType, decodeTable, shareTarget, shareURL, matchesTarget, prioritize, FILES, MAX_FILE, ProviderError, quote, unquote, urlsplit, normpath, connections, sections, discoverRoots, decodeBlob, Reader, ScanState };
+  const api = { commitRow, MAX_CANVASES, discoverCanvases, canvasLinks, MAX_IMAGE, imageType, decodeImage, MAX_TABLE, tableType, decodeTable, shareTarget, shareURL, matchesTarget, prioritize, FILES, MAX_FILE, ProviderError, quote, unquote, urlsplit, normpath, connections, sections, discoverRoots, decodeBlob, Reader, ScanState };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HorsemenReader = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

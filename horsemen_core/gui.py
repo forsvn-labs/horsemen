@@ -165,7 +165,126 @@ def credential_identity():
         raise ProviderError('GitHub sign-in is required. Run gh auth login.',401)
     return hashlib.sha256(result.stdout.strip()).digest()
 
-class GitHubReader:
+# Catch-up (web/catchup.js): raw inputs for "what changed since an anchor". The browser applies the signal rules.
+# web/hosted-reader.js Reader.changes returns the same data; tests/test_hosted_reader.cjs compares them.
+CHANGE_KEYS = ('vision', 'progress', 'usage', 'structure', 'decisions')
+COMMIT_PAGES = 3  # At most 300 commits; more read as "300+".
+PAGE = 100
+SINCE = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
+ANCHOR_SHA = re.compile(r'[0-9a-f]{7,40}')
+PULLS_OFF = 'Pull requests are not available in the public view.'
+
+def commit_row(item):
+    """The fields of a commit that catch-up reads."""
+    item = item if isinstance(item, dict) else {}
+    commit = item.get('commit') or {}; author = commit.get('author') or {}; committer = commit.get('committer') or {}
+    return {'sha':item.get('sha'), 'date':committer.get('date') or author.get('date'), 'message':commit.get('message') or '',
+            'author_name':author.get('name') or '', 'author_login':(item.get('author') or {}).get('login') or '', 'url':item.get('html_url') or ''}
+
+def decode_text(blob):
+    """The text of a contents-API response for a record at an older commit."""
+    if not isinstance(blob, dict) or blob.get('type') not in (None, 'file'): raise ProviderError('The record path is not a file.', 422)
+    if blob.get('encoding') == 'none' or (isinstance(blob.get('size'), int) and blob['size'] > MAX_FILE): raise ProviderError('Record exceeds the size limit.', 413)
+    if blob.get('encoding') != 'base64' or not isinstance(blob.get('content'), str): raise ProviderError('Unsupported record encoding.')
+    encoded = re.sub(r'\s', '', blob['content'])
+    if len(encoded) > MAX_FILE * 2: raise ProviderError('Record exceeds the size limit.', 413)
+    try: data = base64.b64decode(encoded, validate=True)
+    except ValueError as error: raise ProviderError('Record could not be decoded as UTF-8 Markdown.') from error
+    if len(data) > MAX_FILE: raise ProviderError('Record exceeds the size limit.', 413)
+    try: return data.decode('utf-8-sig')
+    except UnicodeError as error: raise ProviderError('Record could not be decoded as UTF-8 Markdown.') from error
+
+class ChangeReader:
+    """Shared by GitHubReader. self.api reads GitHub; self.pulls is False when pull requests cannot be read."""
+    pulls = True
+    def changes(self, project, sha=None, since=None):
+        repo, head = project['repo'], project['revision']
+        sha = (sha or '').strip().lower() or None
+        since = since if since and SINCE.fullmatch(since) else None
+        anchor = {'sha':None, 'date':None, 'status':'ok', 'requested':{'sha':sha, 'since':since}}
+        blank = lambda: {'items':[], 'truncated':False, 'error':None}
+        out = {'anchor':anchor, 'head':head, 'commits':blank(), 'records':{}, 'merged':blank(), 'open':{'items':[], 'error':None}, 'viewer':None}
+        cut = None  # A commit anchor: the commit list stops at it.
+        if sha:
+            data = None
+            if ANCHOR_SHA.fullmatch(sha):
+                try: data = self.api(f'/repos/{repo}/commits/{sha}')
+                except ProviderError as error:
+                    if error.status not in (404, 422): raise
+            if data and isinstance(data.get('sha'), str):
+                cut = data['sha']; anchor.update(sha=cut, date=commit_row(data)['date'])
+            else:
+                anchor['status'] = 'unknown-commit'
+                if not since: return out
+        if not anchor['date']:
+            if not since: raise ProviderError('Choose a starting point: a date or a commit.', 400)
+            anchor['date'] = since
+            found = self.api(f'/repos/{repo}/commits?sha={head}&until={since}&per_page=1')
+            if found: anchor['sha'] = commit_row(found[0])['sha']
+            elif anchor['status'] == 'ok': anchor['status'] = 'before-history'
+        date, base = anchor['date'], anchor['sha']
+        def commits_since(path=None, pages=COMMIT_PAGES):
+            rows, seen = [], False
+            for page in range(1, pages + 1):
+                query = f'/repos/{repo}/commits?sha={head}&since={date}' + (f'&path={quote(path, safe="/")}' if path else '') + f'&per_page={PAGE}&page={page}'
+                items = self.api(query)
+                for item in items:
+                    if cut and item.get('sha') == cut: seen = True; break
+                    rows.append(commit_row(item))
+                if seen or len(items) < PAGE: return rows, False, seen
+            return rows, True, seen
+        def record(key):
+            file = project['files'].get(key)
+            path = file['path'] if file else (project['root'] + '/' if project['root'] else '') + FILES[key]
+            rec = {'path':path, 'before':None, 'changed':False, 'commits':[], 'error':None}
+            if base == head: return rec
+            try:
+                old = None
+                if base:
+                    try: old = self.api(f'/repos/{repo}/contents/{quote(path, safe="/")}?ref={base}')
+                    except ProviderError as error:
+                        if error.status != 404: raise
+                if old is None and not file: return None
+                if old is not None and file and old.get('sha') == file.get('sha'): return rec
+                rec['changed'] = True
+                if old is not None: rec['before'] = decode_text(old)
+            except ProviderError as error:
+                rec.update(error=str(error), changed=False, before=None)
+                return rec
+            try: rec['commits'] = [row['sha'] for row in commits_since(path, 1)[0]]
+            except ProviderError: pass  # The change still shows; only its author is unknown.
+            return rec
+        def merged():
+            if not self.pulls: return {'items':[], 'truncated':False, 'error':PULLS_OFF}
+            items = self.api(f'/repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page={PAGE}')
+            rows = [{'number':pr.get('number'), 'title':pr.get('title') or '', 'url':pr.get('html_url') or '', 'merged_at':pr.get('merged_at'),
+                     'author':(pr.get('user') or {}).get('login') or ''} for pr in items if pr.get('merged_at') and pr['merged_at'] >= date]
+            return {'items':rows, 'truncated':len(items) >= PAGE and str(items[-1].get('updated_at') or '') >= date, 'error':None}
+        def open_pulls():
+            if not self.pulls: return {'items':[], 'error':PULLS_OFF}
+            items = self.api(f'/repos/{repo}/pulls?state=open&per_page={PAGE}')
+            return {'items':[{'number':pr.get('number'), 'title':pr.get('title') or '', 'url':pr.get('html_url') or '', 'author':(pr.get('user') or {}).get('login') or '',
+                              'reviewers':[r.get('login') for r in pr.get('requested_reviewers') or [] if isinstance(r, dict) and r.get('login')]} for pr in items], 'error':None}
+        def safely(job, empty):
+            try: return job()
+            except ProviderError as error: return dict(empty, error=str(error))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            listed = pool.submit(lambda: commits_since() if base != head else ([], False, True))
+            recs = {key:pool.submit(record, key) for key in CHANGE_KEYS}
+            got_merged = pool.submit(safely, merged, {'items':[], 'truncated':False})
+            got_open = pool.submit(safely, open_pulls, {'items':[]})
+            try:
+                rows, truncated, seen = listed.result()
+                out['commits'] = {'items':rows, 'truncated':truncated, 'error':None}
+                if cut and not seen and not truncated and anchor['status'] == 'ok': anchor['status'] = 'not-on-branch'
+            except ProviderError as error: out['commits']['error'] = str(error)
+            out['records'] = {key:rec for key,job in recs.items() if (rec := job.result()) is not None}
+            out['merged'] = got_merged.result(); out['open'] = got_open.result()
+        try: out['viewer'] = self.profile() if self.pulls else None
+        except ProviderError: out['viewer'] = None
+        return out
+
+class GitHubReader(ChangeReader):
     def __init__(self, api=gh_json, credential_identity=None):
         self.api=api
         self.identity=credential_identity or (globals()['credential_identity'] if api is gh_json else None)
@@ -386,6 +505,15 @@ class ScanState:
             if generation!=self.generation:raise ProviderError('Discovery changed. Open the project again.',409)
         return table
 
+    def changes(self, key, sha=None, since=None):
+        """Raw catch-up inputs for a project since a commit or a time. Not cached: each anchor is different."""
+        with self.lock:generation=self.generation
+        project=self.project(key)
+        result=self.reader.changes(project,sha,since)
+        with self.lock:
+            if generation!=self.generation:raise ProviderError('Discovery changed. Open the project again.',409)
+        return result
+
     def project(self, key):
         with self.lock:
             project=self.projects.get(key);account=self.data['account'];generation=self.generation
@@ -445,13 +573,15 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/issue':
                 from .issue_preview import issue_preview
                 return self.respond(200, issue_preview(query.get('url', [''])[0]))
+            if path=='/api/changes':
+                return self.respond(200,self.server.state.changes(query.get('id',[''])[0],query.get('sha',[''])[0] or None,query.get('since',[''])[0] or None))
             if path=='/api/pr':
                 project=self.server.state.project(query.get('project',[''])[0])
                 generation=self.server.state.generation
                 result=self.server.state.reader.pull_request(project,query.get('number',[''])[0])
                 if generation!=self.server.state.generation:raise ProviderError('Discovery changed. Open the project again.',409)
                 return self.respond(200,result)
-            files={'/':('index.html','text/html; charset=utf-8'),'/canvas-state.js':('canvas-state.js','text/javascript; charset=utf-8'),'/canvas-sections.js':('canvas-sections.js','text/javascript; charset=utf-8'),'/canvas-format.js':('canvas-format.js','text/javascript; charset=utf-8'),'/canvas-view.js':('canvas-view.js','text/javascript; charset=utf-8'),'/canvas-embeds.js':('canvas-embeds.js','text/javascript; charset=utf-8'),'/canvas-table.js':('canvas-table.js','text/javascript; charset=utf-8'),'/previews.js':('previews.js','text/javascript; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/theme.js':('theme.js','text/javascript; charset=utf-8'),'/markdown.js':('markdown.js','text/javascript; charset=utf-8'),'/media.js':('media.js','text/javascript; charset=utf-8'),'/vendor/mermaid.min.js':('vendor/mermaid.min.js','text/javascript; charset=utf-8')}
+            files={'/':('index.html','text/html; charset=utf-8'),'/canvas-state.js':('canvas-state.js','text/javascript; charset=utf-8'),'/canvas-sections.js':('canvas-sections.js','text/javascript; charset=utf-8'),'/canvas-format.js':('canvas-format.js','text/javascript; charset=utf-8'),'/canvas-view.js':('canvas-view.js','text/javascript; charset=utf-8'),'/canvas-embeds.js':('canvas-embeds.js','text/javascript; charset=utf-8'),'/canvas-table.js':('canvas-table.js','text/javascript; charset=utf-8'),'/catchup.js':('catchup.js','text/javascript; charset=utf-8'),'/previews.js':('previews.js','text/javascript; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/theme.js':('theme.js','text/javascript; charset=utf-8'),'/markdown.js':('markdown.js','text/javascript; charset=utf-8'),'/media.js':('media.js','text/javascript; charset=utf-8'),'/vendor/mermaid.min.js':('vendor/mermaid.min.js','text/javascript; charset=utf-8')}
             if path.startswith('/assets/'):
                 # Bundled fonts and icons only: plain names, known types, no traversal or links.
                 parts=path[len('/assets/'):].split('/')

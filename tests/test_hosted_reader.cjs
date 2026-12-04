@@ -505,3 +505,125 @@ test('Anatomy reads ANATOMY.md only; a legacy STRUCTURE.md is not a record', asy
     assert.equal(R.shareURL('https://h.test',project,key),'https://h.test/owner/repo?record=anatomy');
   }
 });
+
+/* Catch-up inputs (Reader.changes and ChangeReader.changes) give the same result from the same GitHub answers.
+   Failure modes: a date anchor before the first commit, a commit anchor that is unknown, rewritten away, or the head,
+   a record missing at the anchor or now, an unchanged record that is fetched or compared, a rate limit on commits or
+   pull requests, a page cap that is not reported, pull requests in the public view, and a review request for someone else. */
+function changesCase() {
+  const repo = 'example/alpha', HEAD = 'f'.repeat(40), BASE = 'b'.repeat(40), GONE = 'd'.repeat(40);
+  const sha = n => String(n).padStart(40, '0');
+  const b64 = text => Buffer.from(text).toString('base64');
+  const item = (n, date, message, login = 'ada') => ({ sha: typeof n === 'string' ? n : sha(n), html_url: `https://github.com/${repo}/commit/${typeof n === 'string' ? n : sha(n)}`, author: login ? { login } : null,
+    commit: { message, author: { name: login === 'mira' ? 'Mira Chen' : 'Ada Park', date }, committer: { date } } });
+  const since = '2026-11-26T09:00:00Z';
+  const project = { repo, root: '', revision: HEAD, files: {
+    vision: { path: 'VISION.md', sha: 'v2', size: 40 }, progress: { path: 'PROGRESS.md', sha: 'p1', size: 40 },
+    usage: { path: 'USAGE.md', sha: 'u2', size: 40 }, decisions: { path: 'DECISIONS.md', sha: 'd1', size: 40 } } };
+  const list = (...rows) => rows;
+  const routes = {
+    '/user': { login: 'ada' },
+    [`/repos/${repo}/commits?sha=${HEAD}&until=${since}&per_page=1`]: [item(BASE, '2026-11-25T00:00:00Z', 'Older')],
+    [`/repos/${repo}/commits?sha=${HEAD}&since=${since}&per_page=100&page=1`]: list(item(3, '2026-12-01T00:00:00Z', 'Ship\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'), item(2, '2026-11-28T00:00:00Z', 'Vision', 'mira')),
+    [`/repos/${repo}/commits?sha=${HEAD}&since=${since}&path=VISION.md&per_page=100&page=1`]: [item(2, '2026-11-28T00:00:00Z', 'Vision', 'mira')],
+    [`/repos/${repo}/commits?sha=${HEAD}&since=${since}&path=USAGE.md&per_page=100&page=1`]: { __error: ['GitHub denied access or reached a rate limit. Check access, then retry.', 403] },
+    [`/repos/${repo}/commits?sha=${HEAD}&since=${since}&path=DECISIONS.md&per_page=100&page=1`]: [item(3, '2026-12-01T00:00:00Z', 'Ship')],
+    [`/repos/${repo}/contents/VISION.md?ref=${BASE}`]: { type: 'file', sha: 'v1', size: 20, encoding: 'base64', content: b64('# Vision\n\nOld.') },
+    [`/repos/${repo}/contents/PROGRESS.md?ref=${BASE}`]: { type: 'file', sha: 'p1', size: 20, encoding: 'base64', content: b64('# Progress') },
+    [`/repos/${repo}/contents/USAGE.md?ref=${BASE}`]: { type: 'file', sha: 'u1', size: 20, encoding: 'base64', content: '!!not base64!!' },
+    [`/repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100`]: [
+      { number: 9, title: 'Ship', html_url: `https://github.com/${repo}/pull/9`, merged_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', user: { login: 'ada' } },
+      { number: 8, title: 'Closed, not merged', html_url: `https://github.com/${repo}/pull/8`, merged_at: null, updated_at: '2026-11-30T00:00:00Z', user: { login: 'mira' } },
+      { number: 7, title: 'Before the anchor', html_url: `https://github.com/${repo}/pull/7`, merged_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-27T00:00:00Z', user: { login: 'mira' } }],
+    [`/repos/${repo}/pulls?state=open&per_page=100`]: [
+      { number: 11, title: 'Invite links', html_url: `https://github.com/${repo}/pull/11`, user: { login: 'mira' }, requested_reviewers: [{ login: 'ada' }, { login: 'kim' }, null] }],
+    // A commit anchor that is on the branch, one that was rewritten away, and the head.
+    [`/repos/${repo}/commits/${BASE}`]: item(BASE, '2026-11-25T00:00:00Z', 'Older'),
+    [`/repos/${repo}/commits/${GONE}`]: item(GONE, since, 'Rewritten'),
+    [`/repos/${repo}/commits/${HEAD}`]: item(HEAD, '2026-12-02T00:00:00Z', 'Head'),
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&per_page=100&page=1`]: list(item(3, '2026-12-01T00:00:00Z', 'Ship'), item(BASE, '2026-11-25T00:00:00Z', 'Older'), item(1, '2026-11-25T00:00:00Z', 'Same second')),
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&path=VISION.md&per_page=100&page=1`]: [item(2, '2026-11-28T00:00:00Z', 'Vision', 'mira'), item(BASE, '2026-11-25T00:00:00Z', 'Older')],
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&path=USAGE.md&per_page=100&page=1`]: [],
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&path=DECISIONS.md&per_page=100&page=1`]: [],
+    // Before the first commit: nothing is older than 2020.
+    [`/repos/${repo}/commits?sha=${HEAD}&until=2020-01-01T00:00:00Z&per_page=1`]: [],
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2020-01-01T00:00:00Z&per_page=100&page=1`]: Array.from({ length: 100 }, (_, i) => item(100 + i, '2026-01-01T00:00:00Z', 'Work')),
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2020-01-01T00:00:00Z&per_page=100&page=2`]: Array.from({ length: 100 }, (_, i) => item(200 + i, '2025-01-01T00:00:00Z', 'Work')),
+    [`/repos/${repo}/commits?sha=${HEAD}&since=2020-01-01T00:00:00Z&per_page=100&page=3`]: Array.from({ length: 100 }, (_, i) => item(300 + i, '2024-01-01T00:00:00Z', 'Work')),
+  };
+  for (const name of ['VISION', 'PROGRESS', 'USAGE', 'DECISIONS']) routes[`/repos/${repo}/commits?sha=${HEAD}&since=2020-01-01T00:00:00Z&path=${name}.md&per_page=100&page=1`] = [];
+  for (const name of ['VISION', 'USAGE', 'DECISIONS']) routes[`/repos/${repo}/commits?sha=${HEAD}&since=${since}&path=${name}.md&per_page=100&page=1`] ??= [];
+  routes[`/repos/${repo}/commits?sha=${HEAD}&since=${since}&path=VISION.md&per_page=100&page=1`] = [item(2, '2026-11-28T00:00:00Z', 'Vision', 'mira')];
+  const runs = [
+    { name: 'date anchor', sha: null, since },
+    { name: 'commit anchor on the branch', sha: BASE, since: null },
+    { name: 'commit anchor rewritten away', sha: GONE, since: null },
+    { name: 'the head', sha: HEAD, since: null },
+    { name: 'unknown commit', sha: 'abc1234', since: null },
+    { name: 'unknown commit with a fallback date', sha: 'ABC1234', since },
+    { name: 'not a commit', sha: 'xyz', since: null },
+    { name: 'before the history, capped at 300 commits', sha: null, since: '2020-01-01T00:00:00Z' },
+    { name: 'public view', sha: null, since, pulls: false },
+    { name: 'rate limited', sha: null, since, limit: true },
+  ];
+  return { project, routes, runs };
+}
+
+test('catch-up inputs match the Python reader', async () => {
+  const { project, routes, runs } = changesCase();
+  const code = `
+import json,sys
+from horsemen_core.gui import GitHubReader, ProviderError
+data=json.load(sys.stdin);out=[]
+for run in data['runs']:
+    def api(path, paginate=False, run=run):
+        if run.get('limit') and ('&since=' in path or '/pulls?' in path): raise ProviderError('GitHub denied access or reached a rate limit. Check access, then retry.', 403)
+        if path not in data['routes']: raise ProviderError('Repository or record is no longer accessible.', 404)
+        value=data['routes'][path]
+        if isinstance(value,dict) and '__error' in value: raise ProviderError(*value['__error'])
+        return value
+    reader=GitHubReader(api)
+    if run.get('pulls') is False: reader.pulls=False
+    try: out.append(reader.changes(data['project'],run['sha'],run['since']))
+    except ProviderError as error: out.append({'error':str(error),'status':error.status})
+print(json.dumps(out))`;
+  const expected = JSON.parse(execFileSync('python3', ['-B', '-c', code], { input: JSON.stringify({ project, routes, runs }), env: { ...process.env, PYTHONPATH: root } }));
+  for (const [i, run] of runs.entries()) {
+    const api = async path => {
+      if (run.limit && (path.includes('&since=') || path.includes('/pulls?'))) throw new R.ProviderError('GitHub denied access or reached a rate limit. Check access, then retry.', 403);
+      if (!Object.hasOwn(routes, path)) throw new R.ProviderError('Repository or record is no longer accessible.', 404);
+      const value = routes[path];
+      if (value && value.__error) throw new R.ProviderError(...value.__error);
+      return structuredClone(value);
+    };
+    const reader = new R.Reader(api, null, 0);
+    if (run.pulls === false) reader.pulls = false;
+    let actual;
+    try { actual = await reader.changes(structuredClone(project), run.sha, run.since); }
+    catch (error) { actual = { error: error.message, status: error.status }; }
+    assert.deepEqual(actual, expected[i], run.name);
+  }
+  const [date, onBranch, rewritten, headRun, unknown, fallback, junk, capped, publicView, limited] = expected;
+  assert.equal(date.anchor.sha, 'b'.repeat(40));
+  assert.deepEqual(Object.keys(date.records).sort(), ['decisions', 'progress', 'usage', 'vision'], 'ANATOMY is missing now and at the anchor');
+  assert.deepEqual([date.records.vision.changed, date.records.vision.before, date.records.vision.commits.length], [true, '# Vision\n\nOld.', 1]);
+  assert.deepEqual([date.records.progress.changed, date.records.progress.before], [false, null], 'an unchanged blob is not read');
+  assert.equal(date.records.usage.error, 'Record could not be decoded as UTF-8 Markdown.');
+  assert.deepEqual([date.records.decisions.changed, date.records.decisions.before], [true, null], 'missing at the anchor');
+  assert.deepEqual(date.merged.items.map(pr => pr.number), [9]);
+  assert.deepEqual(date.open.items[0].reviewers, ['ada', 'kim']);
+  assert.equal(date.viewer, 'ada');
+  assert.equal(onBranch.anchor.status, 'ok'); assert.equal(onBranch.commits.items.length, 1, 'the list stops at the anchor commit');
+  assert.equal(onBranch.records.vision.commits.length, 1);
+  assert.equal(rewritten.anchor.status, 'not-on-branch');
+  assert.equal(headRun.commits.items.length, 0); assert.equal(Object.values(headRun.records).every(r => !r.changed), true);
+  assert.deepEqual([unknown.anchor.status, unknown.commits.items, unknown.records], ['unknown-commit', [], {}]);
+  assert.deepEqual([fallback.anchor.status, fallback.anchor.date, fallback.anchor.requested.sha], ['unknown-commit', '2026-11-26T09:00:00Z', 'abc1234']);
+  assert.equal(junk.anchor.status, 'unknown-commit');
+  assert.deepEqual([capped.anchor.status, capped.anchor.sha, capped.commits.items.length, capped.commits.truncated], ['before-history', null, 300, true]);
+  assert.equal(capped.records.vision.before, null);
+  assert.equal(publicView.merged.error, 'Pull requests are not available in the public view.'); assert.equal(publicView.viewer, null);
+  const limit = 'GitHub denied access or reached a rate limit. Check access, then retry.';
+  assert.deepEqual([limited.commits.error, limited.merged.error, limited.open.error], [limit, limit, limit], 'each source says it is not available');
+  assert.deepEqual([limited.records.vision.changed, limited.records.vision.commits], [true, []], 'a record diff stays when its commits are rate limited');
+});
