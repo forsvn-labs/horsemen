@@ -17,6 +17,10 @@ understand the project in five minutes.
 
 The owner writes VISION. Agents keep the other three current from evidence.
 
+A project with a visual product adds DESIGN.md (tokens, versions) and
+TASTE.md (the owner's taste, with evidence). Design originals live in Doop,
+not in a design repo or Drive. See [design records](references/design.md).
+
 ## Start of work
 
 Read the top of PROGRESS (the next action and the Shipping section). Open the

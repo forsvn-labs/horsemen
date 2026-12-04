@@ -1,8 +1,9 @@
 """Horsemen v2 records: find a project and check its four records.
 
 The rules match horsemen/scripts/check.sh (presence, word budgets, legacy
-files, at most 10 Shipped items) plus local checks the shell script cannot
-make: broken links, missing paths in ANATOMY, future dates, and canvas files.
+files, at most 10 Shipped items, TASTE.md sections) plus local checks the shell
+script cannot make: broken links, missing paths in ANATOMY, future dates,
+DESIGN.md front matter, the design canvas in ANATOMY Sources, and canvas files.
 """
 import os
 import re
@@ -14,7 +15,10 @@ from urllib.parse import unquote
 BUDGETS = {"VISION.md": 300, "USAGE.md": 800, "PROGRESS.md": 600, "ANATOMY.md": 800}
 RECORDS = list(BUDGETS)
 LEGACY = ["BRAIN.md", "STRUCTURE.md", "TECHSTACK.md", "STATUS.md"]
-SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "AGENTS.md", "CLAUDE.md"]
+SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "TASTE.md", "AGENTS.md", "CLAUDE.md"]
+TASTE_SECTIONS = ["North star", "References", "Always", "Never", "Voice", "Decisions", "Open questions"]
+TASTE_LINES = 120
+DESIGN_CANVAS = re.compile(r"https://(?:www\.)?doop\.design/")
 MARKERS = RECORDS + LEGACY
 RECORD_FILES = set(MARKERS + SUPPORTING)
 SHIPPED_LIMIT = 10
@@ -177,6 +181,37 @@ def check_links(root, name, text, add):
             add("error", "broken-link", name, f"Link target `{clean}` does not exist.")
 
 
+def check_design(texts, add):
+    """DESIGN.md front matter parses; TASTE.md has its sections; ANATOMY Sources links the canvas."""
+    from . import yaml_subset
+    design, taste = texts.get("DESIGN.md"), texts.get("TASTE.md")
+    if design is not None:
+        match = re.match(r"^---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", design, re.S)
+        if not match:
+            add("warning", "design-no-front-matter", "DESIGN.md",
+                "No YAML front matter. Put the production tokens between two `---` lines at the top.")
+        else:
+            try:
+                data = yaml_subset.parse(match.group(1))
+                if not isinstance(data, dict):
+                    raise yaml_subset.YamlError("the front matter is not a map")
+            except yaml_subset.YamlError as error:
+                add("error", "design-front-matter", "DESIGN.md", f"Front matter does not parse: {error}.")
+    if taste is not None:
+        titles = list(sections(taste))
+        for name in TASTE_SECTIONS:
+            if not any(title == name.lower() or title.startswith(name.lower() + " ") for title in titles):
+                add("error", "taste-section-missing", "TASTE.md", f"No `## {name}` section.")
+        lines = len(taste.splitlines())
+        if lines > TASTE_LINES:
+            add("warning", "taste-long", "TASTE.md", f"{lines} lines (about {TASTE_LINES} at most). Cut taste that has no evidence.")
+    if design is not None or taste is not None:
+        anatomy = texts.get("ANATOMY.md")
+        if anatomy is not None and not DESIGN_CANVAS.search(sections(anatomy).get("sources", "")):
+            add("warning", "design-canvas-missing", "ANATOMY.md",
+                "Design records exist, but Sources links no design canvas (doop.design). Design originals live there.")
+
+
 def check(root, top=None):
     root = Path(root).resolve()
     report = {"root": str(root), "records": [], "errors": [], "warnings": [],
@@ -206,6 +241,7 @@ def check(root, top=None):
         check_paths(root, "ANATOMY.md", texts["ANATOMY.md"], add)
     if texts["PROGRESS.md"] is not None:
         check_progress(texts["PROGRESS.md"], add)
+    check_design(texts, add)
     changelog = texts["CHANGELOG.md"] or ""
     for heading in re.findall(r"(?m)^##\s+(.*)$", changelog):
         for found in re.findall(DATE, heading):

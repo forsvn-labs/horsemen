@@ -26,7 +26,11 @@ long PROGRESS logs, and a README that holds usage. Convert them in one pass.
 7. **AGENTS.md or CLAUDE.md**: replace links to BRAIN, STRUCTURE, or
    TECHSTACK with links to the four records. Remove instructions that only
    existed to maintain the old records.
-8. Run `horsemen check`. Commit with the message "Migrate records to Horsemen v2".
+8. **BRAND.md, CREATIVE-DIRECTION.md, a separate design repo**: move tokens
+   and rules to DESIGN.md and evidence-backed taste to TASTE.md. Move the
+   design files to the product's Doop canvas, link it in ANATOMY Sources,
+   and archive the design repo. See [design records](design.md).
+9. Run `horsemen check`. Commit with the message "Migrate records to Horsemen v2".
 
 Do not create a substitute for BRAIN. Do not keep redirect stubs unless a
 live external link needs one.

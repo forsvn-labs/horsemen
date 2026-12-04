@@ -30,8 +30,12 @@ record only when its work changes a fact in that record.
 - "horsemen migrate": convert v1 records (BRAIN, STRUCTURE, TECHSTACK,
   STATUS, long PROGRESS logs) in one pass.
 - "horsemen check": run `sh scripts/check.sh <project>` from the skill folder.
-  It reports missing records, word budgets, legacy files, and more than 10
-  Shipped items, and exits 1 on any problem.
+  It reports missing records, word budgets, legacy files, more than 10
+  Shipped items, and a TASTE.md without its sections, and exits 1 on any problem.
+
+A product with a visual design can add DESIGN.md (tokens, versions) and
+TASTE.md (the owner's taste, with evidence). The designs live in Doop, linked
+from ANATOMY Sources. See [design records](horsemen/references/design.md).
 
 Limits: nothing enforces the instructions. Run the check in CI if you want
 enforcement.
@@ -47,7 +51,8 @@ python3 -m venv .venv && .venv/bin/python -m pip install .
 ```
 
 - `horsemen check [PATH]`: the skill's checks, plus broken links, missing
-  paths in ANATOMY, future dates, and canvas files. Legacy files are warnings.
+  paths in ANATOMY, future dates, canvas files, DESIGN.md front matter, and the
+  design canvas in Sources. Legacy files are warnings.
   Exit 0 when clean, 1 on errors, 2 on bad input. Add `--json` for scripts.
 - `horsemen inspect [PATH]`: check, plus local Git state and the top of
   PROGRESS. It never queries remote services.
