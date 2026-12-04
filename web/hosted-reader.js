@@ -413,9 +413,11 @@
     if (!anchor.date) {
       if (!since) throw new ProviderError('Choose a starting point: a date or a commit.', 400);
       anchor.date = since;
-      const found = await this.api(`/repos/${repo}/commits?sha=${head}&until=${since}&per_page=1`);
-      if (found.length) anchor.sha = commitRow(found[0]).sha;
-      else if (anchor.status === 'ok') anchor.status = 'before-history';
+      if (!anchor.sha) {  // A commit with no date in the answer keeps its SHA; its time comes from the fallback.
+        const found = await this.api(`/repos/${repo}/commits?sha=${head}&until=${since}&per_page=1`);
+        if (found.length) anchor.sha = commitRow(found[0]).sha;
+        else if (anchor.status === 'ok') anchor.status = 'before-history';
+      }
     }
     const date = anchor.date, base = anchor.sha;
     const commitsSince = async (path = null, pages = COMMIT_PAGES) => {

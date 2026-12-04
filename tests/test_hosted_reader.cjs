@@ -541,6 +541,7 @@ function changesCase() {
     [`/repos/${repo}/commits/${BASE}`]: item(BASE, '2026-11-25T00:00:00Z', 'Older'),
     [`/repos/${repo}/commits/${GONE}`]: item(GONE, since, 'Rewritten'),
     [`/repos/${repo}/commits/${HEAD}`]: item(HEAD, '2026-12-02T00:00:00Z', 'Head'),
+    [`/repos/${repo}/commits/${'e'.repeat(40)}`]: { sha: 'e'.repeat(40), commit: {} },
     [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&per_page=100&page=1`]: list(item(3, '2026-12-01T00:00:00Z', 'Ship'), item(BASE, '2026-11-25T00:00:00Z', 'Older'), item(1, '2026-11-25T00:00:00Z', 'Same second')),
     [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&path=VISION.md&per_page=100&page=1`]: [item(2, '2026-11-28T00:00:00Z', 'Vision', 'mira'), item(BASE, '2026-11-25T00:00:00Z', 'Older')],
     [`/repos/${repo}/commits?sha=${HEAD}&since=2026-11-25T00:00:00Z&path=USAGE.md&per_page=100&page=1`]: [],
@@ -562,6 +563,7 @@ function changesCase() {
     { name: 'unknown commit', sha: 'abc1234', since: null },
     { name: 'unknown commit with a fallback date', sha: 'ABC1234', since },
     { name: 'not a commit', sha: 'xyz', since: null },
+    { name: 'a commit answer with no date uses the fallback time', sha: 'e'.repeat(40), since },
     { name: 'before the history, capped at 300 commits', sha: null, since: '2020-01-01T00:00:00Z' },
     { name: 'public view', sha: null, since, pulls: false },
     { name: 'rate limited', sha: null, since, limit: true },
@@ -603,7 +605,8 @@ print(json.dumps(out))`;
     catch (error) { actual = { error: error.message, status: error.status }; }
     assert.deepEqual(actual, expected[i], run.name);
   }
-  const [date, onBranch, rewritten, headRun, unknown, fallback, junk, capped, publicView, limited] = expected;
+  const [date, onBranch, rewritten, headRun, unknown, fallback, junk, undated, capped, publicView, limited] = expected;
+  assert.deepEqual([undated.anchor.sha, undated.anchor.date], ['e'.repeat(40), '2026-11-26T09:00:00Z']);
   assert.equal(date.anchor.sha, 'b'.repeat(40));
   assert.deepEqual(Object.keys(date.records).sort(), ['decisions', 'progress', 'usage', 'vision'], 'ANATOMY is missing now and at the anchor');
   assert.deepEqual([date.records.vision.changed, date.records.vision.before, date.records.vision.commits.length], [true, '# Vision\n\nOld.', 1]);

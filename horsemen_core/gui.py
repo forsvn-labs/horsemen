@@ -219,8 +219,8 @@ class ChangeReader:
         if not anchor['date']:
             if not since: raise ProviderError('Choose a starting point: a date or a commit.', 400)
             anchor['date'] = since
-            found = self.api(f'/repos/{repo}/commits?sha={head}&until={since}&per_page=1')
-            if found: anchor['sha'] = commit_row(found[0])['sha']
+            if anchor['sha']: pass  # A commit with no date in the answer: its time comes from the fallback.
+            elif (found := self.api(f'/repos/{repo}/commits?sha={head}&until={since}&per_page=1')): anchor['sha'] = commit_row(found[0])['sha']
             elif anchor['status'] == 'ok': anchor['status'] = 'before-history'
         date, base = anchor['date'], anchor['sha']
         def commits_since(path=None, pages=COMMIT_PAGES):
