@@ -11,6 +11,54 @@
         ],
         "createdAt": "2026-11-19T08:40:13.940Z",
         "reason": "owner brief (via parent task): keep Engraved bone and ink as the default look; bone paper predates this change"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "gravure",
+        "createdAt": "2026-12-04T18:53:33.734Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "beacon",
+        "createdAt": "2026-12-04T18:53:33.748Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "opaline",
+        "createdAt": "2026-12-04T18:53:33.760Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "folio",
+        "createdAt": "2026-12-04T18:53:33.773Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "diode",
+        "createdAt": "2026-12-04T18:53:33.786Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "tessera",
+        "createdAt": "2026-12-04T18:53:33.800Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "brioche",
+        "createdAt": "2026-12-04T18:53:33.813Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "mallow",
+        "createdAt": "2026-12-04T18:53:33.827Z",
+        "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
       }
     ]
   }

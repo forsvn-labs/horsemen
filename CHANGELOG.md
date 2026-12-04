@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05
+
+- Home shows what changed since your last visit: a change note under each record card, and a rail with what waits on you, the decisions, and one line for everything else. Choose the starting point with Since; it moves only when you select Mark caught up. DECISIONS.md is an optional fifth record. [PR #68](https://github.com/forsvn-labs/horsemen/pull/68).
+
+## 2026-12-04
+
+- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66).
+
 ## 2026-12-02
 
 - ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65).
