@@ -351,7 +351,7 @@ test('the read proxy lists the open pull request of horsemen/canvas only', async
   assert.equal(ok.status, 200);
   assert.equal(calls[0].url, 'https://api.github.test/repos/example/alpha/pulls?state=open&head=example%3Ahorsemen%2Fcanvas&per_page=1');
   assert.equal(calls[0].headers.get('authorization'), 'Bearer ghu_viewer', 'a read uses the viewer token');
-  for (const q of ['state=open&head=other:horsemen/canvas', 'state=open&head=example:main', 'state=open', 'state=closed&head=example:horsemen/canvas', 'head=example:horsemen/canvas']) {
+  for (const q of ['state=open&head=other:horsemen/canvas', 'state=open&head=example:main', 'state=all', 'state=closed&head=example:horsemen/canvas', 'head=example:horsemen/canvas']) {
     mockFetch(async () => json([]));
     assert.equal((await call('/gh/repos/example/alpha/pulls?' + q, { headers: s.headers })).status, 404, q); assert.equal(calls.length, 0, q);
   }

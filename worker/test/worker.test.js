@@ -179,6 +179,39 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   assert.equal(calls.at(-1).url, 'https://api.github.test/user', 'unknown query keys are dropped');
 });
 
+/* Catch-up reads (web/hosted-reader.js Reader.changes): the commit list of one branch since or until a time, optionally
+   for one record path, and the open or recently closed pull requests of the repository. Strict queries only. */
+test('the proxy forwards catch-up commit and pull request lists with strict queries', async () => {
+  const { headers } = await signIn();
+  mockFetch(async () => json([]));
+  const sha = 'a'.repeat(40);
+  const allowed = [
+    [`/repos/example/alpha/commits?sha=${sha}&until=2026-11-26T09:00:00Z&per_page=1`, `/repos/example/alpha/commits?sha=${sha}&until=2026-11-26T09%3A00%3A00Z&per_page=1`],
+    [`/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&per_page=100&page=3`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09%3A00%3A00Z&per_page=100&page=3`],
+    [`/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&path=apps/web/DECISIONS.md&per_page=100&page=1&evil=1`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09%3A00%3A00Z&path=apps%2Fweb%2FDECISIONS.md&per_page=100&page=1`],
+    ['/repos/example/alpha/pulls?state=closed&sort=updated&direction=desc&per_page=100', '/repos/example/alpha/pulls?state=closed&sort=updated&direction=desc&per_page=100'],
+    ['/repos/example/alpha/pulls?state=open&per_page=100', '/repos/example/alpha/pulls?state=open&per_page=100'],
+  ];
+  for (const [p, forwarded] of allowed) {
+    const res = await call('/gh' + p, { headers }); assert.equal(res.status, 200, p);
+    assert.equal(calls.at(-1).url, 'https://api.github.test' + forwarded, p);
+    assert.equal(calls.at(-1).headers.get('authorization'), 'Bearer ghu_one');
+  }
+  const before = calls.length;
+  const denied = [
+    '/repos/example/alpha/commits', `/repos/example/alpha/commits?since=2026-11-26T09:00:00Z`, '/repos/example/alpha/commits?sha=main&since=2026-11-26T09:00:00Z',
+    `/repos/example/alpha/commits?sha=${sha}`, `/repos/example/alpha/commits?sha=${sha}&since=yesterday`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26`,
+    `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&path=../secrets`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&path=a/./b.md`,
+    `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&path=/etc/passwd`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&per_page=101`,
+    `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&page=11`, `/repos/example/alpha/commits?sha=${sha}&since=2026-11-26T09:00:00Z&author=ada`.replace('&author=ada', '&per_page=0'),
+    '/repos/example/alpha/pulls?state=all', '/repos/example/alpha/pulls?state=closed&sort=created', '/repos/example/alpha/pulls?state=closed&direction=asc',
+    '/repos/example/alpha/pulls', '/repos/example/alpha/pulls?state=open&per_page=1000', '/repos/example/alpha/pulls?state=closed&head=example:main',
+    '/search/issues?q=repo:example/alpha', '/repos/example/alpha/compare/main...dev',
+  ];
+  for (const p of denied) assert.equal((await call('/gh' + p, { headers })).status, 404, p);
+  assert.equal(calls.length, before, 'denied queries never reach GitHub');
+});
+
 test('GitHub errors map to plain messages without provider text; 304 passes through', async () => {
   const { headers } = await signIn();
   for (const [status, expected] of [[401, 401], [403, 403], [429, 403], [404, 404], [409, 409], [422, 422], [500, 502]]) {
@@ -313,6 +346,7 @@ function publicGitHub({ privateRepo = false } = {}) {
     if (u.pathname === '/repos/example/secret') return privateRepo ? json({ id: 8, full_name: 'example/secret', private: true }) : json({ message: 'Not Found' }, 404);
     if (u.pathname.startsWith('/repos/example/open/commits/')) return req.headers.get('if-none-match') === '"c1"' ? new Response(null, { status: 304, headers: { etag: '"c1"' } }) : json({ sha: 'a'.repeat(40) }, 200, { etag: '"c1"', 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' });
     if (u.pathname.startsWith('/repos/example/open/git/blobs/')) return json({ encoding: 'base64', content: 'IyBIaQ==' });
+    if (u.pathname === '/repos/example/open/commits') return json([]);
     return json({ message: 'Not Found' }, 404);
   });
 }
@@ -414,4 +448,12 @@ test('adding or switching an account uses GitHub account selection and keeps the
     assert.equal(params.get('login'), login);
     assert.ok(params.get('state'));
   }
+});
+
+test('the public proxy reads commit lists of public repositories but no pull request lists', async () => {
+  publicGitHub(); const e = env({ CACHE: memoryCache() }), h = { 'sec-fetch-site': 'same-origin' }, sha = 'a'.repeat(40);
+  assert.equal((await call(`/pub/repos/example/open/commits?sha=${sha}&since=2026-11-26T09:00:00Z&per_page=100&page=1`, { headers: h }, e)).status, 200);
+  assert.ok(calls.every(r => r.headers.get('authorization') === anonymous));
+  for (const q of ['state=open&per_page=100', 'state=closed&sort=updated&direction=desc&per_page=100'])
+    assert.equal((await call('/pub/repos/example/open/pulls?' + q, { headers: h }, e)).status, 404, q);
 });
