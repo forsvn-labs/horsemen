@@ -40,4 +40,3 @@ Plain words, present tense, one idea per line. Source: the
 ## Open questions
 
 - Fewer labels on each card (seal and name only)? Source: [design audit](docs/product/design-audit.md), larger idea 2.
-- Should Horsemen have a Doop canvas for its own screens? None exists yet.

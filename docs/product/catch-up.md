@@ -129,5 +129,6 @@ stores no project data.
 2. Approve the five signal rules, or change the order?
 3. Should the briefing cover one project or all of the owner's projects at once
    (a portfolio view)?
-4. Which interface option? See the Doop canvas linked from ANATOMY Sources once
-   the options exist.
+4. Which interface option? Three are on the [Horsemen Doop canvas](https://doop.design/c/-lKBXHE2cs):
+   A Briefing, B Timeline, C Map + change overlay. Recommended: A as home, the
+   map one click away with C's "changed since" stamps.
