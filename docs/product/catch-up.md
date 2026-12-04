@@ -1,6 +1,8 @@
 # Proposal: Horsemen as the catch-up surface
 
-Status: proposal for the owner, 2026-12-04. Nothing here is approved or built.
+Status: approved by the owner 2026-12-05. Home is Option C (map + change
+overlay); one project per view. DECISIONS.md and the five signal rules are
+in scope. Not built yet.
 
 ## The job
 
@@ -111,8 +113,9 @@ stores no project data.
   terminal. `horsemen check` validates DECISIONS.md.
 - **MCP**: one new tool, `catchup`, so an agent can brief itself or the owner
   at the start of a session.
-- **Viewer**: the catch-up briefing becomes the home screen. The canvas stays as
-  the map for structure (ANATOMY, design boards), not the front door.
+- **Viewer**: the home map gains a change overlay (Option C): each record card
+  shows what changed since the anchor, and a change rail holds Waiting on you,
+  Decisions and the folded line. A phone shows the same content as a list.
 
 ## What this proposal pushes back on
 
@@ -120,15 +123,13 @@ stores no project data.
 | --- | --- | --- |
 | Show everything agents did | The reader drowns; it is Git log with a nicer font | Signal rules above; fold the rest |
 | A summary written by a model on each visit | Cost, latency, and invented summaries of real work | Summaries come from record diffs that agents already wrote. A model summary is optional and labelled |
-| Keep the canvas as the home screen | A canvas shows space, not time. Catch-up is about time | Briefing first; canvas one click away |
+| Keep the canvas as the home screen | A canvas shows space, not time. Catch-up is about time | The owner chose the map (2026-12-05). The overlay and the change rail add time to it |
 | Store reading state on the server | Breaks the "no project data" promise | Browser storage only |
 
-## Open questions for the owner
+## Owner decisions (2026-12-05)
 
-1. Approve DECISIONS.md as the fifth record?
-2. Approve the five signal rules, or change the order?
-3. Should the briefing cover one project or all of the owner's projects at once
-   (a portfolio view)?
-4. Which interface option? Three are on the [Horsemen Doop canvas](https://doop.design/c/-lKBXHE2cs):
-   A Briefing, B Timeline, C Map + change overlay. Recommended: A as home, the
-   map one click away with C's "changed since" stamps.
+1. DECISIONS.md: approved as the fifth record.
+2. Signal rules: approved as written.
+3. Scope: one project per view. No portfolio view.
+4. Interface: Option C, Map + change overlay, on the
+   [Horsemen Doop canvas](https://doop.design/c/-lKBXHE2cs). A and B are not built.

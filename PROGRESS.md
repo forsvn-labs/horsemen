@@ -1,7 +1,7 @@
 # Progress
 
-Next action: finish migrating Hung's projects to v2, with ANATOMY diagrams
-and major versions.
+Next action: build the catch-up home (Option C, map + change overlay) from
+[the approved proposal](docs/product/catch-up.md).
 
 ## Shipping
 
@@ -10,6 +10,7 @@ and major versions.
 
 ## Next
 
+- Finish migrating the owner's projects to v2, with ANATOMY diagrams and major versions.
 - Fix the browser check step "Home returns with its record cards" (`scripts/test_gui_e2e.py` line 596). It fails on `main` too.
 - Use Daily changes and the canvas editor on real projects, and note what to improve.
 - Hosted viewer: branch and pull request views.
