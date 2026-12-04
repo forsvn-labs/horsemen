@@ -145,8 +145,11 @@ that person. The Worker uses the signed-in person's token for the save. The inst
   saved or discarded. Sign-out removes the active account’s drafts. Older drafts without an owner stay in the tab until it closes. The page warns before it
   closes with an unsaved draft.
 - **What stays read-only.** The public view (`/pub/*`) and the read proxy
-  (`/gh/*`) accept GET only. The read proxy lists open pull requests only for
-  the head `<owner>:horsemen/canvas`, and only in the signed-in view. The public view and the local app do not load
+  (`/gh/*`) accept GET only. The read proxy lists pull requests only in the
+  signed-in view, and only for the head `<owner>:horsemen/canvas` or for
+  catch-up (`state=open`, or `state=closed&sort=updated&direction=desc`).
+  Catch-up commit lists need a 40-character branch head, a time, and at most
+  a record path; other query values are refused. The public view and the local app do not load
   the edit script. An instance without the three editor secrets has no write
   route and keeps the read-only text on the sign-in page.
 

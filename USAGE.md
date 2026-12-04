@@ -31,7 +31,12 @@ record only when its work changes a fact in that record.
   STATUS, long PROGRESS logs) in one pass.
 - "horsemen check": run `sh scripts/check.sh <project>` from the skill folder.
   It reports missing records, word budgets, legacy files, more than 10
-  Shipped items, and a TASTE.md without its sections, and exits 1 on any problem.
+  Shipped items, a TASTE.md without its sections, and malformed DECISIONS
+  lines, and exits 1 on any problem.
+
+Any project can add DECISIONS.md: one line per decision with its date, why,
+who decided, and a discussion link. The agent adds a line when its work makes
+or records a decision.
 
 A product with a visual design can add DESIGN.md (tokens, versions) and
 TASTE.md (the owner's taste, with evidence). The designs live in Doop, linked
@@ -83,11 +88,19 @@ connect elements. Each save is one commit by you, to the default branch. When
 that branch is protected, the save goes to a branch named horsemen/canvas with
 a link to open a pull request.
 
+Home shows what changed since you last looked. Choose Since (Last visit, 24
+hours, 7 days, 30 days, or a commit); the default is 7 days. Each record card
+has a plate with its signal changes and links to the commits and the diff. The
+change rail lists pull requests that wait on you, new decisions, and one line
+for all other commits. Mark caught up saves this commit as your last visit in
+this browser. On a phone, the same items open in the list.
+
 Run the viewer locally with an existing `gh` sign-in:
 `python3 scripts/serve_gui.py`, then open <http://127.0.0.1:8787>. Preview a
 working copy with `--project .`. The local viewer is read-only. To host your
 own, see [worker/README.md](worker/README.md).
 
-Limits: the viewer stores no project data. It shows the default branch, so
+Limits: the viewer stores no project data. Catch-up reads GitHub history, so a
+working-copy preview has none, and the public view checks no pull requests. It shows the default branch, so
 push record changes to see them. A folder is a project when it has at least
 two of the four records.

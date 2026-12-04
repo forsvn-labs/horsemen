@@ -1,17 +1,20 @@
 # Progress
 
-Next action: build the catch-up home (Option C, map + change overlay) from
-[the approved proposal](docs/product/catch-up.md).
+Next action: merge the catch-up home pull request, then deploy the Worker.
 
 ## Shipping
 
+- Catch-up home, slice 1: DECISIONS.md as an optional fifth record, changes
+  since an anchor in both readers and the Worker, five signal rules, and the
+  Home overlay (Since, change plates, change rail, Mark caught up).
 - Canvas workspace: all slices are live. Waiting for the owner's use on real
   projects; open audit items are in the [design audit](docs/product/design-audit.md).
 
 ## Next
 
 - Finish migrating the owner's projects to v2, with ANATOMY diagrams and major versions.
-- Fix the browser check step "Home returns with its record cards" (`scripts/test_gui_e2e.py` line 596). It fails on `main` too.
+- Catch-up: CLI `horsemen catchup`, MCP `catchup` tool, a portfolio view of
+  all projects, and model-written summaries.
 - Use Daily changes and the canvas editor on real projects, and note what to improve.
 - Hosted viewer: branch and pull request views.
 

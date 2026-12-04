@@ -2,7 +2,9 @@
 
 Status: approved by the owner 2026-12-05. Home is Option C (map + change
 overlay); one project per view. DECISIONS.md and the five signal rules are
-in scope. Not built yet.
+in scope. Slice 1 is built: DECISIONS.md, the readers, the signal rules,
+and the Home overlay. The CLI command, the MCP tool, the portfolio view, and
+model-written summaries are not built.
 
 ## The job
 
