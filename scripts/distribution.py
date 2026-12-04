@@ -7,7 +7,7 @@ from pathlib import Path
 import stat
 import zipfile
 
-REQUIRED = {"SKILL.md", "references/standard.md", "references/templates.md", "references/migrate.md", "scripts/check.sh"}
+REQUIRED = {"SKILL.md", "references/standard.md", "references/templates.md", "references/migrate.md", "references/design.md", "scripts/check.sh"}
 ALLOWED = {".md", ".sh"}
 MAX_SKILL_BYTES = 2500  # SKILL.md loads in every session that uses the skill. Keep it small.
 

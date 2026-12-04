@@ -17,7 +17,7 @@ Fan, and Compass at five sizes on light and dark backgrounds.
 
 | File in `web/assets/icons/` | Purpose |
 | --- | --- |
-| `icons.svg` | 41 symbols on a 24 × 24 grid |
+| `icons.svg` | 44 symbols on a 24 × 24 grid |
 | `seals.svg` | Four engraved seals on a 120 × 120 grid |
 | `app-icon.svg` | Full colour master on a 1024 × 1024 grid |
 | `app-icon.png` | 1024 × 1024 transparent-corner export |

@@ -1,7 +1,8 @@
 # Templates
 
 Copy the needed template. Replace each `<...>`. Delete any section that has
-nothing true to say.
+nothing true to say. The optional DESIGN.md and TASTE.md templates are in
+[design records](design.md).
 
 ## VISION.md
 

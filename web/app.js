@@ -1,6 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const names={vision:'VISION.md',progress:'PROGRESS.md',usage:'USAGE.md',structure:'ANATOMY.md',readme:'README.md',changelog:'CHANGELOG.md','design-doc':'DESIGN.md'};
+/* DESIGN.md and TASTE.md are optional: their cards show only when the file exists. */
+const OPTIONAL_CARDS=['design-doc','taste-doc'];
+const names={vision:'VISION.md',progress:'PROGRESS.md',usage:'USAGE.md',structure:'ANATOMY.md',readme:'README.md',changelog:'CHANGELOG.md','design-doc':'DESIGN.md','taste-doc':'TASTE.md'};
 let projects=[],current=0,zoom=1,records={},opener=null,request=0,scanRun=0;
 /* Canvases: Home shows the records. Each record has a canvas of its sections; a canvas file
    (.horsemen/canvas/<name>.canvas) adds its elements at their saved places. A file with another name is a board.
@@ -9,7 +11,7 @@ let projects=[],current=0,zoom=1,records={},opener=null,request=0,scanRun=0;
 let canvasKey='home',needsFit=false,shownProject=null,canvasFiles=new Map(),canvasView=null,recordsLoaded=false;const sectionSpots=new Map(),sectionNodes=new Map(),lastCanvas=new Map(),cameras=new Map();
 const F=HorsemenCanvasFormat,V=HorsemenCanvasView;
 const session=$('meta[name="horsemen-session"]').content;
-const titles={vision:'Vision',progress:'Progress',usage:'Usage',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design'};
+const titles={vision:'Vision',progress:'Progress',usage:'Usage',structure:'Anatomy',readme:'README',changelog:'Changelog','design-doc':'Design','taste-doc':'Taste'};
 const icon=(name,cls='icon')=>'<svg class="'+cls+'" aria-hidden="true"><use href="/assets/icons/'+(name.startsWith('seal-')?'seals':'icons')+'.svg#'+name+'"/></svg>';
 const kindIcon=kind=>kind==='document'?'document':kind==='external'?'external':'link';
 const {escapeHTML,safeURL}=HorsemenMarkdown;
@@ -574,7 +576,7 @@ function setTone(el,color){const tone=V.tone(color);if(tone?.preset)el.dataset.t
 function buildCanvas(){
   for(const el of $$('.canvas-node'))el.remove();sectionSpots.clear();sectionNodes.clear();canvasView=null;
   const home=canvasKey==='home',p=projects[current];
-  for(const el of recordCards)el.hidden=!home||(el.dataset.artifact==="design-doc"&&!records["design-doc"]?.path);world.dataset.canvas=canvasKey;
+  for(const el of recordCards)el.hidden=!home||(OPTIONAL_CARDS.includes(el.dataset.artifact)&&!records[el.dataset.artifact]?.path);world.dataset.canvas=canvasKey;
   if(!home&&p){
     /* In edit mode (hosted, canvas-editor.js) the draft of this canvas shows in place of its file. */
     const file=window.HorsemenEditor?.file(canvasKey)??canvasFiles.get(canvasKey)??null;
@@ -736,7 +738,7 @@ async function clearWorkspace(){
 }
 $('#connect').onclick=()=>{closeMenus();scan()};$('#clear').onclick=()=>{closeMenus();clearWorkspace()};
 const canvas=$('.canvas'), world=$('#map');
-const defaults={vision:[0,0],progress:[360,0],usage:[0,248],structure:[360,248],readme:[0,496],changelog:[233,496],'design-doc':[466,496]};
+const defaults={vision:[0,0],progress:[360,0],usage:[0,248],structure:[360,248],readme:[0,496],changelog:[233,496],'design-doc':[466,496],'taste-doc':[699,496]};
 let layouts={},camera={x:30,y:30,z:1},gesture=null,spaceDown=false,suppressClick=false,pinch=null;
 const pointers=new Map();let highestLayer=2;
 let selected=new Set(),tool='select';const expandedConnections=new Map(),baseRelations=[],loadingLinks=new Set();

@@ -59,6 +59,10 @@ code. Other themes can change typefaces without changing hierarchy.
 Keep the four core records prominent and supporting material separate. Offer
 a path to the source and evidence from both the canvas and the reader.
 
+Fonts are OFL 1.1 files in `web/assets/fonts/`; the license is in
+[OFL.txt](web/assets/fonts/OFL.txt). Taste and its evidence are in
+[TASTE.md](TASTE.md).
+
 ## Components
 
 Pair each record seal with a text label. A section card opens the right part
@@ -70,3 +74,17 @@ of the reader. The Junction icon remains four connected core records.
 - Do check the reader at desktop and narrow widths.
 - Don't hard-code the light palette into shared components.
 - Don't use fictional demo data to describe a live project.
+
+## Versions
+
+| Version | Status | Doop frames | Notes |
+| --- | --- | --- | --- |
+| Engraved (Bone palette) | production | None yet | Default since [PR #20](https://github.com/forsvn-labs/horsemen/pull/20). Other themes are reader options, not versions. |
+
+## Surface map
+
+| Surface | Where in code | Doop page |
+| --- | --- | --- |
+| Local workspace | `web/`, served by `horsemen_core/gui.py` | Product UI |
+| Hosted viewer | `web/` on `worker/` | Product UI |
+| Sign-in page | `worker/src/index.js` | Product UI |

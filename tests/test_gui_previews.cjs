@@ -19,6 +19,8 @@ assert(preview('changelog','# Changelog\n## 2026-11-18\n- Delivered search\n[PR]
 assert(!JSON.stringify(preview('changelog','# Changelog\n## New\n- Current\n## Old\n- Older')).includes('Older'));
 assert(preview('readme','# App\n<!-- hidden -->\nAn easier start.').items.some(i=>i.text==='An easier start.'));
 assert.equal(preview('vision','').items.length,0);
+// TASTE.md shows its north star, as DESIGN.md shows its overview.
+assert.deepEqual(preview('taste-doc','# Taste\n## North star\nNotes that feel like paper.\n## Never\n- Gradients.').items[0],{label:'North star',text:'Notes that feel like paper.'});
 
 assert(!JSON.stringify(preview('progress','# Progress\nNext action: Review\n## Historical ships\n## Shipped\n- Old deployment')).includes('Old deployment'));
 assert(preview('structure','# Structure\n## Map\napp/\n## Commands\nbun test').items.some(i=>i.label==='Project map'&&i.text==='app/'));

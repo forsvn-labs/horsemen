@@ -42,6 +42,9 @@ it?" If not, delete it.
 11. **Fixed shape.** Keep the template headings so readers know where to
    look. Delete an empty section. Do not leave a placeholder.
 12. **No secrets.** Name the account or vault item. Never write the value.
+13. **Designs live in a canvas.** DESIGN.md and TASTE.md hold the rules;
+   the originals live in Doop and ANATOMY Sources links the canvas. Never
+   invent taste: each TASTE line names its source. See [design records](design.md).
 
 ## Signs of bloat
 
