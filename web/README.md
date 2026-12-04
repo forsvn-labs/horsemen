@@ -23,7 +23,7 @@ The same app also runs as a hosted viewer with GitHub sign-in. The hosted site u
 See [the hosted viewer](../worker/README.md).
 
 
-Design appears when the project has a root DESIGN.md. Tech stack belongs in
+Design and Taste appear when the project has a root DESIGN.md or TASTE.md. Tech stack belongs in
 Anatomy; the viewer still opens legacy TECHSTACK.md links.
 
 ## Discuss a working copy
@@ -124,7 +124,7 @@ write access can [edit a canvas](#edit-a-canvas-hosted). The format and its limi
 [the canvas workspace design](../docs/product/canvas-workspace.md#canvas-file-format).
 
 - **Which canvas.** A file with the name of a record (`vision`, `progress`,
-  `brain`, `structure`, `readme`, `changelog`, `design-doc`, `techstack`) belongs to the
+  `brain`, `structure`, `readme`, `changelog`, `design-doc`, `taste-doc`, `techstack`) belongs to the
   canvas of that record. A file with another name is a board. The rail lists
   the boards after the records, in name order, with the name in title case
   (`launch-plan` shows as "Launch plan"). A project can have 20 canvas files.

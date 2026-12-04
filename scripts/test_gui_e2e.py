@@ -593,7 +593,7 @@ try:
     browser('click','#workspace-toggle');browser('click','[data-project]:not(.active)');browser('wait','--fn','document.body.dataset.state === "ready" && projects[current].repo === "example/alpha"')
     assert value('JSON.stringify(canvasKey)')=='usage', 'A project opens on its last canvas'
     browser('click','[data-canvas="home"]')
-    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===(e.dataset.artifact==="design-doc")),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
+    assert value('JSON.stringify([canvasKey,recordCards.every(e=>e.hidden===["design-doc","taste-doc"].includes(e.dataset.artifact)),document.querySelectorAll(".section-card").length,document.querySelector("#project-name").textContent,location.hash==="#p="+projects[current].id])')==['home',True,0,'alpha',True], 'Home returns with its record cards'
 
     # Canvas files (.horsemen/canvas): boards in the rail, the elements of a file over the generated canvas, and a message for a file that is not valid.
     assert value('JSON.stringify([...document.querySelectorAll("#canvases > *")].map(e=>e.dataset.canvas||e.textContent))')==['home','vision','progress','usage','structure','changelog','design-doc','Boards',*BOARDS], 'Boards follow the records in name order; home.canvas, a bad file name, and a file outside the project root are not boards'

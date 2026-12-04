@@ -48,6 +48,8 @@
       if(links.length)add('Evidence links',links.map(m=>m[1]).slice(0,3).join(' · '));
     }else if(key==='design-doc'){
       from('Overview',/^overview$/i);
+    }else if(key==='taste-doc'){
+      from('North star',/^north star$/i);
     }else if(key==='readme'){
       const intro=blocks.find(b=>b.heading===title);add('About',excerpt(intro));from('Get started',/get started|quick.?start|install|setup/i);
     }
