@@ -17,7 +17,7 @@ from .records import sections
 from .gui_links import canvas_links, connections
 
 FILES = {'vision': 'VISION.md', 'usage': 'USAGE.md', 'progress': 'PROGRESS.md',
-         'structure': 'ANATOMY.md', 'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'design-doc': 'DESIGN.md', 'taste-doc': 'TASTE.md'}
+         'structure': 'ANATOMY.md', 'readme': 'README.md', 'changelog': 'CHANGELOG.md', 'design-doc': 'DESIGN.md', 'taste-doc': 'TASTE.md', 'decisions': 'DECISIONS.md'}
 CORE = ('vision', 'usage', 'progress', 'structure')  # The four records; a project root has at least two.
 EXCLUDED = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor'}
 MAX_FILE = 512 * 1024

@@ -20,6 +20,7 @@ assert(!JSON.stringify(preview('changelog','# Changelog\n## New\n- Current\n## O
 assert(preview('readme','# App\n<!-- hidden -->\nAn easier start.').items.some(i=>i.text==='An easier start.'));
 assert.equal(preview('vision','').items.length,0);
 // TASTE.md shows its north star, as DESIGN.md shows its overview.
+assert.deepEqual(preview('decisions','# Decisions\n\n- 2026-11-10 · Sync over local Wi-Fi only · Why: testers work offline · By: Ada ·\n  Discussion: [RFC](https://example.invalid/rfc)').items[0],{label:'Latest decision',text:'2026-11-10 · Sync over local Wi-Fi only'});
 assert.deepEqual(preview('taste-doc','# Taste\n## North star\nNotes that feel like paper.\n## Never\n- Gradients.').items[0],{label:'North star',text:'Notes that feel like paper.'});
 
 assert(!JSON.stringify(preview('progress','# Progress\nNext action: Review\n## Historical ships\n## Shipped\n- Old deployment')).includes('Old deployment'));

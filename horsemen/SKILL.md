@@ -5,7 +5,7 @@ description: Keep a project's four records (VISION, USAGE, PROGRESS, ANATOMY) sh
 
 # Horsemen
 
-Four Markdown files at the project root. They let a new person or agent
+Four Markdown files at the project root let a new person or agent
 understand the project in five minutes.
 
 | File | Answers | Word budget |
@@ -37,6 +37,8 @@ unless the user asks.
 - Feature added or changed: update USAGE.
 - Structure, stack, commands, or external sources changed: update ANATOMY.
 - Direction changed: ask the owner before you edit VISION.
+- If you made or recorded a decision, add one DECISIONS line with its
+  discussion link ([format](references/templates.md#decisionsmd)).
 
 ## Commands
 

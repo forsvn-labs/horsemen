@@ -2,7 +2,7 @@
 
 Copy the needed template. Replace each `<...>`. Delete any section that has
 nothing true to say. The optional DESIGN.md and TASTE.md templates are in
-[design records](design.md).
+[design records](design.md). DECISIONS.md is optional too.
 
 ## VISION.md
 
@@ -112,3 +112,25 @@ flowchart LR
 
 - <A trap that costs time, and how to avoid it>
 ````
+
+## DECISIONS.md
+
+One line for each decision that a future reader would otherwise ask about.
+Newest first. Budget 600 words; move the oldest lines to Git history.
+
+```markdown
+# Decisions
+
+- YYYY-MM-DD · <decision> · Why: <one reason> · By: <who decided> ·
+  Discussion: [<PR, RFC, thread, or canvas>](<link>)
+- YYYY-MM-DD · Open · <question that waits on someone> · By: <who asks> ·
+  Discussion: [<thread>](<link>)
+```
+
+- `Open` marks a decision that waits on someone; it needs no Why yet.
+- Name the record that a decision governs (VISION, USAGE, PROGRESS, or
+  ANATOMY) in the line, so the viewer can tag it.
+- When a decision is replaced, link the old line to the new one and move it
+  to the end.
+- `horsemen check` reports a line without a date, a decision, Why, By, or a
+  Discussion link.

@@ -34,9 +34,11 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(roots['three']['structure']['path'],'three/ANATOMY.md')
         self.assertNotIn('structure',roots['two'])
     def test_design_and_taste_are_supporting_records(self):
-        paths=['VISION.md','PROGRESS.md','DESIGN.md','TASTE.md']
+        paths=['VISION.md','PROGRESS.md','DESIGN.md','TASTE.md','DECISIONS.md']
         root=discover_roots([{'path':p,'type':'blob','mode':'100644','sha':'x','size':1} for p in paths])['']
-        self.assertEqual((root['design-doc']['path'],root['taste-doc']['path']),('DESIGN.md','TASTE.md'))
+        self.assertEqual((root['design-doc']['path'],root['taste-doc']['path'],root['decisions']['path']),('DESIGN.md','TASTE.md','DECISIONS.md'))
+        # DECISIONS.md alone with one core record is not a project.
+        self.assertEqual(discover_roots([{'path':p,'type':'blob','mode':'100644','sha':'x','size':1} for p in ['VISION.md','DECISIONS.md']]),{})
     def test_symlinks_ignored_and_progress_preferred(self):
         entries=[{'path':n,'type':'blob','mode':'100644','sha':'x','size':1} for n in ['VISION.md','PROGRESS.md','STATUS.md']]
         entries.append({'path':'USAGE.md','type':'blob','mode':'120000','sha':'x','size':1})
