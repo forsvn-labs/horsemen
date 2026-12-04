@@ -67,6 +67,7 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
 - GitHub App `horsemen-viewer` (Horsemen Viewer): sign-in, reads, and canvas
   saves with Contents read and write. Access: the owner's GitHub account; its settings live only in Worker secrets.
 - Linear issue previews in the local viewer: a local `LINEAR_API_KEY`.
+- Doop canvas [Horsemen](https://doop.design/c/-lKBXHE2cs): Engraved Bone tokens and the catch-up home options (2026-12-05). Fictional "Lantern" data only. Access: the owner's Doop account (free plan: 2 font families, so frames load fonts from jsDelivr).
 
 ## Gotchas
 
