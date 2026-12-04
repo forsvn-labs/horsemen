@@ -75,9 +75,31 @@ Each surfaced change shows: what changed in plain words (from the record diff),
 who did it (owner, teammate, or which agent and model, from commit trailers and
 PR authors), and a link to the evidence.
 
-"Since you last looked" is per reader. The local viewer keeps the last-seen
-commit in the browser. The hosted viewer keeps it in the browser too, so the
-server still stores no project data.
+The folded line also names what slipped past the records, for example "34
+other commits by 3 agents · 4 merged PRs not yet in PROGRESS". When the viewer
+has no pull request data (local viewer, no token), it says so instead of
+implying there were none.
+
+### Order of the briefing
+
+1. Direction changes (only when VISION changed).
+2. Waiting on you.
+3. Decisions.
+4. Shipped and other signal changes.
+5. The folded line.
+
+Decisions render as one neutral-ink ledger. Each line carries a small tag in
+the pigment of the record it governs (VISION, PROGRESS, USAGE, ANATOMY). They
+are not a fifth rider card. The UI calls the USAGE record "USAGE" everywhere;
+"Brain" is retired as a label.
+
+### The "since" anchor
+
+"Since you last looked" is per reader. The anchor is visible and editable:
+Last visit, 24 hours, 7 days, 30 days, or a commit. It moves only when the
+reader selects **Mark caught up**; opening the page does not move it. The
+local and hosted viewers both keep it in browser storage, so the server still
+stores no project data.
 
 ## How Horsemen works after the change
 
