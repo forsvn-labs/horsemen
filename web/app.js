@@ -477,7 +477,7 @@ $('#close-peek').onclick=()=>$('#peek').close();$('#peek').addEventListener('clo
 $('#peek-more').onclick=()=>toggleMenu($('#peek-menu'));
 const recordCards=$$('[data-artifact]');for(const b of recordCards){b.disabled=true;bindArtifact(b)}
 const waiting='<span class="waiting">Waiting for source…</span>';
-function clearRecords(){$('#daily-changes').hidden=true;request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','.reader-toolbar','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
+function clearRecords(){$('#daily-changes').hidden=true;window.HorsemenCatchupView?.clear();request++;records={};canvasFiles=new Map();recordsLoaded=false;releaseImages();tableCache=new Map();clearConnections();buildCanvas();renderRail();if($('#peek').open)$('#peek').close();for(const id of ['#peek-title','#peek-sub','#peek-meta','.reader-toolbar','#peek-content','#source-content','#peek-records','#peek-outline','#peek-menu'])$(id).replaceChildren();for(const b of $$('[data-artifact]')){b.disabled=true;const body=b.querySelector('.cardbody');if(body)body.innerHTML=waiting}}
 /* The quiet line under the project name: where it lives, when Progress says it was updated, and the commit read. */
 function projectMeta(p){
   const updated=records.progress&&!records.progress.error?HorsemenPreview.facts(records.progress.content).find(f=>/^updated$/i.test(f.label)):null,r=updated&&HorsemenViews.relative(updated.value.slice(0,10));
@@ -605,7 +605,7 @@ function showCanvas(key,node=null){
     cancelGesture();cameras.set(canvasKey,{...camera});canvasKey=key;lastCanvas.set(p.id,key);buildCanvas();setSelection(new Set());
     const saved=cameras.get(key);if(saved&&!world.classList.contains('list')){camera={...saved};renderCamera()}else fitCanvas();
     if(world.classList.contains('list'))canvas.scrollTo({top:0,behavior:'instant'});
-    renderHeader();renderRail();
+    renderHeader();renderRail();window.HorsemenCatchupView?.sync();
   }
   if(node&&sectionSpots.has(node)){setSelection(new Set([node]));revealNode(node)}
   syncHash();
@@ -627,6 +627,8 @@ async function selectProject(index){
     for(const b of recordCards){const r=records[b.dataset.artifact];if(!r)continue;b.disabled=false;b.classList.toggle('missing',!!r.error);const body=b.querySelector('.cardbody');if(body)body.innerHTML=previewHTML(b.dataset.artifact,r,b.classList.contains('supporter'))}
     if(!hasCanvas(canvasKey)){if(link)showToast(isRecordKey(canvasKey)?titles[canvasKey]+' is not in this project.':'This project has no canvas with the name “'+canvasKey+'”.');canvasKey='home'}
     lastCanvas.set(p.id,canvasKey);installRecordLinks();buildCanvas();renderHeader();renderRail();document.body.dataset.state='ready';loadCanvas();
+    /* Catch-up (catchup-view.js): changes since the reader's anchor, on Home. */
+    window.HorsemenCatchupView?.load();
     if(wanted.node&&canvasKey!=='home'){
       if(sectionSpots.has(wanted.node)){setSelection(new Set([wanted.node]));revealNode(wanted.node)}
       else if(link)showToast('That card is not in '+canvasTitle(canvasKey)+' now. Its heading or its ID may have changed.');
@@ -744,7 +746,8 @@ const pointers=new Map();let highestLayer=2;
 let selected=new Set(),tool='select';const expandedConnections=new Map(),baseRelations=[],loadingLinks=new Set();
 try{const saved=JSON.parse(localStorage.getItem('horsemen-local-layouts-v1')||'{}');for(const [id,layout] of Object.entries(saved)){const clean={};for(const key of Object.keys(layout)){if(!Object.hasOwn(defaults,key)&&!/^link-[a-f0-9]{24}$/.test(key))continue;const pos=layout[key];if(Array.isArray(pos)&&pos.length===2&&pos.every(n=>Number.isFinite(n)&&Math.abs(n)<1e7))clean[key]=pos}layouts[id]=clean}}catch{}
 function positions(){return layouts[projects[current]?.id || "empty"]??(layouts[projects[current]?.id || "empty"]={})}
-function position(key){return sectionSpots.get(key)??positions()[key]??defaults[key]}
+/* A card without a saved place moves down on Home when catch-up plates sit above it (catchup-view.js). */
+function position(key){const saved=sectionSpots.get(key)??positions()[key];if(saved)return saved;const d=defaults[key],dy=d&&window.HorsemenCatchupView?.shift(key);return dy?[d[0],d[1]+dy]:d}
 function saveLayout(){try{localStorage.setItem('horsemen-local-layouts-v1',JSON.stringify(layouts))}catch{}}
 const wires=document.createElementNS('http://www.w3.org/2000/svg','svg');wires.classList.add('wires');wires.setAttribute('aria-hidden','true');world.prepend(wires);
 const relations=[];
@@ -871,12 +874,12 @@ function drawWires(){
     });
   }
 }
-function renderPositions(){for(const el of $$('[data-artifact]')){el.style.translate='';const p=position(el.dataset.artifact);el.style.left=p[0]+'px';el.style.top=p[1]+'px'}drawWires();renderCardToggles()}
+function renderPositions(){for(const el of $$('[data-artifact]')){el.style.translate='';const p=position(el.dataset.artifact);el.style.left=p[0]+'px';el.style.top=p[1]+'px'}drawWires();renderCardToggles();window.HorsemenCatchupView?.place()}
 function renderCamera(){const list=world.classList.contains('list');world.style.transform=list?'none':`translate(${camera.x}px,${camera.y}px) scale(${camera.z})`;zoom=camera.z;$('#zoom-label').textContent=Math.round(zoom*100)+'%';$('#zoom-out').disabled=list||zoom<=.15;$('#zoom-in').disabled=list||zoom>=3.5;$('#fit').disabled=list;canvas.style.backgroundSize=`${24*zoom}px ${24*zoom}px`;canvas.style.backgroundPosition=`${camera.x}px ${camera.y}px`}
 function zoomAt(next,x=canvas.clientWidth/2,y=canvas.clientHeight/2){next=Math.max(.15,Math.min(3.5,next));const wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z;camera={x:x-wx*next,y:y-wy*next,z:next};renderCamera()}
 function fitCanvas(onlySelected=false){if(world.classList.contains('list'))return;const nodes=$$('[data-artifact]').filter(e=>!e.hidden&&(!onlySelected||selected.has(e.dataset.artifact)));if(!nodes.length)return;const minX=Math.min(...nodes.map(e=>position(e.dataset.artifact)[0])),minY=Math.min(...nodes.map(e=>position(e.dataset.artifact)[1])),maxX=Math.max(...nodes.map(e=>position(e.dataset.artifact)[0]+e.offsetWidth)),maxY=Math.max(...nodes.map(e=>position(e.dataset.artifact)[1]+e.offsetHeight));const top=32,bottom=76,room=Math.max(120,canvas.clientHeight-top-bottom),z=Math.max(.15,Math.min(1,(canvas.clientWidth-60)/(maxX-minX),room/(maxY-minY)));/* Keep clear of the zoom control. */camera={x:(canvas.clientWidth-(maxX-minX)*z)/2-minX*z,y:top+(room-(maxY-minY)*z)/2-minY*z,z};renderCamera()}
 function loadCanvas(){gesture=null;pointers.clear();pinch=null;renderPositions();fitCanvas()}
-function setView(list){cancelGesture();world.classList.toggle('list',list);canvas.classList.toggle('list-mode',list);$('#canvas-view').setAttribute('aria-pressed',!list);$('#list-view').setAttribute('aria-pressed',list);renderCamera();drawWires();renderCardToggles();if(!list&&needsFit){needsFit=false;fitCanvas()}}
+function setView(list){cancelGesture();world.classList.toggle('list',list);canvas.classList.toggle('list-mode',list);$('#canvas-view').setAttribute('aria-pressed',!list);$('#list-view').setAttribute('aria-pressed',list);renderCamera();drawWires();renderCardToggles();window.HorsemenCatchupView?.sync();if(!list&&needsFit){needsFit=false;fitCanvas()}}
 $('#list-view').onclick=()=>setView(true);$('#canvas-view').onclick=()=>setView(false);
 $('#zoom-out').onclick=()=>zoomAt(camera.z/1.2);$('#zoom-in').onclick=()=>zoomAt(camera.z*1.2);$('#fit').onclick=()=>fitCanvas();
 function resetLayout(){layouts[projects[current]?.id || "empty"]={};saveLayout();arrangeLinked(new Set());loadCanvas();showToast('Layout reset for '+(projects[current]?.name || 'workspace')+'.')}
@@ -988,7 +991,7 @@ function paintDrag(time,pan=true){
     if(card){
       // A full redraw can update left and top while the pointer is down.
       const x=pos[0]-parseFloat(card.style.left),y=pos[1]-parseFloat(card.style.top);
-      card.style.translate=x+'px '+y+'px';cards.push(card);
+      card.style.translate=x+'px '+y+'px';cards.push(card);window.HorsemenCatchupView?.follow(id,card.style.translate);
     }
     for(const update of edgeUpdates.get(id)||[])updates.add(update);
   }

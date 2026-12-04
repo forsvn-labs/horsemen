@@ -141,6 +141,13 @@
     return out;
   }
 
+  /* The Next action line at the top of PROGRESS, with the lines that continue its paragraph. */
+  function nextAction(text) {
+    const top = String(text || '').replace(/\r\n?/g, '\n').split(/^##\s/m)[0];
+    const m = /^\**Next action:?\**:?[ \t]*(.*(?:\n(?![ \t]*\n)(?![-*+#]).*)*)/im.exec(top);
+    return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+  }
+
   /* ---------------------------------------------------------------- DECISIONS.md */
   /* Top-level bullets with their indented lines, outside fenced code. Same reading as records.decision_entries. */
   function entries(text) {
@@ -211,7 +218,7 @@
           const m = /^[-*+]\s+(\d{4}-\d{2}-\d{2}):?\s*(.*)$/.exec(d.after);
           items.push(item('ship', { text: plainText(String(m ? m[2] : d.after).replace(/\s*!?\[[^\]]*\]\(https?:[^)]*\)/g, '')), date: m ? m[1] : date, links: [...linksOf(d.after, base), ...links] }));
         }
-        const next = t => (/^\**Next action:?\**:?\s*(.+)$/im.exec(String(t || '').split(/^##\s/m)[0]) || [])[1] || '';
+        const next = nextAction;
         if (next(r.before).trim() !== next(after).trim() && next(after)) items.push(item('next', { text: plainText(next(after)) }));
         for (const d of changes) if (d.after && !/^shipped$/i.test(d.section) && /\bblock(?:ed|er|ers|s)?\b/i.test(d.after)) items.push(item('blocker', { text: plainText(d.after) }));
         for (const d of changes) if (d.after && /^(?:[-*+]\s+)?\**Open\b/.test(d.after)) items.push(item('open', { text: plainText(d.after) }));
@@ -250,7 +257,7 @@
     else if (!viewer) waitingNotes.push('Review requests need GitHub sign-in.');
     else for (const pr of c.open?.items || []) if ((pr.reviewers || []).some(login => String(login).toLowerCase() === viewer))
       waiting.push({ kind: 'review', title: `PR #${pr.number} “${pr.title}” asks for your review.`, by: pr.author, record: 'progress', links: [{ label: 'PR #' + pr.number, href: pr.url }] });
-    const next = (/^\**Next action:?\**:?\s*(.+)$/im.exec(String(now.progress || '').split(/^##\s/m)[0]) || [])[1];
+    const next = nextAction(now.progress);
     if (next) waiting.push({ kind: 'next', title: plainText(next), record: 'progress', links: [] });
 
     /* The folded line: commits that are not evidence of a surfaced change, and merged PRs that PROGRESS does not name. */
@@ -283,6 +290,6 @@
     };
   }
 
-  const api = { KEYS, NAMES, LIST_LIMIT, anchor, store, storageKey, actors, byLine, lines, diff, parseDecisions, malformedDecisions, linksOf, build, shortDate, plural };
+  const api = { nextAction, KEYS, NAMES, LIST_LIMIT, anchor, store, storageKey, actors, byLine, lines, diff, parseDecisions, malformedDecisions, linksOf, build, shortDate, plural };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HorsemenCatchup = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

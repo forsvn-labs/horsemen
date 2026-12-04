@@ -82,7 +82,7 @@ def main():
                                   "tests/test_canvas_embeds.cjs", "tests/test_canvas_table.cjs"])
         # Viewer rules: generated canvases, canvas interaction, previews, views, Markdown, themes, and media.
         run("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
-                                  "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_gui_markdown.cjs",
+                                  "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_catchup.cjs", "tests/test_gui_markdown.cjs",
                                   "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"])
         # The skill's own checker on this repository's records.
         run("skill-check", ["sh", "horsemen/scripts/check.sh", "."])

@@ -232,6 +232,13 @@ test('storage: per project, survives junk, and works when disabled', () => {
   assert.equal(C.store(null).persistent, false);
 });
 
+test('the Next action keeps the lines of its paragraph', () => {
+  assert.equal(C.nextAction('# Progress\n\nNext action: build the home from\n[the proposal](docs/p.md).\n\n## Shipping\n- x'), 'build the home from [the proposal](docs/p.md).');
+  assert.equal(C.nextAction('**Next action:** ship it.\n- not part of it'), 'ship it.');
+  assert.equal(C.nextAction('## Next\nNext action: too late'), '');
+  assert.equal(C.nextAction(null), '');
+});
+
 test('date labels and plural text', () => {
   assert.equal(C.shortDate('2026-11-26T09:00:00Z'), 'Nov 26');
   assert.equal(C.shortDate('bad'), '');
