@@ -9,6 +9,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import secrets
+import socketserver
 import subprocess
 import threading
 import time
@@ -542,6 +543,7 @@ IMAGE_CSP="default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass  # No personal project paths or URLs in request logs.
+    def address_string(self): return self.client_address[0]
     def respond(self, status, body, kind='application/json', csp=PAGE_CSP):
         raw = json.dumps(body).encode() if kind=='application/json' else body
         self.send_response(status);self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(raw)))
@@ -606,6 +608,10 @@ class Handler(BaseHTTPRequestHandler):
 class WorkspaceServer(ThreadingHTTPServer):
     # A browser opens several connections at once for the page files. The default queue of 5 refuses some of them.
     request_queue_size=128
+    def server_bind(self):
+        # Loopback-only server: skip HTTPServer's socket.getfqdn() reverse-DNS lookup (~35s hang on macOS runners).
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 def make_server(port, state, assets):
     server=WorkspaceServer(('127.0.0.1',port),Handler)
     server.daemon_threads=True;server.state=state;server.assets=Path(assets);server.session=secrets.token_urlsafe(32)
