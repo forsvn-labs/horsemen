@@ -1,10 +1,14 @@
 """A fictional v2 project for CLI tests: four records, a README, a CHANGELOG, and optional Git."""
+import atexit
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 TODAY = "2026-11-20"
 ROOT = Path(__file__).resolve().parents[1]
+_GIT_TEMPLATE = None
 
 RECORDS = {
     "VISION.md": "# Vision\n\nTiny Notes lets a small team keep shared notes offline.\n\n## Never\n\n- An ad platform.\n",
@@ -42,13 +46,27 @@ def write(root, files):
         path.write_text(text)
 
 
+def _git_template(env):
+    global _GIT_TEMPLATE
+    if _GIT_TEMPLATE is None or not _GIT_TEMPLATE[1].exists():
+        temp = tempfile.TemporaryDirectory(prefix="horsemen-fixture-")
+        atexit.register(temp.cleanup)
+        template = Path(temp.name) / "project"
+        template.mkdir(parents=True)
+        write(template, {**RECORDS, **SUPPORTING})
+        env.git(template, "init", "-q", "-b", "main")
+        env.git(template, "config", "maintenance.auto", "false")
+        env.git(template, "config", "gc.auto", "0")
+        env.git(template, "add", "-A")
+        env.git(template, "commit", "-q", "-m", "init", "--date", "2026-10-01T00:00:00")
+        _GIT_TEMPLATE = (temp, template)
+    return _GIT_TEMPLATE[1]
+
+
 def healthy_project(env, root, git=True):
+    if git:
+        shutil.copytree(_git_template(env), root)
+        return root
     root.mkdir(parents=True)
     write(root, {**RECORDS, **SUPPORTING})
-    if git:
-        env.git(root, "init", "-q", "-b", "main")
-        env.git(root, "config", "maintenance.auto", "false")
-        env.git(root, "config", "gc.auto", "0")
-        env.git(root, "add", "-A")
-        env.git(root, "commit", "-q", "-m", "init", "--date", "2026-10-01T00:00:00")
     return root
