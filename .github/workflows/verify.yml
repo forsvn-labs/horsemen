@@ -3,7 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -17,13 +22,40 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          filter: blob:none
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
       - name: Build prerequisites
-        run: python -m pip install 'setuptools==77.0.3' wheel
+        run: |
+          uv python install "${{ matrix.python }}"
+          PYTHON_BIN="$(uv python find --managed-python "${{ matrix.python }}")"
+          echo "PYTHON_BIN=$PYTHON_BIN" >> "$GITHUB_ENV"
+          echo "$(dirname "$PYTHON_BIN")" >> "$GITHUB_PATH"
+          uv pip install --system --break-system-packages --python "$PYTHON_BIN" pip 'setuptools==77.0.3' wheel
       - name: Verify both interfaces
-        run: python -B scripts/verify.py --jobs 2 --output "$RUNNER_TEMP/horsemen-verification"
+        env:
+          VERIFY_BUDGET_SECONDS: ${{ matrix.os == 'ubuntu-latest' && 35 || 45 }}
+        run: |
+          "$PYTHON_BIN" -B -c '
+          import os, subprocess, sys, time
+          budget = int(os.environ["VERIFY_BUDGET_SECONDS"])
+          started = time.monotonic()
+          code = subprocess.call([
+              sys.executable, "-B", "scripts/verify.py",
+              "--jobs", "2",
+              "--output", os.path.join(os.environ["RUNNER_TEMP"], "horsemen-verification"),
+          ])
+          elapsed = time.monotonic() - started
+          print(f"verify.py elapsed: {elapsed:.2f}s (budget: {budget}s)", flush=True)
+          if code != 0:
+              raise SystemExit(code)
+          if elapsed > budget:
+              print(f"verify.py exceeded CI budget: {elapsed:.2f}s > {budget}s", file=sys.stderr)
+              raise SystemExit(1)
+          '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
