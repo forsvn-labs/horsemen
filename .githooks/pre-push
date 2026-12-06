@@ -1,0 +1,72 @@
+#!/bin/sh
+# Fast pre-push check (<9s): record budgets, all Node tests, and fast Python unit tests in parallel.
+# Enable locally with: git config core.hooksPath .githooks
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+PYTHON="${PYTHON:-python3}"
+
+"$PYTHON" -B - <<'PY'
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path.cwd()
+SLOW = {"test_cli.py", "test_canvas_cli.py", "test_agent_sessions.py", "test_canvas_read.py", "test_mcp_server.py"}
+env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", GIT_OPTIONAL_LOCKS="0")
+env.pop("HORSEMEN_CLI", None)
+env.pop("PYTHONPATH", None)
+
+tasks = [
+    ("skill-check", ["sh", "horsemen/scripts/check.sh", "."]),
+]
+
+if shutil.which("node"):
+    tasks.extend([
+        ("hosted-tests", ["node", "--test", "tests/test_hosted_reader.cjs", "worker/test/worker.test.js"]),
+        ("canvas-edit-tests", ["node", "--test", "worker/test/editor.test.js", "worker/test/setup.test.js", "tests/test_canvas_edit.cjs"]),
+        ("canvas-file-tests", ["node", "--test", "tests/test_canvas_format.cjs", "tests/test_canvas_view.cjs",
+                               "tests/test_canvas_embeds.cjs", "tests/test_canvas_table.cjs"]),
+        ("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
+                               "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_catchup.cjs",
+                               "tests/test_gui_markdown.cjs", "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"]),
+    ])
+else:
+    print("pre-push: node not found on PATH; skipping Node tests", file=sys.stderr)
+
+full = os.environ.get("HORSEMEN_PRE_PUSH_FULL") == "1"
+py_files = sorted(p.name for p in (ROOT / "tests").glob("test*.py") if p.is_file() and (full or p.name not in SLOW))
+for filename in py_files:
+    tasks.append((filename, [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", filename]))
+
+started = time.monotonic()
+workers = max(2, min(len(tasks), os.cpu_count() or 4))
+
+def run_one(item):
+    label, cmd = item
+    t0 = time.monotonic()
+    res = subprocess.run(cmd, cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return label, res.returncode, res.stdout, time.monotonic() - t0
+
+failures = []
+with ThreadPoolExecutor(max_workers=workers) as pool:
+    for label, code, out, dt in pool.map(run_one, tasks):
+        if code != 0:
+            failures.append((label, out))
+
+elapsed = time.monotonic() - started
+if failures:
+    for label, out in failures:
+        print(f"=== FAILED: {label} ===", file=sys.stderr)
+        print(out[-3000:], file=sys.stderr)
+    print(f"pre-push failed ({len(failures)}/{len(tasks)} checks) in {elapsed:.2f}s", file=sys.stderr)
+    raise SystemExit(1)
+
+print(f"pre-push passed ({len(tasks)} checks) in {elapsed:.2f}s")
+PY
