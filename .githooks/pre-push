@@ -19,7 +19,10 @@ import time
 
 ROOT = Path.cwd()
 SLOW = {"test_cli.py", "test_canvas_cli.py", "test_agent_sessions.py", "test_canvas_read.py", "test_mcp_server.py"}
-env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", GIT_OPTIONAL_LOCKS="0")
+# Git exports GIT_DIR and other GIT_* variables to hooks. From a worktree, GIT_DIR
+# is absolute, so tests that run git in temporary folders would read this repository.
+env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+env.update(PYTHONDONTWRITEBYTECODE="1", GIT_OPTIONAL_LOCKS="0")
 env.pop("HORSEMEN_CLI", None)
 env.pop("PYTHONPATH", None)
 

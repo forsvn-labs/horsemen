@@ -10,7 +10,7 @@ Create an isolated build environment once:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'setuptools==77.0.3' wheel
+.venv/bin/python -m pip install 'setuptools==78.1.1' wheel
 ```
 
 Then run one command, with a new output directory outside the checkout each time:

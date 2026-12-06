@@ -34,7 +34,7 @@ jobs:
           PYTHON_BIN="$(uv python find --managed-python "${{ matrix.python }}")"
           echo "PYTHON_BIN=$PYTHON_BIN" >> "$GITHUB_ENV"
           echo "$(dirname "$PYTHON_BIN")" >> "$GITHUB_PATH"
-          uv pip install --system --break-system-packages --python "$PYTHON_BIN" pip 'setuptools==77.0.3' wheel
+          uv pip install --system --break-system-packages --python "$PYTHON_BIN" pip 'setuptools==78.1.1' wheel
       - name: Verify both interfaces
         env:
           VERIFY_BUDGET_SECONDS: ${{ matrix.os == 'ubuntu-latest' && 35 || 45 }}
