@@ -52,7 +52,7 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
 ## Run
 
 - Set up once: `python3 -m venv .venv`, then
-  `.venv/bin/python -m pip install 'setuptools==77.0.3' wheel`.
+  `.venv/bin/python -m pip install 'setuptools==78.1.1' wheel`.
 - Verify: `.venv/bin/python -B scripts/verify.py --output DIR` with a new
   directory outside the checkout. It runs every unit test, builds the wheel
   and the skill ZIP, and tests the installed CLI.
