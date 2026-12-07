@@ -69,7 +69,7 @@ flowchart LR
 - Hosted sign-in and saves use the Horsemen Viewer GitHub App. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_SLUG` and `SESSION_KEY` in Cloudflare Worker secrets via Wrangler. Optional public reads use `GITHUB_PUBLIC_TOKEN`. [Setup and legacy editor settings](worker/README.md#deploy).
 - Local Linear previews use `LINEAR_API_KEY` in the server environment. Media cards use provider-managed access for YouTube, Vimeo, Loom, Figma and Google Drive, Docs, Sheets and Slides. [Supported links](web/README.md#players-and-tables).
 - [Decisions](DECISIONS.md) connects discussions to implementation. For Home, follow the [approved proposal](docs/product/catch-up.md) to the [shipped change and screenshots](https://github.com/forsvn-labs/horsemen/pull/68) and [view code](web/catchup-view.js).
-- [Doop originals](https://doop.design/c/-lKBXHE2cs) hold Engraved Bone and Home explorations. The owner's Doop account edits them. Frames load fonts via jsDelivr. [Brand rules and versions](DESIGN.md) · [Taste and evidence](TASTE.md).
+- [Doop originals](https://doop.design/c/-lKBXHE2cs) hold Engraved Bone and Home explorations. The owner's Doop account edits them. Frames load fonts via jsDelivr. [Brand rules and versions](DESIGN.md) · [Taste and rationale](DESIGN.md#taste-and-rationale).
 
 ## Gotchas
 

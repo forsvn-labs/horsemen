@@ -2,6 +2,8 @@
 
 ## 2026-12-07
 
+- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75).
+
 - Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5).
 
 ## 2026-12-06

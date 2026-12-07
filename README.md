@@ -14,6 +14,8 @@ or agent reads them in five minutes:
 | [PROGRESS.md](PROGRESS.md) | What changed, where is the proof, and what is still an idea? | 600 |
 | [ANATOMY.md](ANATOMY.md) | Which tools and sources does it use, and how do they connect? | 800 |
 
+Optional records answer two more questions. [Design](DESIGN.md) holds production rules and taste. [Decisions](DECISIONS.md) explains what was decided and why.
+
 It works for software, business, research, and personal projects.
 
 ## Install the skill

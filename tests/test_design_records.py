@@ -1,14 +1,7 @@
-"""The optional design records: DESIGN.md and TASTE.md, checked by records.check and check.sh.
+"""Check merged design records and legacy taste files with the CLI and shell.
 
-Failure modes covered:
-- a DESIGN.md front matter that does not parse passes; a missing one goes unreported
-- a TASTE.md without one of its seven sections passes, in Python or in check.sh
-- a TASTE.md far over its length goes unreported
-- a project with design records but no design canvas (doop.design) in ANATOMY Sources goes
-  unreported; a Doop link outside Sources counts as the source
-- a project with no design records gets design warnings
-- a broken link in TASTE.md is not checked
-- a valid DESIGN.md, TASTE.md, and Doop source raise anything
+Cover lost evidence links, rejected partial migrations, and migration advice
+shown to projects that have already merged their design records.
 """
 import subprocess
 import sys
@@ -95,11 +88,13 @@ class DesignRecords(unittest.TestCase):
         return subprocess.run(['sh', str(CHECK_SH), str(self.root)], capture_output=True, text=True)
 
     def test_valid_design_records_pass(self):
+        (self.root / 'TASTE.md').unlink()
+        (self.root / 'DESIGN.md').write_text(DESIGN + '\n## Taste and rationale\n\nPrefer a paper texture. [Review](VISION.md).\n')
         report = records.check(self.root)
         self.assertEqual(report['errors'], [])
         self.assertEqual(report['warnings'], [])
         self.assertEqual(self.shell().returncode, 0, self.shell().stdout)
-        self.assertIn('ok       TASTE.md', self.shell().stdout)
+        self.assertNotIn('TASTE.md', self.shell().stdout)
 
     def test_front_matter_that_does_not_parse_is_an_error(self):
         (self.root / 'DESIGN.md').write_text(DESIGN.replace('  primary: "#1a1c1e"', '  primary: "#1a1c1e\n\tbad: [1'))
@@ -118,24 +113,20 @@ class DesignRecords(unittest.TestCase):
         self.assertEqual(self.shell().returncode, 0)
         self.assertIn('warning  DESIGN.md: no YAML front matter', self.shell().stdout)
 
-    def test_missing_taste_section_is_an_error_in_both_checkers(self):
-        (self.root / 'TASTE.md').write_text(TASTE.replace('## Voice\n', '## Tone\n'))
-        errors = records.check(self.root)['errors']
-        self.assertEqual([(e['file'], e['code']) for e in errors], [('TASTE.md', 'taste-section-missing')])
-        self.assertIn('Voice', errors[0]['message'])
+    def test_legacy_taste_gets_one_nonblocking_migration_hint(self):
+        (self.root / 'TASTE.md').write_text('# Taste\n\nPrefer ink on paper.\n')
+        report = records.check(self.root)
+        self.assertEqual(report['errors'], [])
+        self.assertEqual([w['code'] for w in report['warnings']], ['taste-migration'])
+        self.assertIn('DESIGN.md', report['warnings'][0]['message'])
         shell = self.shell()
-        self.assertEqual(shell.returncode, 1)
-        self.assertIn('missing  TASTE.md: ## Voice', shell.stdout)
+        self.assertEqual(shell.returncode, 0, shell.stdout)
+        self.assertIn('DESIGN.md', shell.stdout)
 
-    def test_open_questions_heading_may_name_the_owner(self):
-        (self.root / 'TASTE.md').write_text(TASTE.replace('## Open questions', '## Open questions for Hung'))
-        self.assertEqual(self.codes(), [])
-        self.assertEqual(self.shell().returncode, 0)
-
-    def test_long_taste_is_a_warning(self):
-        (self.root / 'TASTE.md').write_text(TASTE + '\n'.join(f'- line {n}' for n in range(130)) + '\n')
-        self.assertIn(('TASTE.md', 'taste-long'), self.codes('warnings'))
-        self.assertEqual(self.codes(), [])
+    def test_merged_taste_evidence_links_are_checked(self):
+        (self.root / 'TASTE.md').unlink()
+        (self.root / 'DESIGN.md').write_text(DESIGN + '\n## Taste and rationale\n\n[Review](missing.md)\n')
+        self.assertIn(('DESIGN.md', 'broken-link'), self.codes())
 
     def test_design_records_need_a_canvas_in_sources(self):
         (self.root / 'ANATOMY.md').write_text(RECORDS['ANATOMY.md'] + '\nSee https://doop.design/c/abc123 for designs.\n')

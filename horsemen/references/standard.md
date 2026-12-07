@@ -50,7 +50,7 @@ serves the same purpose.
 - Under Sources, link the originals for discussions, research, designs and
   brand materials. Say what each holds and how an authorized reader gets
   access. Link a decision to its discussion and the feature, code, PR or
-  brand asset it governed. For design originals see [design records](design.md).
+  brand asset it governed. Keep production rules and evidence-backed preferences in [DESIGN.md](design.md).
 
 ## When the index fills up
 

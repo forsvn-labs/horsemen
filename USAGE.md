@@ -21,9 +21,9 @@ Or copy the [skill folder](horsemen/) into your agent’s skills directory. Star
 | `horsemen init` | Creates missing records. Supply the vision and boundaries. |
 | `horsemen update` | Checks the records against product features, tools, discussions and shipped work. |
 | `horsemen migrate` | Moves legacy records into the four records and preserves links and history. |
-| `horsemen check` | Runs the shell check for record presence, budgets, shipped count, legacy files, taste sections and decision format. |
+| `horsemen check` | Runs the shell check for record presence, budgets, shipped count, legacy files and decision format. |
 
-Record a choice, reason, owner and discussion in optional [Decisions](DECISIONS.md). For brand and UI, keep production rules in [Design](DESIGN.md), preferences and evidence in [Taste](TASTE.md), and link the Doop originals from Anatomy. The skill runs when an agent uses it. The checker can validate format. Coverage needs comparison with the product.
+Record a choice, reason, owner and discussion in optional [Decisions](DECISIONS.md). For brand and UI, open [Design](DESIGN.md) for production rules and [Taste and rationale](DESIGN.md#taste-and-rationale) for the owner’s preferences and evidence. Older projects can open their Taste card until they migrate. The skill runs when an agent uses it. The checker can validate format. Coverage needs comparison with the product.
 
 ### Viewer
 

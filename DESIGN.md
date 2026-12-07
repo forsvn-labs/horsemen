@@ -52,7 +52,8 @@ the active light or dark palette in [the stylesheet](web/style.css).
 ## Typography
 
 Engraved uses Vellum for long reading, Halden for controls, and Signal for
-code. Other themes can change typefaces without changing hierarchy.
+code. Text starts at 11px. Give keyboard focus and selection distinct treatments.
+[Design audit, findings 1 and 5](docs/product/design-audit.md). Other themes can change typefaces without changing hierarchy.
 
 ## Layout
 
@@ -60,8 +61,8 @@ Keep the four core records prominent and supporting material separate. Offer
 a path to the source and evidence from both the canvas and the reader.
 
 Fonts are OFL 1.1 files in `web/assets/fonts/`; the license is in
-[OFL.txt](web/assets/fonts/OFL.txt). Taste and its evidence are in
-[TASTE.md](TASTE.md).
+[OFL.txt](web/assets/fonts/OFL.txt). Each theme loads only its own fonts.
+[Font notice](web/assets/fonts/NOTICE.txt).
 
 ## Components
 
@@ -73,7 +74,7 @@ of the reader. The Junction icon remains four connected core records.
 - Do preserve keyboard focus and respect reduced-motion choices.
 - Do check the reader at desktop and narrow widths.
 - Don't hard-code the light palette into shared components.
-- Don't use fictional demo data to describe a live project.
+- Don't use fictional demo data to describe a live project. Keep users’ project data in their own sources. [Vision](VISION.md#never).
 
 ## Versions
 
@@ -88,3 +89,10 @@ of the reader. The Junction icon remains four connected core records.
 | Local workspace | `web/`, served by `horsemen_core/gui.py` | Product UI |
 | Hosted viewer | `web/` on `worker/` | Product UI |
 | Sign-in page | `worker/src/index.js` | Product UI |
+
+## Taste and rationale
+
+- **Identity.** Engraved maps inspired the seals, hatching and the [ridge of four riders](web/assets/horsemen-ridge.webp). Vision represents Conquest. On 2026-11-19 the owner kept the kicker, numeral, seal and watermark together. [Shipped theme](https://github.com/forsvn-labs/horsemen/pull/20) · [Owner decision, finding 9](docs/product/design-audit.md)
+- **Reading order.** Lead with the next action, then the map, then evidence. The 2026-11-19 phone decision put List first, one tap from the canvas, because fitting the map made card text 4px high. [Vision](VISION.md) · [Design audit, finding 2](docs/product/design-audit.md)
+- **Voice.** Use plain words, present tense and one idea per line. [Writing standard](horsemen/references/standard.md)
+- **Open question.** Would the seal and name alone be enough on each card? [Design audit, larger idea 2](docs/product/design-audit.md)

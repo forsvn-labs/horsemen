@@ -23,7 +23,7 @@ The same app also runs as a hosted viewer with GitHub sign-in. The hosted site u
 See [the hosted viewer](../worker/README.md).
 
 
-Design and Taste appear when the project has a root DESIGN.md or TASTE.md. Tech stack belongs in
+Open Design for the production rules and its Taste and rationale section. Projects with a legacy TASTE.md also have a Taste card until they migrate. Tech stack belongs in
 Anatomy; the viewer still opens legacy TECHSTACK.md links.
 
 ## Discuss a working copy

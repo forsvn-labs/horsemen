@@ -25,7 +25,7 @@ Edit the affected facts from evidence. Follow the [writing standard](references/
 - For each shipped outcome, add its date and proof to Shipped. For visible changes, link a screenshot or recording when available. Keep the latest ten here and preserve older entries in the linked changelog.
 - Add, change or retire the feature's USAGE entry. Update ANATOMY when a component, integration, credential name, connection or source changes.
 - Keep ideas in Backlog with their discussion. Move them to Next when committed, then Shipping when work starts.
-- Record decisions and open questions in optional [DECISIONS.md](references/templates.md#decisionsmd). Link the discussion and the affected work. Brand rules and their evidence belong in [design records](references/design.md).
+- Record decisions and open questions in optional [DECISIONS.md](references/templates.md#decisionsmd). Link the discussion and the affected work. In optional [DESIGN.md](references/design.md), keep production rules and the owner’s taste with its evidence.
 - The owner sets VISION. Ask before changing direction.
 
 ## Commands

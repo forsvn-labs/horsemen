@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-/* DESIGN.md and TASTE.md are optional: their cards show only when the file exists. */
+/* Keep the Taste card available to projects that still have the legacy file. */
 const OPTIONAL_CARDS=['design-doc','taste-doc','decisions'];
 const names={vision:'VISION.md',progress:'PROGRESS.md',usage:'USAGE.md',structure:'ANATOMY.md',readme:'README.md',changelog:'CHANGELOG.md','design-doc':'DESIGN.md','taste-doc':'TASTE.md',decisions:'DECISIONS.md'};
 let projects=[],current=0,zoom=1,records={},opener=null,request=0,scanRun=0;
