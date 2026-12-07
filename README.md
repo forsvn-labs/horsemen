@@ -34,8 +34,29 @@ for example `~/.claude/skills/horsemen`. Then, in a new session:
 Use Horsemen to initialize this project.
 ```
 
-For a project with v1 records (BRAIN, STRUCTURE, TECHSTACK, STATUS), ask your
-agent to migrate them. See [the migration steps](horsemen/references/migrate.md).
+## Upgrade an existing project
+
+Run this command in the project directory to update the installed skill.
+
+```sh
+npx skills update horsemen
+```
+
+If you installed the skill by hand, replace your installed copy with the
+latest [skill folder](horsemen/).
+
+To update the project records, start a fresh agent session in the project
+and paste this prompt.
+
+```text
+Use Horsemen to update this project's existing records. Migrate any legacy
+records first, including TASTE.md if present. Preserve the owner's vision,
+decision history, and evidence links. Add Try it links to user-facing
+Shipped entries. Run horsemen check and show me the diff.
+```
+
+Repeat the prompt in each project that uses the skill.
+See the [migration guide](horsemen/references/migrate.md) for where each legacy record goes.
 
 ## Optional tools
 
