@@ -14,7 +14,7 @@ long PROGRESS logs, and a README that holds usage. Convert them in one pass.
 3. **STATUS.md**: rename it to PROGRESS.md and apply the template.
 4. **PROGRESS.md**: keep the next action, Shipping, Next, Backlog, and the
    last 10 Shipped items, one line each. Move older Shipped items to
-   CHANGELOG.md with their dates and proof. Recover shipped outcomes from old
+   CHANGELOG.md with their dates, proof and any Try it links. Recover shipped outcomes from old
    logs before dropping routine updates. Link the archive from PROGRESS.
 5. **USAGE.md**: build it from the README's usage parts and from the
    features available in the product. Preserve working examples and visual

@@ -192,7 +192,12 @@ function renderPeek(savedMedia){
     if(expandedConnections.has(entry.nodeId)){const collapse=document.createElement('button');collapse.className='link-btn';collapse.textContent='Hide on canvas';collapse.onclick=()=>{expandedConnections.delete(entry.nodeId);refreshGraph();renderPeek()};panel.querySelector('.connections-heading').append(collapse)}
     for(const link of r.connections){const li=document.createElement('li'),b=document.createElement('button');b.className='connection-card';b.dataset.connection=link.id;b.innerHTML=icon(kindIcon(link.kind))+'<strong>'+escapeHTML(link.title)+'</strong><small>'+escapeHTML(link.path||new URL(link.href).hostname)+'</small>';b.onclick=()=>openConnection(link,entry.nodeId,b);li.append(b);panel.querySelector('.connection-grid').append(li)}
     const slot=content.querySelector('[data-connections-slot]');if(slot)slot.replaceWith(panel);else content.append(panel);
-    content.querySelectorAll('a').forEach(a=>{const link=r.connections.find(l=>l.href===a.href);if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId,a)}});
+    content.querySelectorAll('a').forEach(a=>{
+      // Keep the feature URL or exact usage heading when opening a shipped action.
+      if((entry.key==='progress'||entry.key==='changelog')&&a.textContent.trim()==='Try it')return;
+      const link=r.connections.find(l=>l.href===a.href);
+      if(link)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();openConnection(link,entry.nodeId,a)};
+    });
   }else content.querySelector('[data-connections-slot]')?.remove();
   if(entry.key==='changelog'&&!r.error&&peekMode==='overview')addEvidence(r);
   /* Code blocks get a Copy button. */

@@ -66,7 +66,9 @@ Next action: <the one thing to do next, and who does it>
 
 ## Shipped
 
-- YYYY-MM-DD: <Outcome and where it shipped>. [Proof](<link>) · [<Visible change, if available>](<link>)
+- YYYY-MM-DD: <Outcome and where it shipped>. [Proof](<link>) · [Try it](<feature URL or USAGE.md#heading>)
+
+<Keep Try it for user-facing changes. Add a screenshot or clip when available.>
 
 <When older entries move, link their changelog here.>
 ```

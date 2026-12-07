@@ -31,7 +31,10 @@ serves the same purpose.
   Include fixes and operational changes. Group commits that deliver one outcome.
   Use a merged PR for a repository change and a release or live check for a
   deployment. Link the visual proof for a visible change when available.
-- Keep the newest ten entries in Shipped. Move older entries, including proof,
+- Beside the proof for each user-facing change, add **Try it**. Link to the
+  working feature or the exact Usage heading with steps or a command. Follow
+  the link before shipping. Internal changes need only proof.
+- Keep the newest ten entries in Shipped. Move older entries, including their links,
   to the linked CHANGELOG.md or release history. Preserve the full sequence.
 
 ## Anatomy

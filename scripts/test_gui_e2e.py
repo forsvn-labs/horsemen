@@ -34,7 +34,7 @@ class ProgressiveFake(Fake):
         'progress':'# Progress\n\nUpdated: 2026-11-18 · Stage: pilot · Health: On track\n\nNext action: Invite three operators to the pilot.\n\n## Latest day\n\n<details open>\n<summary>Latest day · 2026-11-18</summary>\n\n## Shipped\n\n- **Search** (2026-11-18): Search is available to the pilot group.\n\n## In progress\n\n- **Export** (started 2026-11-12): Operators can save a board as a PDF.\n\n## Up next\n\n- **Saved views** (target December 2026): Keep a filter between visits.\n\n## Gates\n\n- Review the pilot feedback before wider access.\n\n### Technical details\n\n| Item | Evidence |\n| --- | --- |\n| Search | [PR #12](https://github.com/example/alpha/pull/12) and the [release note](https://example.com/notes/search). |\n\n</details>\n\n## Historical ships\n\n<details>\n<summary>Historical ships · newest first</summary>\n\n### 2026-11-10\n\n- **Walkthrough** (2026-11-10): The first walkthrough reached two operators.\n\n#### Technical details\n\n| Item | Evidence |\n| --- | --- |\n| Walkthrough | [PR #9](https://github.com/example/alpha/pull/9), commit [a1b2c3d](https://github.com/example/alpha/commit/a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0). |\n\n</details>\n\n## Upcoming roadmap\n\n<details>\n<summary>Upcoming roadmap</summary>\n\n- Next: Shared team spaces.\n- Later: A hosted reader.\n\n</details>',
         'usage':'# Usage\n## Features\n- [Research notebook](docs/research.md): interviews and decisions.\n- [External reference](https://example.com/reference)\n## Access\nRead originals within existing permissions.\n## Save and cleanup\nKeep owner decisions with their source.',
         'design':'# Design\n## Visuals'+VISUALS.replace('\n## ','\n### '),  # One fold, so one reader page
-        'changelog':'# Changelog\n## 2026-11-18\n- Search reached the fictional pilot. [PR #12](https://github.com/example/alpha/pull/12)\n## 2026-11-10\nFirst walkthrough delivered.',
+        'changelog':'# Changelog\n## 2026-11-18\n- Search reached the fictional pilot. [PR #12](https://github.com/example/alpha/pull/12) · [Try it](USAGE.md#features)\n## 2026-11-10\nFirst walkthrough delivered.',
         'anatomy':'# Anatomy\n## Map\n```text\napp/ — operator workspace (start here)\ndocs/ — decisions and references\ntests/ — verification\n```\n## Read before changing\nStart with the current progress snapshot.\n## Commands\npython3 scripts/serve_gui.py'
     }
     # Catch-up (fictional): at the anchor commit VISION named a wider audience; one commit since then changed it, an agent made another.
@@ -426,6 +426,18 @@ try:
     browser('click','#daily-changes')
     assert 'Invite three operators' in browser('get','text','#peek-content .lead')
     assert 'Search reached' in browser('get','text','.daily-bullets')
+    # Observe the normal click before suppressing the external tab in this offline fixture.
+    assert value("""(() => {
+      const link = [...document.querySelectorAll('.daily-bullets a')].find(a => a.textContent === 'Try it');
+      if (!link || !link.href.endsWith('/USAGE.md#features')) return false;
+      let direct = false;
+      document.addEventListener('click', event => {
+        direct = !event.defaultPrevented;
+        event.preventDefault();
+      }, {once: true});
+      link.click();
+      return direct;
+    })()"""), 'Try it opens the exact usage heading directly from Daily changes'
     browser('click','.daily-history summary')
     assert 'First walkthrough delivered' in browser('get','text','.daily-history details[open]')
     assert 'record' in browser('get','text','#peek-next')

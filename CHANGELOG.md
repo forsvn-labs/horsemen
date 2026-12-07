@@ -2,9 +2,11 @@
 
 ## 2026-12-07
 
-- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75).
+- Open a shipped feature or its instructions directly from Progress or Daily changes. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](USAGE.md#try-a-shipped-change).
 
-- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5).
+- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](USAGE.md#design-and-taste).
+
+- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5) · [Try it](USAGE.md#agent-skill).
 
 ## 2026-12-06
 
@@ -13,25 +15,25 @@
 
 ## 2026-12-05
 
-- Home shows what changed since your last visit: a change note under each record card, and a rail with what waits on you, the decisions, and one line for everything else. Choose the starting point with Since; it moves only when you select Mark caught up. DECISIONS.md is an optional fifth record. [PR #68](https://github.com/forsvn-labs/horsemen/pull/68).
+- Home shows what changed since your last visit: a change note under each record card, and a rail with what waits on you, the decisions, and one line for everything else. Choose the starting point with Since; it moves only when you select Mark caught up. DECISIONS.md is an optional fifth record. [PR #68](https://github.com/forsvn-labs/horsemen/pull/68) · [Try it](https://horsemen.forsvn.com/forsvn-labs/horsemen).
 
 ## 2026-12-04
 
-- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66).
+- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66) · [Try it](USAGE.md#design-and-taste).
 
 ## 2026-12-02
 
-- ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65).
+- ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65) · [Try it](ANATOMY.md#how-it-connects).
 
-- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64).
+- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](USAGE.md#start).
 
-- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63).
+- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](USAGE.md#cli).
 
-- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50).
+- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](web/README.md#edit-a-canvas-hosted).
 
 ## 2026-12-01
 
-- Page controls and text stay in place when you move between records. Arrow keys scroll a long subtitle while it has focus. [PR #62](https://github.com/forsvn-labs/horsemen/pull/62).
+- Page controls and text stay in place when you move between records. Arrow keys scroll a long subtitle while it has focus. [PR #62](https://github.com/forsvn-labs/horsemen/pull/62) · [Try it](https://horsemen.forsvn.com/forsvn-labs/horsemen?record=progress).
 
 - Open readable canvas cards with one click. Page and record controls stay fixed while the document scrolls. Related files show loading feedback and reopen from memory. [PR #61](https://github.com/forsvn-labs/horsemen/pull/61).
 
