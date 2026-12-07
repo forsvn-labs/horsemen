@@ -9,7 +9,7 @@ nothing true to say. The optional DESIGN.md and TASTE.md templates are in
 ```markdown
 # Vision
 
-<One sentence: what this becomes, for whom.>
+<Who uses this, what they can achieve and what that experience feels like.>
 
 ## Problem
 
@@ -21,11 +21,11 @@ nothing true to say. The optional DESIGN.md and TASTE.md templates are in
 
 ## Principles
 
-- <A belief that decides trade-offs>
+- <When two desirable outcomes conflict, which wins and why?>
 
 ## Never
 
-- <What this will not become>
+- <A credible proposal the owner would decline, and why>
 ```
 
 ## USAGE.md
@@ -41,9 +41,9 @@ nothing true to say. The optional DESIGN.md and TASTE.md templates are in
 
 ## Features
 
-### <Feature>
+### <User task>
 
-<What it does for the user. How to use it: steps, a command, or a URL. Limits.>
+- **<Feature name>** — <action or command> → <observable result>. <Limit, if relevant>. [<Screenshot, clip or live example>](<link>)
 ```
 
 ## PROGRESS.md
@@ -59,15 +59,17 @@ Next action: <the one thing to do next, and who does it>
 
 ## Next
 
-- <Committed item, in priority order>
+- <Committed item, in priority order>. [Plan](<link>)
 
 ## Backlog
 
-- <Idea not yet committed>
+- <Discussed idea awaiting a commitment>. [Discussion](<link>)
 
 ## Shipped
 
-- YYYY-MM-DD: <What people can now do>. [PR](<link>)
+- YYYY-MM-DD: <Outcome and where it shipped>. [Proof](<link>) · [<Visible change, if available>](<link>)
+
+<When older entries move, link their changelog here.>
 ```
 
 ## ANATOMY.md
@@ -80,9 +82,7 @@ with a Postgres database".>
 
 ## Stack
 
-- <Layer>: <tool and major version, for example "React 19, Vite 6">. <Why
-  this choice, if not obvious. Give an exact version only when it is pinned
-  on purpose, and say why.>
+- <Tool, open-source script or service and major version> — <job>. [<Manifest, upstream or config>](<link>)
 
 ## Map
 
@@ -106,7 +106,8 @@ flowchart LR
 
 ## Sources
 
-- <Drive folder key or URL, tracker, dashboard>: <what it holds>. Access: <account>.
+- <Integration> — <caller and purpose>. Set <credential name> in <secret store>. [Setup](<link>)
+- [<Discussion, design or brand original>](<link>) — <what it holds, who can open it and the code or decision it informs>.
 
 ## Gotchas
 
@@ -116,7 +117,8 @@ flowchart LR
 ## DECISIONS.md
 
 One line for each decision that a future reader would otherwise ask about.
-Newest first. Budget 600 words; move the oldest lines to Git history.
+Newest first. Budget 600 words. When full, link a dated decision archive
+that preserves the original evidence and any superseding decision.
 
 ```markdown
 # Decisions
@@ -128,6 +130,7 @@ Newest first. Budget 600 words; move the oldest lines to Git history.
 ```
 
 - `Open` marks a decision that waits on someone; it needs no Why yet.
+- Link the affected feature, code path, shipped PR or design alongside the discussion.
 - Name the record that a decision governs (VISION, USAGE, PROGRESS, or
   ANATOMY) in the line, so the viewer can tag it.
 - When a decision is replaced, link the old line to the new one and move it

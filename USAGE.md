@@ -1,106 +1,59 @@
 # Usage
 
-Keep four short project records current with your agent, check them, and read
-them as canvases in a browser.
+Start with [Progress](PROGRESS.md) to catch up. Open [Vision](VISION.md) for direction or [Anatomy](ANATOMY.md) for tools, connections and original sources.
 
 ## Start
 
-Install the skill into your agent (needs Node.js and npm):
+Open the [Horsemen workspace](https://horsemen.forsvn.com/forsvn-labs/horsemen) to try a public project. To keep records in your own project, install the agent skill with Node.js and npm:
 
 ```sh
 npx skills add forsvn-labs/horsemen --skill horsemen
 ```
 
-Or copy the `horsemen/` folder of this repository into your agent's skills
-folder. In a new session, ask: "Use Horsemen to initialize this project", or
-"Use Horsemen to migrate this project's records".
+Or copy the [skill folder](horsemen/) into your agent’s skills directory. Start a new session.
 
 ## Features
 
 ### Agent skill
 
-The skill tells your agent how to keep VISION, USAGE, PROGRESS, and ANATOMY
-short and current. It is instructions only: no hooks and no background
-commands. The agent reads the top of PROGRESS when it starts, and edits a
-record only when its work changes a fact in that record.
+| Ask your agent | Result |
+| --- | --- |
+| `horsemen init` | Creates missing records. Supply the vision and boundaries. |
+| `horsemen update` | Checks the records against product features, tools, discussions and shipped work. |
+| `horsemen migrate` | Moves legacy records into the four records and preserves links and history. |
+| `horsemen check` | Runs the shell check for record presence, budgets, shipped count, legacy files, taste sections and decision format. |
 
-- "horsemen init": create the missing records from the templates. The agent
-  asks you for VISION.
-- "horsemen update": review all four records against the code and fix stale facts.
-- "horsemen migrate": convert v1 records (BRAIN, STRUCTURE, TECHSTACK,
-  STATUS, long PROGRESS logs) in one pass.
-- "horsemen check": run `sh scripts/check.sh <project>` from the skill folder.
-  It reports missing records, word budgets, legacy files, more than 10
-  Shipped items, a TASTE.md without its sections, and malformed DECISIONS
-  lines, and exits 1 on any problem.
-
-Any project can add DECISIONS.md: one line per decision with its date, why,
-who decided, and a discussion link. The agent adds a line when its work makes
-or records a decision.
-
-A product with a visual design can add DESIGN.md (tokens, versions) and
-TASTE.md (the owner's taste, with evidence). The designs live in Doop, linked
-from ANATOMY Sources. See [design records](horsemen/references/design.md).
-
-Limits: nothing enforces the instructions. Run the check in CI if you want
-enforcement.
-
-### CLI
-
-Install from a clone into an isolated environment (Python 3.10+, no
-dependencies, Git optional):
-
-```sh
-git clone https://github.com/forsvn-labs/horsemen.git && cd horsemen
-python3 -m venv .venv && .venv/bin/python -m pip install .
-```
-
-- `horsemen check [PATH]`: the skill's checks, plus broken links, missing
-  paths in ANATOMY, future dates, canvas files, DESIGN.md front matter, and the
-  design canvas in Sources. Legacy files are warnings.
-  Exit 0 when clean, 1 on errors, 2 on bad input. Add `--json` for scripts.
-- `horsemen inspect [PATH]`: check, plus local Git state and the top of
-  PROGRESS. It never queries remote services.
-- `horsemen vision`, `usage`, `progress`, or `anatomy`: print one record and
-  its findings.
-- `horsemen show [TARGET]`: a short index, one section (`progress#Next`), or a
-  canvas outline, sized for agents.
-- `horsemen canvas apply NAME --ops FILE`: change one canvas file in
-  `.horsemen/canvas/`. It checks and formats the file and does not commit.
-- `horsemen mcp`: run the local MCP server with the tools `read` and
-  `canvas_edit`. `horsemen mcp install` registers it with Claude Code and Codex
-  through their own commands; `horsemen mcp status` reports it.
-
-Without installing: `python3 -B -m horsemen_core --help` from the repository
-root. Linux and macOS are tested; Windows is not.
+Record a choice, reason, owner and discussion in optional [Decisions](DECISIONS.md). For brand and UI, keep production rules in [Design](DESIGN.md), preferences and evidence in [Taste](TASTE.md), and link the Doop originals from Anatomy. The skill runs when an agent uses it. The checker can validate format. Coverage needs comparison with the product.
 
 ### Viewer
 
-Open <https://horsemen.forsvn.com> and sign in with GitHub. Choose the
-repositories to show. Each project opens as a canvas of its records. Each
-record opens as its own canvas with a card for each section, and a card opens
-the reading view. Share a link such as
-`horsemen.forsvn.com/owner/repo?record=progress`. Public repositories open
-without sign-in; private ones need GitHub access.
+| To | Use |
+| --- | --- |
+| Open or share a project | Choose a project or select **Copy link** in the hosted viewer. Sign in with GitHub for private repositories. Use the account menu to choose repositories, add or switch accounts, refresh, or sign out. [Public view](https://github.com/forsvn-labs/horsemen/pull/25) |
+| Catch up | On Home choose **Since** (last visit, 24 hours, 7 days, 30 days or a commit). Follow record changes, PRs and decisions. **Mark caught up** saves the commit in this browser. Public views omit PR checks. [Home screenshot](https://github.com/user-attachments/assets/49728130-bd73-45c5-aeb5-2a23ef878769) |
+| Read the diary | Open **Daily changes** and expand a date for outcomes and proof. [Daily changes screenshot](https://github.com/user-attachments/assets/fc7484a7-3c35-4db7-9b5b-3ea3abd48354) |
+| Find or read a passage | Use **Jump** (⌘/Ctrl+K). Open a card in Canvas or List. Follow a related file and use Back to resume. The reader menu offers overview, full document, Markdown and reading settings. [Reader screenshot](https://github.com/user-attachments/assets/aa853eae-8f14-4a1b-aa03-b843126a2dd4) |
+| Navigate a board | Select a board in the rail. Pan, zoom, follow connectors or switch to List on a phone. Press `?` for shortcuts. Choose a theme in the account menu. [Example board](https://horsemen.forsvn.com/forsvn-labs/horsemen?canvas=roadmap) |
+| Inspect evidence | Select a media or document player to load it. Open CSV/TSV tables, image cards, or a record section with a Mermaid diagram. For a local Linear issue preview, set `LINEAR_API_KEY`. [Players and tables](web/README.md#players-and-tables) |
+| Edit a canvas | With hosted write access select **Edit**. Move, add, connect or delete cards. Paste links, drop images or tables, then **Save → Commit**. Protected branches offer a PR. [Save preview](https://github.com/user-attachments/assets/9c740ea3-27e5-46d4-89cb-cdcc62dd06b5) |
 
-In the hosted viewer, edit a canvas: move cards, add notes, drop files, and
-connect elements. Each save is one commit by you, to the default branch. When
-that branch is protected, the save goes to a branch named horsemen/canvas with
-a link to open a pull request.
+The viewer reads the default branch. A project needs at least two core records. Run a read-only local viewer with `python3 scripts/serve_gui.py` and a `gh` sign-in. Add `--project .` to preview working files without catch-up history. [Local setup](web/README.md#discuss-a-working-copy) · [Self-hosting](worker/README.md)
 
-Home shows what changed since you last looked. Choose Since (Last visit, 24
-hours, 7 days, 30 days, or a commit); the default is 7 days. Each record card
-has a plate with its signal changes and links to the commits and the diff. The
-change rail lists pull requests that wait on you, new decisions, and one line
-for all other commits. Mark caught up saves this commit as your last visit in
-this browser. On a phone, the same items open in the list.
+### CLI
 
-Run the viewer locally with an existing `gh` sign-in:
-`python3 scripts/serve_gui.py`, then open <http://127.0.0.1:8787>. Preview a
-working copy with `--project .`. The local viewer is read-only. To host your
-own, see [worker/README.md](worker/README.md).
+From a clone, use Python 3.10+ on Linux or macOS. Install in a virtual environment or run `python3 -B -m horsemen_core --help` from the repository root.
 
-Limits: the viewer stores no project data. Catch-up reads GitHub history, so a
-working-copy preview has none, and the public view checks no pull requests. It shows the default branch, so
-push record changes to see them. A folder is a project when it has at least
-two of the four records.
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/horsemen check .
+```
+
+| Command | Result |
+| --- | --- |
+| `horsemen check [PATH]` | Checks records, links, paths, dates, design records and canvas files. Add `--json`. Exit 0 for clean, 1 for errors, 2 for bad input. |
+| `horsemen inspect [PATH]` | Adds local Git state and the top of Progress. |
+| `horsemen vision`, `usage`, `progress`, `anatomy` | Prints the named record and findings. |
+| `horsemen show 'progress#Next'` | Prints one section. Omit the target for the index, or name a canvas or element. |
+| `horsemen canvas apply NAME --ops FILE` | Validates and writes local canvas edits. Commit them separately. |
+| `horsemen mcp install` | Registers the local server with Claude Code and Codex. Use `mcp status` to inspect registration or `horsemen mcp` to serve `read` and `canvas_edit` over stdio. |

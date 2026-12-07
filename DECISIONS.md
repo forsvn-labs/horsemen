@@ -4,7 +4,7 @@ Newest first. One line for each decision that a future reader would ask about.
 
 - 2026-12-05 · The catch-up home is the record map with a change overlay (Option C), one project per view ·
   Why: the map shows space and the overlay adds time · By: the owner ·
-  Discussion: [catch-up proposal](docs/product/catch-up.md), [PR #67](https://github.com/forsvn-labs/horsemen/pull/67)
+  Discussion: [catch-up proposal](docs/product/catch-up.md), [PR #67](https://github.com/forsvn-labs/horsemen/pull/67) · Shipped: [Home overlay](web/catchup-view.js), [PR #68](https://github.com/forsvn-labs/horsemen/pull/68)
 - 2026-12-05 · DECISIONS.md is an optional fifth record; changes are derived, not logged ·
   Why: agents do not keep logs short · By: the owner ·
   Discussion: [catch-up proposal](docs/product/catch-up.md)

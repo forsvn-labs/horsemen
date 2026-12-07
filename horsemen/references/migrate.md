@@ -3,23 +3,22 @@
 Old projects can have BRAIN.md, STRUCTURE.md, TECHSTACK.md, STATUS.md,
 long PROGRESS logs, and a README that holds usage. Convert them in one pass.
 
-1. **BRAIN.md**: move only the live external sources (Drive folder, tracker,
-   dashboards, accounts) to `## Sources` in ANATOMY, one line each. Drop
-   provider interviews, save rules, access-problem procedures, and open
-   questions about the brain. Delete BRAIN.md.
-2. **STRUCTURE.md, TECHSTACK.md**: merge the useful lines into ANATOMY
-   (`## Map`, `## Stack`). Keep each tool's major version in the Stack; drop
-   dependency tables. Keep any diagram: convert it to Mermaid if needed,
-   update it to match the code, and put it in `## How it connects`. If there
-   is no diagram and the system has three or more parts, draw one from the
-   code. Delete both files.
+1. **BRAIN.md**: move useful source links and access routes to ANATOMY
+   Sources. Preserve discussions, reasons and open choices in DECISIONS when
+   relevant. Route proposed work to Backlog or Next according to its actual
+   commitment. Remove the old file after its useful links have a home.
+2. **STRUCTURE.md, TECHSTACK.md**: merge code areas, direct tools, services
+   and scripts into ANATOMY. Keep their roles, major versions and setup
+   links. Preserve detailed inventories behind named links. Verify connections
+   against the code and draw the main path in Mermaid. Remove the replaced files.
 3. **STATUS.md**: rename it to PROGRESS.md and apply the template.
 4. **PROGRESS.md**: keep the next action, Shipping, Next, Backlog, and the
    last 10 Shipped items, one line each. Move older Shipped items to
-   CHANGELOG.md, or delete them. Delete dated update logs, evidence tables,
-   gates that no longer apply, and `<details>` blocks.
+   CHANGELOG.md with their dates and proof. Recover shipped outcomes from old
+   logs before dropping routine updates. Link the archive from PROGRESS.
 5. **USAGE.md**: build it from the README's usage parts and from the
-   features in the code. Leave the README as a short front door that
+   features available in the product. Preserve working examples and visual
+   proof. Leave the README as a short front door that
    links to USAGE.
 6. **VISION.md**: cut it to the budget without changing the owner's intent.
    If a cut changes meaning, ask the owner.

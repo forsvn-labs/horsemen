@@ -1,57 +1,61 @@
 # Writing standard
 
-The records are read at the start of many sessions. Each word costs every
-reader. Write less, and make each line count.
+A returning operator should be able to find a fact by name and follow it to
+the source. Keep one home for each fact. Use the [templates](templates.md)
+for headings and the skill's word budgets for the front pages.
 
-## The test
+## Vision
 
-Before you keep a line, ask: "Would the next reader act differently without
-it?" If not, delete it.
+Name the user, the outcome they should experience, and the principles that
+settle trade-offs. Test a draft with a plausible feature the owner might
+accept, reject or accept under a condition. Record the owner's reason as a
+rule that applies to the next proposal. Keep examples only when they clarify
+the boundary. [Kun Chen's demonstration](https://www.youtube.com/watch?v=X3bhjQbxnMg&t=676s)
+and [FirstMate's vision](https://github.com/kunchenguid/firstmate/blob/main/VISION.md).
 
-## Rules
+## Usage
 
-1. **Short.** Stay in the file's word budget. Keep one idea per bullet, at
-   most about 25 words. Use paragraphs only in VISION.
-2. **Insight, not inventory.** Record what the code and Git cannot show:
-   why, constraints, gotchas, how parts connect, and the next decision. Do
-   not list files, dependencies, or functions that a reader can find in
-   seconds.
-3. **Draw the connections.** When a system has three or more parts, show
-   `## How it connects` in ANATOMY as one Mermaid flowchart of at most about
-   15 nodes. Put the path in each node label. A diagram replaces prose; do
-   not also describe it in words. Fenced code blocks do not count against
-   the word budget, so use them only for diagrams and commands.
-4. **Major versions in the Stack.** Name each framework, runtime, and key
-   service with its major version ("Next.js 15, Postgres 16"). A major
-   version changes which docs and APIs apply. Exact versions belong to the
-   lockfile, unless one is pinned on purpose; then say why.
-5. **One owner per fact.** Each fact lives in one record. Other places link to it.
-6. **Link evidence; do not paste it.** Use a PR, commit, issue, or URL. Do not
-   paste test output, logs, or long command transcripts.
-7. **Current state only.** Delete stale lines; do not strike them through or
-   archive them in the file. Git is the archive. Keep at most 10 Shipped
-   items in PROGRESS; move older ones to CHANGELOG.md, or delete them.
-8. **No process noise.** No "Updated:" stamps on unchanged facts, no
-   maintenance logs, no checklists that prove a review happened, no
-   instructions to agents that repeat their defaults.
-9. **Leave room for agents.** Give the goal, the constraint, and the reason.
-   Do not script steps that a capable agent can work out.
-10. **Plain words.** Use simple, active sentences and present tense. Keep
-   exact names, commands, paths, and limits. Define a term once or do not
-   use it.
-11. **Fixed shape.** Keep the template headings so readers know where to
-   look. Delete an empty section. Do not leave a placeholder.
-12. **No secrets.** Name the account or vault item. Never write the value.
-13. **Designs live in a canvas.** DESIGN.md and TASTE.md hold the rules;
-   the originals live in Doop and ANATOMY Sources links the canvas. Never
-   invent taste: each TASTE line names its source. See [design records](design.md).
+Walk the menus, commands, APIs and other supported entry points. For every
+shipped capability, give its name, the shortest action, the result and any
+limit that affects use. Group related actions by the user's job. For a visual
+workflow, link a labeled screenshot, clip or live example beside the step.
+Several features can share a view. For a command or API, a working example
+serves the same purpose.
 
-## Signs of bloat
+## Progress
 
-- A section that restates another record or the code.
-- A table where a sentence would do.
-- Hedges and qualifiers: "currently", "note that", "it is important to".
-- Words such as "robust", "seamless", "comprehensive", "leverage".
-- History in place of state: "previously", "was changed to", "as of".
-- A file over its budget. Cut the weakest lines first; do not compress them
-  into jargon.
+- Shipping holds work underway and blockers. Next holds commitments in order.
+  Backlog holds discussed ideas and their source. An open choice names who
+  can settle it. Move an item when its status changes.
+- For every shipped change, write the date, observable outcome and proof.
+  Include fixes and operational changes. Group commits that deliver one outcome.
+  Use a merged PR for a repository change and a release or live check for a
+  deployment. Link the visual proof for a visible change when available.
+- Keep the newest ten entries in Shipped. Move older entries, including proof,
+  to the linked CHANGELOG.md or release history. Preserve the full sequence.
+
+## Anatomy
+
+- Map code areas to responsibilities. Account for each directly used tool,
+  service, API, open-source project and imported script across build, test,
+  deploy and runtime. Check manifests, locks, vendored licenses, scripts,
+  workflows and service config. Link the lockfile for transitive packages.
+- Give each ingredient its job, major version where relevant and source.
+  For each integration, name the caller, service and purpose. For credentials,
+  give the variable or vault item name and where an authorized operator sets
+  it. Keep secret values and private account details out of public records.
+- Draw the main path in Mermaid when three or more parts connect. Label
+  arrows with calls, data or events. Link a subsystem diagram if the overview
+  would exceed about 15 nodes. Reserve fenced blocks for diagrams and commands.
+- Under Sources, link the originals for discussions, research, designs and
+  brand materials. Say what each holds and how an authorized reader gets
+  access. Link a decision to its discussion and the feature, code, PR or
+  brand asset it governed. For design originals see [design records](design.md).
+
+## When the index fills up
+
+Keep feature and tool names discoverable. Move long instructions, inventories
+or evidence into a linked guide by area. Give each link a specific label so a
+reader can find one item without opening every guide. Preserve named entries
+and their evidence when trimming prose. Remove stale instructions and empty
+headings. Skip session logs, repeated summaries and maintenance timestamps.
