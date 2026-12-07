@@ -1,56 +1,36 @@
 ---
 name: horsemen
-description: Keep a project's four records (VISION, USAGE, PROGRESS, ANATOMY) short and current. Use when you start work in a project that has them, when you finish work that changes what they say, or for "horsemen init/update/migrate/check".
+description: Keep a project's four records (VISION, USAGE, PROGRESS, ANATOMY) short and current. Use when you start work in a project that has them, when work changes a recorded fact, or for "horsemen init/update/migrate/check".
 ---
 
 # Horsemen
 
-Four Markdown files at the project root let a new person or agent
-understand the project in five minutes.
+Four Markdown files let a returning operator or agent catch up in five minutes.
 
-| File | Answers | Word budget |
+| Record | What the reader finds | Words |
 | --- | --- | --- |
-| VISION.md | Why does this exist? Who is it for? What will it never be? | 300 |
-| USAGE.md | What can people do with it, and how? | 800 |
-| PROGRESS.md | What is shipping, next, in the backlog, and shipped? | 600 |
-| ANATOMY.md | How is it built and run? Where do things live? | 800 |
-
-The owner writes VISION. Agents keep the other three current from evidence.
-
-A project with a visual product adds DESIGN.md (tokens, versions) and
-TASTE.md (the owner's taste, with evidence). Design originals live in Doop,
-not in a design repo or Drive. See [design records](references/design.md).
+| VISION.md | Intended user, outcome, trade-offs and boundaries | 300 |
+| USAGE.md | Every shipped feature, how to use it and what to expect | 800 |
+| PROGRESS.md | Next action, active work, commitments, ideas and shipped changes | 600 |
+| ANATOMY.md | Code map, tools, connections, access and original sources | 800 |
 
 ## Start of work
 
-Read the top of PROGRESS (the next action and the Shipping section). Open the
-other records only when the task needs them. The code is the source of truth
-for the details. The records say what the code cannot.
+Read the next action and Shipping in PROGRESS. Follow links for the task at hand.
 
 ## End of work
 
-If the work changed a fact in a record, edit that line. If not, change
-nothing. Do not add dates, logs, or receipts. Do not report this upkeep
-unless the user asks.
+Edit the affected facts from evidence. Follow the [writing standard](references/standard.md).
 
-- Shipped: move the item to Shipped with its date and a link (PR, commit, or URL).
-- Feature added or changed: update USAGE.
-- Structure, stack, commands, or external sources changed: update ANATOMY.
-- Direction changed: ask the owner before you edit VISION.
-- If you made or recorded a decision, add one DECISIONS line with its
-  discussion link ([format](references/templates.md#decisionsmd)).
+- For each shipped outcome, add its date and proof to Shipped. For a user-facing change, add a **Try it** link to the feature or its exact Usage instructions. For visible changes, link a screenshot or recording when available. Keep the latest ten here and preserve older entries in the linked changelog.
+- Add, change or retire the feature's USAGE entry. Update ANATOMY when a component, integration, credential name, connection or source changes.
+- Keep ideas in Backlog with their discussion. Move them to Next when committed, then Shipping when work starts.
+- Record decisions and open questions in optional [DECISIONS.md](references/templates.md#decisionsmd). Link the discussion and the affected work. In optional [DESIGN.md](references/design.md), keep production rules and the owner’s taste with its evidence.
+- The owner sets VISION. Ask before changing direction.
 
 ## Commands
 
-- `horsemen init`: create the missing records from
-  [templates](references/templates.md). Ask the owner for VISION. Do not guess intent.
-- `horsemen update`: review all four records against the current code and
-  recent work. Fix stale facts. Cut what fails the standard.
-- `horsemen migrate`: convert old records. Follow [migrate](references/migrate.md).
-- `horsemen check`: run `sh scripts/check.sh <project-root>` from this skill folder.
-
-## Writing standard
-
-Every edit follows the [writing standard](references/standard.md). Short
-version: each line must change what a reader does. Link, do not copy. Delete
-what is stale; Git keeps the history.
+- `horsemen init`: create missing records from the [templates](references/templates.md). Ask the owner for VISION.
+- `horsemen update`: reconcile features with product entry points, tools with manifests and config, and progress with shipped work and discussions. Flag gaps in the available evidence.
+- `horsemen migrate`: follow the [migration guide](references/migrate.md).
+- `horsemen check`: from this skill folder run `sh scripts/check.sh <project-root>`. Check coverage against the sources by hand.

@@ -9,16 +9,18 @@ or agent reads them in five minutes:
 
 | Record | Answers | Words |
 | --- | --- | --- |
-| [VISION.md](VISION.md) | Why does this exist, and for whom? | 300 |
-| [USAGE.md](USAGE.md) | What can people do with it, and how? | 800 |
-| [PROGRESS.md](PROGRESS.md) | What is shipping, next, and shipped? | 600 |
-| [ANATOMY.md](ANATOMY.md) | How is it built and run? | 800 |
+| [VISION.md](VISION.md) | Who is it for, and which trade-offs guide it? | 300 |
+| [USAGE.md](USAGE.md) | Which features have shipped, and how do I use each? | 800 |
+| [PROGRESS.md](PROGRESS.md) | What changed, where is the proof, and what is still an idea? | 600 |
+| [ANATOMY.md](ANATOMY.md) | Which tools and sources does it use, and how do they connect? | 800 |
+
+Optional records answer two more questions. [Design](DESIGN.md) holds production rules and taste. [Decisions](DECISIONS.md) explains what was decided and why.
 
 It works for software, business, research, and personal projects.
 
 ## Install the skill
 
-The skill is instructions only: `SKILL.md` (about 2 KB), three short
+The skill is instructions only: `SKILL.md` (about 2 KB), short
 references, and a shell check. It adds no hooks and runs nothing on its own.
 
 ```sh

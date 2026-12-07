@@ -91,20 +91,9 @@ if [ -f "$root/DECISIONS.md" ]; then
   fi
 fi
 
-# Optional design records. TASTE.md needs its seven sections; DESIGN.md starts with YAML front matter.
+# Standalone taste remains readable while a project migrates.
 if [ -f "$root/TASTE.md" ]; then
-  taste_ok=1
-  for section in "North star" "References" "Always" "Never" "Voice" "Decisions" "Open questions"; do
-    if ! awk -v want="$section" 'BEGIN { want = tolower(want) }
-      /^## / { t = tolower(substr($0, 4)); sub(/[ \t]+$/, "", t)
-        if (t == want || index(t, want " ") == 1) found = 1 }
-      END { exit !found }' "$root/TASTE.md"; then
-      echo "missing  TASTE.md: ## $section"
-      status=1
-      taste_ok=0
-    fi
-  done
-  [ "$taste_ok" = 1 ] && echo "ok       TASTE.md: 7 sections"
+  echo "warning  TASTE.md: move preferences and evidence to DESIGN.md under 'Taste and rationale'. Update links before removing TASTE.md."
 fi
 if [ -f "$root/DESIGN.md" ] && [ "$(head -n 1 "$root/DESIGN.md" | tr -d ' \r')" != "---" ]; then
   echo "warning  DESIGN.md: no YAML front matter (tokens go between two --- lines at the top)"

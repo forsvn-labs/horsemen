@@ -33,6 +33,15 @@ assert.equal(proofKind('docs/plan.md', URL_).href, 'https://github.com/example/a
 assert.equal(proofKind('https://example.com/report').label, 'example.com');
 assert.equal(proofKind('javascript:alert(1)'), null, 'Script links are never proof');
 assert.equal(proofKind('data:text/html,hi'), null);
+// Shipped entries keep their action label and destination in compact views.
+for (const target of ['https://example.com/search', 'USAGE.md#search']) {
+  const entry = '- Search is live. [PR](https://github.com/example/alpha/pull/5) · [Try it](' + target + ')';
+  const links = changelog('# Changelog\n## 2026-11-18\n' + entry, URL_).releases[0].entries[0].proof;
+  assert.deepEqual(links.map(link => [link.label, link.href]), [
+    ['PR #5', 'https://github.com/example/alpha/pull/5'],
+    ['Try it', new URL(target, URL_).href],
+  ]);
+}
 assert.equal(sourceLink(URL_, 12), URL_ + '?plain=1#L12');
 assert.equal(sourceLink('javascript:alert(1)', 3), null);
 assert.equal(sourceLink(undefined, 3), null);

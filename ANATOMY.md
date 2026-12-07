@@ -5,18 +5,11 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
 
 ## Stack
 
-- Skill: Markdown and a POSIX shell check. Nothing runs in an agent session
-  unless the agent runs it.
-- CLI and local viewer: Python 3.10+ standard library only; Git optional.
-  setuptools builds the wheel.
-- Viewer: static HTML, CSS, and JavaScript with no build step. Mermaid 12.3.0
-  and the fonts are vendored in `web/vendor/` and `web/assets/`.
-- Hosted viewer: a Cloudflare Worker (Wrangler 4.165.0, installed with Bun)
-  for GitHub App sign-in, a read-only proxy, and one canvas write route.
-- Agent tools: an MCP stdio server (protocol 2025-06-18) with `read` and `canvas_edit`.
-- Canvas files: JSON Canvas 1.0 with the Horsemen profile, one element on
-  each line so Git diffs stay small.
-- CI: GitHub Actions on Linux and macOS with Python 3.10 and 3.14 and Node.js 20+.
+- Agent skill — Markdown instructions and a POSIX shell check. Node.js and npm's `npx skills` install it. Claude Code and Codex can also register the local MCP server (stdio, protocol 2025-06-18).
+- CLI and local viewer — Python 3.10+ standard library, Git for repository state and GitHub CLI (`gh`) for remote reads. [Build system and wheel dependencies](pyproject.toml).
+- Browser — HTML, CSS and JavaScript, JSON Canvas 1.0, vendored Mermaid 12, [cn/lite 0.5.2](web/vendor/cn.LICENSE.txt) and [Fontzz fonts and licenses](web/assets/fonts/NOTICE.txt).
+- Hosted viewer — Cloudflare Workers and static assets. Bun installs Wrangler 4. [Direct tools and overrides](worker/package.json) · [Resolved dependencies](worker/bun.lock).
+- Verification — GitHub Actions, uv, pip, setuptools, wheel, Python unittest and Node.js tests on Linux and macOS. [Versions and build steps](.github/workflows/verify.yml). Browser E2E uses agent-browser.
 
 ## Map
 
@@ -38,16 +31,22 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
 
 ## How it connects
 
-1. Agents follow `horsemen/SKILL.md` and edit the records with their own tools.
-2. `horsemen/scripts/check.sh` and `horsemen check` apply the same budgets.
-   The CLI adds link, path, date, and canvas checks.
-3. The viewer reads records and canvas files from GitHub: locally through
-   `gh`, hosted through the Worker with the user's own token.
-4. Catch-up: both readers return raw history since an anchor (`/api/changes`);
-   `web/catchup.js` turns it into plates and the change rail. The anchor lives
-   in browser storage, per project.
-5. A hosted canvas save is one commit by the person who saves.
-6. One version in `horsemen_core/__init__.py` names the wheel and the skill ZIP.
+```mermaid
+flowchart LR
+  viewer["Viewer"] -->|read/save| worker["Worker"]
+  worker -->|GitHub App| github["GitHub API"]
+  viewer -->|read| local["Local server"]
+  local -->|gh| github
+  local -->|preview| repo["Project files"]
+  local -->|issue| linear["Linear API"]
+  viewer -->|play| media["Media host"]
+  agent["Agent + skill"] -->|edit| repo
+  agent -->|MCP stdio| cli["CLI"]
+  cli -->|check/edit| repo
+```
+
+- Catch-up compares GitHub history with a commit saved in browser storage per project.
+- One version in `horsemen_core/__init__.py` names the wheel and the skill ZIP.
 
 ## Run
 
@@ -67,11 +66,10 @@ with a local viewer, and a hosted viewer on a Cloudflare Worker.
 
 ## Sources
 
-- Cloudflare Worker `horsemen`: serves horsemen.forsvn.com. Access: the owner's Cloudflare account, through the wrangler sign-in.
-- GitHub App `horsemen-viewer` (Horsemen Viewer): sign-in, reads, and canvas
-  saves with Contents read and write. Access: the owner's GitHub account; its settings live only in Worker secrets.
-- Linear issue previews in the local viewer: a local `LINEAR_API_KEY`.
-- Doop canvas [Horsemen](https://doop.design/c/-lKBXHE2cs): Engraved Bone tokens and the catch-up home options (2026-12-05). Fictional "Lantern" data only. Access: the owner's Doop account (free plan: 2 font families, so frames load fonts from jsDelivr).
+- Hosted sign-in and saves use the Horsemen Viewer GitHub App. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_SLUG` and `SESSION_KEY` in Cloudflare Worker secrets via Wrangler. Optional public reads use `GITHUB_PUBLIC_TOKEN`. [Setup and legacy editor settings](worker/README.md#deploy).
+- Local Linear previews use `LINEAR_API_KEY` in the server environment. Media cards use provider-managed access for YouTube, Vimeo, Loom, Figma and Google Drive, Docs, Sheets and Slides. [Supported links](web/README.md#players-and-tables).
+- [Decisions](DECISIONS.md) connects discussions to implementation. For Home, follow the [approved proposal](docs/product/catch-up.md) to the [shipped change and screenshots](https://github.com/forsvn-labs/horsemen/pull/68) and [view code](web/catchup-view.js).
+- [Doop originals](https://doop.design/c/-lKBXHE2cs) hold Engraved Bone and Home explorations. The owner's Doop account edits them. Frames load fonts via jsDelivr. [Brand rules and versions](DESIGN.md) · [Taste and rationale](DESIGN.md#taste-and-rationale).
 
 ## Gotchas
 

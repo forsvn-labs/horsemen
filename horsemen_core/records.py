@@ -1,7 +1,7 @@
 """Horsemen v2 records: find a project and check its four records.
 
 The rules match horsemen/scripts/check.sh (presence, word budgets, legacy
-files, at most 10 Shipped items, TASTE.md sections, DECISIONS.md budget and line
+files, at most 10 Shipped items, legacy TASTE.md migration, DECISIONS.md budget and line
 format) plus local checks the shell
 script cannot make: broken links, missing paths in ANATOMY, future dates,
 DESIGN.md front matter, the design canvas in ANATOMY Sources, and canvas files.
@@ -19,8 +19,6 @@ LEGACY = ["BRAIN.md", "STRUCTURE.md", "TECHSTACK.md", "STATUS.md"]
 SUPPORTING = ["README.md", "CHANGELOG.md", "DESIGN.md", "TASTE.md", "DECISIONS.md", "AGENTS.md", "CLAUDE.md"]
 # Optional records with a word budget: checked only when present.
 OPTIONAL_BUDGETS = {"DECISIONS.md": 600}
-TASTE_SECTIONS = ["North star", "References", "Always", "Never", "Voice", "Decisions", "Open questions"]
-TASTE_LINES = 120
 DESIGN_CANVAS = re.compile(r"https://(?:www\.)?doop\.design/")
 MARKERS = RECORDS + LEGACY
 RECORD_FILES = set(MARKERS + SUPPORTING)
@@ -250,7 +248,7 @@ def check_decisions(text, add):
 
 
 def check_design(texts, add):
-    """DESIGN.md front matter parses; TASTE.md has its sections; ANATOMY Sources links the canvas."""
+    """Check design tokens and the canvas source, and flag standalone taste for migration."""
     from . import yaml_subset
     design, taste = texts.get("DESIGN.md"), texts.get("TASTE.md")
     if design is not None:
@@ -266,13 +264,8 @@ def check_design(texts, add):
             except yaml_subset.YamlError as error:
                 add("error", "design-front-matter", "DESIGN.md", f"Front matter does not parse: {error}.")
     if taste is not None:
-        titles = list(sections(taste))
-        for name in TASTE_SECTIONS:
-            if not any(title == name.lower() or title.startswith(name.lower() + " ") for title in titles):
-                add("error", "taste-section-missing", "TASTE.md", f"No `## {name}` section.")
-        lines = len(taste.splitlines())
-        if lines > TASTE_LINES:
-            add("warning", "taste-long", "TASTE.md", f"{lines} lines (about {TASTE_LINES} at most). Cut taste that has no evidence.")
+        add("warning", "taste-migration", "TASTE.md",
+            "Move preferences and evidence to DESIGN.md under 'Taste and rationale'. Update links before removing TASTE.md.")
     if design is not None or taste is not None:
         anatomy = texts.get("ANATOMY.md")
         if anatomy is not None and not DESIGN_CANVAS.search(sections(anatomy).get("sources", "")):

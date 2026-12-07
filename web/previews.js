@@ -181,7 +181,7 @@
         if(type==='blob'||type==='tree')return {kind:'doc',label:label||decodeURIComponent(u.pathname.split('/').filter(Boolean).at(-1)),href:url};
       }
       if(!/^[a-z][a-z0-9+.-]*:|^\/\//i.test(String(href)))return {kind:'doc',label:label||decodeURIComponent(u.pathname.split('/').filter(Boolean).at(-1)||u.pathname),href:url};
-      return {kind:'link',label:u.hostname.replace(/^www\./,''),href:url};
+      return {kind:'link',label:label==='Try it'?label:u.hostname.replace(/^www\./,''),href:url};
     }
     function linksIn(text,base){
       const out=[],seen=new Set(),body=String(text||'').replace(/`[^`]*`/g,'');

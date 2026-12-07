@@ -1,13 +1,9 @@
-# Design records
+# Design record
 
-A project with a visual product keeps two optional records at the root, next
-to the four core records. They hold the rules. The designs themselves live in
-a design canvas.
-
-| File | Answers | Limit |
-| --- | --- | --- |
-| DESIGN.md | What are the production tokens and rules? Which design versions exist, and which one ships? | Open [DESIGN.md format](https://github.com/google-labs-code/design.md) |
-| TASTE.md | What does the owner like and reject, and why? | About 120 lines |
+For a visual product, keep production rules and the owner's preferences in
+one optional DESIGN.md. The production sections describe what ships. Taste
+and rationale records preferences, their sources and questions still open.
+Move a preference into the production rules when the owner adopts it.
 
 ## Where designs live
 
@@ -19,16 +15,15 @@ a design canvas.
   `colors.brand` is `--color-brand`, `rounded.md` is `--rounded-md`,
   `spacing.sm` is `--spacing-sm`, and `typography.body.fontSize` is
   `--text-body` (also `--font-`, `--font-weight-`, `--leading-`, `--tracking-`).
-- The canvas style guides "DESIGN" and "TASTE" mirror the two files. The repo
-  file wins when they differ; update the canvas copy.
+- Keep canvas style guides in sync with DESIGN.md. The repository holds the rules.
 - Keep frames portable: self-contained HTML and CSS, live text, and CSS custom
   properties named as the tokens. Use Google Fonts, or upload a font and
   record its license in DESIGN.md.
-- BRAND.md and CREATIVE-DIRECTION.md fold into these two files. Then delete them.
+- For existing brand and taste records, follow the [migration guide](migrate.md).
 
 ## DESIGN.md
 
-Follow the open format: YAML front matter with the production tokens, then
+Follow the [open DESIGN.md format](https://github.com/google-labs-code/design.md). Use YAML front matter for the production tokens, then
 short prose sections. Keep each rule to one line. Add two tables:
 
 ```markdown
@@ -50,53 +45,22 @@ short prose sections. Keep each rule to one line. Add two tables:
 Status is `production`, `candidate`, or `retired`. Exactly one version is
 `production` for each surface.
 
-## TASTE.md
+## Taste and rationale
 
-Every line traces to evidence: an owner quote, a review, a decision record,
-or a shipped design. Never invent taste. When there is no evidence, write an
-open question.
+Add this section to DESIGN.md when there is evidence. Keep one reason and
+one source per preference. Link an existing decision for its full history.
+When a preference already ships as a rule, keep its reason beside that rule.
 
 ```markdown
-# Taste
+## Taste and rationale
 
-## North star
-
-<One or two sentences: the feeling the product gives. Source: <where>.>
-
-## References
-
-- <Product, place, or object the owner points to>. Why: <what to take from it>. Source: <where>.
-
-## Always
-
-- <A rule the owner keeps>. Source: <where>.
-
-## Never
-
-- <A thing the owner rejects>. Source: <where>.
-
-## Voice
-
-<How the words sound, in two or three lines. Source: <where>.>
-
-## Decisions
-
-- YYYY-MM-DD: <Decision>. Why: <reason>. Source: <link or name>.
-
-## Open questions
-
-- <A taste question only the owner can answer>
+- **Voice.** Use the verb on each button so the next action is clear. [Owner review](<link>)
+- **Open question.** Should a first-time user see examples? [Research notes](<link>)
 ```
-
-Keep all seven headings. An empty section has one line: "None yet."
 
 ## Checks
 
-`horsemen check` and `check.sh` report:
-
-- An error when DESIGN.md front matter does not parse, and a warning when it
-  has none.
-- An error when TASTE.md lacks one of its seven sections, and a warning above
-  120 lines.
-- A warning when DESIGN.md or TASTE.md exists but ANATOMY `## Sources` links
-  no Doop canvas. (Python only.)
+- The CLI parses DESIGN.md front matter, checks local evidence links, and
+  warns when ANATOMY Sources lacks a Doop canvas.
+- Both checkers warn when DESIGN.md lacks front matter or a legacy TASTE.md
+  still exists. Existing projects can read the standalone Taste card during migration.
