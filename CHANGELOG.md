@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07
+
+- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5).
+
+## 2026-12-06
+
+- Local verification runs independent tests in parallel. CI caches setup and checks the merge queue. Contributors can enable the pre-push check. [Test runner](https://github.com/forsvn-labs/horsemen/pull/70) · [CI and hook](https://github.com/forsvn-labs/horsemen/pull/72).
+- The Worker lock pins ws 8.23.1. The wheel build uses setuptools 78.1.1 through 84.x. The pre-push check clears inherited Git settings for isolated tests. [Worker lock](https://github.com/forsvn-labs/horsemen/pull/73) · [Build and hook](https://github.com/forsvn-labs/horsemen/pull/74).
+
 ## 2026-12-05
 
 - Home shows what changed since your last visit: a change note under each record card, and a rail with what waits on you, the decisions, and one line for everything else. Choose the starting point with Since; it moves only when you select Mark caught up. DECISIONS.md is an optional fifth record. [PR #68](https://github.com/forsvn-labs/horsemen/pull/68).
