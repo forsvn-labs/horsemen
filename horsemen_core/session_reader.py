@@ -1,4 +1,4 @@
-"""Preview the working files in one GitHub project during a coding session."""
+"""Read the working files of a master workspace and its indexed checkouts."""
 import base64
 import hashlib
 from pathlib import Path
@@ -7,7 +7,14 @@ import subprocess
 from urllib.parse import quote
 
 from . import gui
-from .canvas import inside
+
+
+def inside(root, path):
+    try:
+        resolved = path.resolve()
+    except (OSError, RuntimeError):
+        return None
+    return resolved if resolved.is_relative_to(root) else None
 
 
 class SessionReader(gui.GitHubReader):
@@ -100,3 +107,80 @@ class SessionReader(gui.GitHubReader):
 
     def pull_request(self, project, number):
         raise gui.ProviderError('Open this pull request on GitHub to see its details.', 422)
+
+
+class WorkspaceReader:
+    """Expose only the verified children of this master, plus its shared records."""
+
+    def __init__(self, root):
+        self.root = Path(root).resolve(strict=True)
+        if not self.root.is_dir() or (self.root / '.git').exists():
+            raise ValueError('Choose a master folder, not a Git repository.')
+
+    def profile(self):
+        return 'Local'
+
+    def repositories(self):
+        from . import workspace
+        result = workspace.rollup(self.root, dry_run=True)
+        index = result['index']
+        if not index:
+            raise gui.ProviderError('Run horsemen in the master folder to set up the workspace.', 422)
+        master = {k: index[k] for k in ('id', 'name', 'owner')}
+        repos = [dict(full_name=f"{master['owner']}/~{master['id']}", master=master)]
+        errors = {f['path']: f['message'] for f in result['findings'] if f['severity'] == 'error'}
+        for child in index['children']:
+            path = child['path']
+            repos.append(dict(full_name=child['github'] or f"{master['owner']}/{child['id']}",
+                              master=master, child=child, error=errors.get(path) or errors.get(f'{path}/{workspace.PRODUCT}')))
+        return repos
+
+    def scan_repo(self, repo):
+        from . import workspace
+        child, master = repo.get('child'), repo['master']
+        root = self.root / child['path'] if child else self.root
+        project = dict(repo=repo['full_name'], root='', revision='HEAD', working_copy=True,
+                       local_only=not child or not child['github'], private=True, canvases={},
+                       id=hashlib.sha256(str(root).encode()).hexdigest()[:24], files={})
+        if child:
+            try:
+                product = None if repo['error'] else workspace.read_product(root)
+            except (ValueError, OSError):
+                product = None
+            if not product or product['workspace'] != master or product['id'] != child['id']:
+                project.update(unavailable=repo['error'] or 'Cannot verify this checkout.',
+                               master=master, name=child['id'])
+                return [project]
+            handoff = workspace.handoff(root)
+            project.update(product=product, name=product['name'], checkout=child['path'],
+                           legacy=handoff['state'] == 'legacy')
+            names = handoff['records']
+        else:
+            project.update(shared=master, name=master['name'])
+            names = workspace.SHARED
+        for name in names:
+            path = root / name
+            if path.is_file() and not path.is_symlink():
+                project['files'][path.stem.lower()] = dict(path=name)
+        project['records'] = list(project['files'])
+        return [project]
+
+    def _reader(self, project):
+        if project.get('unavailable'):
+            raise gui.ProviderError('Checkout unavailable. Refresh the workspace.', 404)
+        root = self.root / project.get('checkout', '')
+        if inside(self.root, root) != root:
+            raise gui.ProviderError('Checkout moved. Refresh the workspace.', 409)
+        return SessionReader(root, repo=project['repo'])
+
+    def load(self, project):
+        reader = self._reader(project)
+        records = {key: file if project.get('legacy') or key == 'usage'
+                   else reader.load_record(project, key, file['path'])
+                   for key, file in project['files'].items()}
+        return dict(project=gui.public(project), records=records, canvases={}, loaded_at=gui.now())
+
+    def load_image(self, project, link):
+        if project.get('shared'):
+            raise gui.ProviderError('Shared records do not load project files.', 404)
+        return self._reader(project).load_image(project, link)

@@ -112,7 +112,7 @@ test('editor sign-in needs a viewer session, uses the editor app, and keeps its 
   assert.match(start.headers.get('set-cookie'), /^__Host-horsemen-edit-state=.*HttpOnly.*Secure.*SameSite=Lax.*Max-Age=600/);
   const exchange = new URLSearchParams(await calls.find(r => r.url.endsWith('/login/oauth/access_token')).text());
   assert.equal(exchange.get('client_id'), 'Iv1.editor'); assert.equal(exchange.get('client_secret'), 'editor-secret');
-  assert.equal(back.status, 302); assert.equal(back.headers.get('location'), '/example/alpha?canvas=progress');
+  assert.equal(back.status, 302); assert.equal(back.headers.get('location'), '/example/alpha');
   assert.notEqual(cookie, viewer.cookie); assert.doesNotMatch(cookie, /ghu_|ghr_|operator/);
   const info = await (await call('/api/session', { headers: { cookie, 'x-horsemen-session': viewer.csrf } })).json();
   assert.deepEqual(info.editor, { available: true, signed_in: true, install_url: 'https://github.test/apps/horsemen-editor-test/installations/new' });
@@ -368,23 +368,22 @@ test('the access check says whether this person can save to a repository', async
   assert.equal((await call('/write/access?repo=example/alpha', { headers: { cookie: s.cookie } })).status, 403, 'needs the CSRF token');
 });
 
-test('the signed-in app loads the edit rules; the public view does not', async () => {
+test('neither signed-in nor public v3 viewers load the canvas or editor', async () => {
   const s = await signIn();
   const html = await (await call('/', { headers: { cookie: s.cookie } })).text();
-  assert.ok(html.indexOf('/canvas-edit.js') > 0 && html.indexOf('/canvas-edit.js') < html.indexOf('/app.js'));
-  assert.ok(html.indexOf('/canvas-editor.js') > html.indexOf('/app.js'), 'edit mode runs after the app'); assert.match(html, /href="\/canvas-editor.css"/);
+  assert.doesNotMatch(html, /canvas-|\/app.js/);
+  assert.match(html, /\/viewer.js/);
   mockFetch(async req => new URL(req.url).pathname === '/repos/example/open' ? json({ private: false }) : json({}, 404));
   const pub = await (await call('/example/open', {}, env({ CACHE: null }))).text();
   assert.match(pub, /content="public"/); assert.doesNotMatch(pub, /canvas-edit|canvas-editor/);
 });
 
-test('the sign-in page no longer says that Horsemen never writes, and says what the editor does', async () => {
+test('sign-in describes the workspace reader with either installation type', async () => {
   const html = await (await call('/')).text();
-  assert.doesNotMatch(html, /never writes to your repositories/);
-  assert.match(html, /<b>Read-only by default\.<\/b>/);
-  assert.match(html, /editor app/i);
+  assert.match(html, /Read-only/);
+  assert.doesNotMatch(html, /canvas editor/i);
   const viewerOnly = await (await call('/', {}, env({ EDITOR_CLIENT_ID: '', EDITOR_CLIENT_SECRET: '', EDITOR_APP_SLUG: '' }))).text();
-  assert.match(viewerOnly, /<b>Read-only\.<\/b> This site never writes to your repositories\./, 'an instance without the editor keeps the read-only promise');
+  assert.match(viewerOnly, /Read-only/);
 });
 
 test('single installation handles a save after one login and ignores legacy editor credentials', async () => {

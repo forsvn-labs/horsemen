@@ -330,10 +330,10 @@ test('a protected default branch: the canvas and its files go to horsemen/canvas
   assert.equal(again.status, 200); assert.equal((await again.json()).branch, SIDE); assert.equal(ruled.mutations.map(m => m.branch.branchName).join(), SIDE);
 });
 
-test('the signed-in app loads the media rules before edit mode; the public view does not', async () => {
+test('neither viewer loads canvas media editing', async () => {
   const s = await signIn();
   const html = await (await call('/', { headers: { cookie: s.cookie } })).text();
-  assert.ok(html.indexOf('/canvas-media.js') > 0 && html.indexOf('/canvas-media.js') < html.indexOf('/canvas-editor.js'));
+  assert.doesNotMatch(html, /canvas-media|canvas-editor/);
   mockFetch(async req => new URL(req.url).pathname === '/repos/example/open' ? json({ private: false }) : json({}, 404));
   assert.doesNotMatch(await (await call('/example/open', {}, env({ CACHE: null }))).text(), /canvas-media/);
 });

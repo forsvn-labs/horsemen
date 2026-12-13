@@ -1,4 +1,4 @@
-"""Read-only, loopback-only GitHub workspace. Credentials stay in the gh CLI."""
+"""Read-only loopback API for a Horsemen workspace."""
 import base64
 import copy
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import parse_qs, quote, urlsplit
-from .records import sections
+from . import records_v3
 from .gui_links import canvas_links, connections
 
 FILES = {'vision': 'VISION.md', 'usage': 'USAGE.md', 'progress': 'PROGRESS.md',
@@ -22,6 +22,11 @@ FILES = {'vision': 'VISION.md', 'usage': 'USAGE.md', 'progress': 'PROGRESS.md',
 CORE = ('vision', 'usage', 'progress', 'structure')  # The four records; a project root has at least two.
 EXCLUDED = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor'}
 MAX_FILE = 512 * 1024
+
+
+def sections(text):
+    return {title.lower(): '\n'.join(body)
+            for _, title, body in records_v3.sections(text.splitlines())}
 
 # Canvas files: <project root>/.horsemen/canvas/<name>.canvas. The browser checks and draws the text.
 CANVAS_DIR = '.horsemen/canvas'
@@ -154,7 +159,7 @@ def discover_canvases(entries, roots):
 
 def public(project):
     """A project without its file lists, for the project list and a loaded project."""
-    return {k:v for k,v in project.items() if k not in ('files','canvases')}
+    return {k:v for k,v in project.items() if k not in ('files','canvases','checkout')}
 
 def credential_identity():
     """Detect local account/token switches without a network round trip."""
@@ -584,6 +589,13 @@ class Handler(BaseHTTPRequestHandler):
                 if generation!=self.server.state.generation:raise ProviderError('Discovery changed. Open the project again.',409)
                 return self.respond(200,result)
             files={'/':('index.html','text/html; charset=utf-8'),'/canvas-state.js':('canvas-state.js','text/javascript; charset=utf-8'),'/canvas-sections.js':('canvas-sections.js','text/javascript; charset=utf-8'),'/canvas-format.js':('canvas-format.js','text/javascript; charset=utf-8'),'/canvas-view.js':('canvas-view.js','text/javascript; charset=utf-8'),'/canvas-embeds.js':('canvas-embeds.js','text/javascript; charset=utf-8'),'/canvas-table.js':('canvas-table.js','text/javascript; charset=utf-8'),'/catchup.js':('catchup.js','text/javascript; charset=utf-8'),'/catchup-view.js':('catchup-view.js','text/javascript; charset=utf-8'),'/previews.js':('previews.js','text/javascript; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/theme.js':('theme.js','text/javascript; charset=utf-8'),'/markdown.js':('markdown.js','text/javascript; charset=utf-8'),'/media.js':('media.js','text/javascript; charset=utf-8'),'/vendor/mermaid.min.js':('vendor/mermaid.min.js','text/javascript; charset=utf-8')}
+            files.update({f'/{name}.js': (f'{name}.js','text/javascript; charset=utf-8')
+                          for name in ('catalog', 'viewer')})
+            files['/catalog.css'] = ('catalog.css', 'text/css; charset=utf-8')
+            if (not api and not path.startswith(('/assets/', '/vendor/'))
+                    and re.fullmatch(r'/[A-Za-z0-9][A-Za-z0-9-]*/(?:~[a-z0-9-]+|[A-Za-z0-9_.-]+)/?', path)
+                    and path.split('/')[2] not in ('.', '..')):
+                path = '/'
             if path.startswith('/assets/'):
                 # Bundled fonts and icons only: plain names, known types, no traversal or links.
                 parts=path[len('/assets/'):].split('/')

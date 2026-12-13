@@ -202,7 +202,13 @@
         if (!fig.isConnected) return;
         configure(mermaid);
         const id = 'horsemen-mermaid-' + (++sequence);
-        try { await mermaid.parse(fig.dataset.source); const { svg } = await mermaid.render(id, fig.dataset.source); if (fig.isConnected) drawn(fig, svg); }
+        // On a phone, lay out horizontal flows vertically. View code retains the original.
+        let source = fig.dataset.source;
+        if (fig.closest('.anatomy') && root.matchMedia('(max-width:640px)').matches) {
+          source = source.replace(/^(\s*(?:flowchart|graph)\s+)(LR|RL)\b/m, (_, prefix, direction) =>
+            prefix + (direction === 'LR' ? 'TB' : 'BT'));
+        }
+        try { await mermaid.parse(source); const { svg } = await mermaid.render(id, source); if (fig.isConnected) drawn(fig, svg); }
         catch (error) { failed(fig, shortError(error)); }
         finally { for (const stale of [doc.getElementById(id), doc.getElementById('d' + id)]) if (stale && !fig.contains(stale)) stale.remove(); }
       });

@@ -6,6 +6,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { APPS, manifest } from '../scripts/create-github-app.mjs';
 
+test('default setup asks for read-only viewer permissions', () => {
+  const run = spawnSync(process.execPath, [new URL('../scripts/create-github-app.mjs', import.meta.url).pathname,
+    '--origin', 'https://horsemen.example', '--print-manifest'], {encoding:'utf8'});
+  assert.deepEqual(JSON.parse(run.stdout).default_permissions, APPS.viewer.permissions);
+  assert.equal(manifest({origin:'https://horsemen.example'}).default_permissions.contents,'read');
+});
+
 test('the viewer app stays read-only and the editor app asks only for Contents write and Metadata read', () => {
   const viewer = manifest({ kind: 'viewer', origin: 'https://horsemen.example', port: 8799, dev: false });
   assert.deepEqual(viewer.default_permissions, { contents: 'read', metadata: 'read', pull_requests: 'read' });

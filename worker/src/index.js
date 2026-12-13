@@ -51,7 +51,8 @@ function configured(env) {
 }
 /* The editor app is optional. Without its three secrets the instance is a viewer, as before. */
 const singleApp = env => env.GITHUB_APP_MODE === "single";
-const editorConfigured = env => singleApp(env) || !!(env.EDITOR_CLIENT_ID && env.EDITOR_CLIENT_SECRET && env.EDITOR_APP_SLUG);
+const editorConfigured = env => env.GITHUB_APP_MODE !== 'viewer' &&
+  (singleApp(env) || !!(env.EDITOR_CLIENT_ID && env.EDITOR_CLIENT_SECRET && env.EDITOR_APP_SLUG));
 const credentials = (env, app) => app === 'editor' ? [env.EDITOR_CLIENT_ID, env.EDITOR_CLIENT_SECRET] : [env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET];
 const web = env => (env.GITHUB_WEB || 'https://github.com').replace(/\/$/, '');
 const apiBase = env => (env.GITHUB_API || 'https://api.github.com').replace(/\/$/, '');
@@ -132,50 +133,19 @@ const githubHeaders = token => ({ authorization: 'Bearer ' + token, accept: 'app
 
 /* ---------------------------------------------------------------- pages */
 function page(title, body, status = 200, headers = {}) {
-  // theme.js applies the saved theme before first paint and preloads only its fonts. This page stays Engraved;
-  // readers who chose Modern or High contrast keep the readable Beacon type.
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)}</title><link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><style>
-@font-face{font-family:Cleft;src:url(/assets/fonts/cleft.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:Halden;src:url(/assets/fonts/halden.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:Vellum;src:url(/assets/fonts/vellum.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:Beacon;src:url(/assets/fonts/beacon.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--paper:#f2ede3;--ink:#1f1b16;--muted:#5d554a;--rule:#d6ccbb;--gilt:#8a6a1f;--card:#fbf8f2;--title:Cleft,Georgia,serif;--text:Vellum,Georgia,serif;--ui:Halden,system-ui,sans-serif;--title-weight:400}
-:root[data-style=modern],:root[data-style=contrast]{--title:Beacon,system-ui,sans-serif;--text:Beacon,system-ui,sans-serif;--ui:Beacon,system-ui,sans-serif;--title-weight:600}
-@media (prefers-color-scheme:dark){:root{--paper:#16130f;--ink:#efe7d8;--muted:#b3a893;--rule:#3a332a;--gilt:#d9b25a;--card:#1e1a15}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--paper);color:var(--ink);font:16px/1.55 var(--ui);padding:24px 16px}
-main{max-width:520px;width:100%;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:36px 32px}
-.brand{display:flex;gap:12px;align-items:center;font:600 15px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-h1{font:var(--title-weight) clamp(30px,6vw,40px)/1.1 var(--title);margin:22px 0 12px;text-wrap:balance}p{margin:0 0 14px;font-family:var(--text);font-size:17px}
-ul{margin:18px 0 26px;padding:0;list-style:none;border-top:1px solid var(--rule)}li{padding:10px 0;border-bottom:1px solid var(--rule);color:var(--muted);font-size:15px}li b{color:var(--ink);font-weight:600}
-.btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;padding:12px 18px;border-radius:10px}
-:focus-visible{outline:3px solid var(--gilt);outline-offset:3px}small{display:block;margin-top:18px;color:var(--muted);font-size:14px}a{color:inherit;text-underline-offset:3px}
-::selection{background:color-mix(in srgb,var(--gilt) 30%,transparent)}
-@media (max-width:480px){main{padding:28px 20px}}
-.share-target{margin:20px 0 0;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;font:15px/1.5 var(--ui);color:var(--muted)}.share-target b{color:var(--ink);font-weight:600}
-body:has(.sign-in-cover){position:relative;isolation:isolate;place-items:center start;padding:clamp(16px,4vh,40px) clamp(24px,7vw,120px);background:#181713}
-.sign-in-cover,.sign-in-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-body:has(.sign-in-cover) main{background:#181713e8;color:#fff5df;--muted:#d8ccbb;--rule:#6a6051;--ink:#fff5df;--paper:#211c16;border:0;border-radius:3px}
-@media(max-width:600px){body:has(.sign-in-cover){padding:32vh 12px 12px}.sign-in-cover img{height:50vh;object-position:center}}
-</style></head><body><main><div class="brand"><img src="/assets/icons/app-icon.svg" width="36" height="36" alt="">Horsemen</div>${body}</main></body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)}</title>
+<link rel="icon" href="/assets/icons/knight.svg" type="image/svg+xml"><link rel="stylesheet" href="/catalog.css"></head>
+<body><header><a class="brand" href="/"><img src="/assets/icons/knight.svg" alt="">Horsemen</a></header>
+<main class="intro signin"><div>${body}</div><img class="poster" src="/assets/icons/catalog.svg" alt=""></main></body></html>`;
   return respond(html, status, { 'content-type': 'text/html; charset=utf-8', ...headers });
 }
-/* The first promise depends on the instance: with no editor app, this site never writes. */
-const writePromise = env => singleApp(env)
-  ? '<li><b>One GitHub sign-in.</b> Install Horsemen on selected repositories. Saving a canvas requires Contents read and write access and creates a commit in your name.</li>'
-  : editorConfigured(env)
-  ? '<li><b>Read-only by default.</b> Sign-in asks for read access only. Canvas editing is a separate, optional editor app; each save is one commit by you.</li>'
-  : '<li><b>Read-only.</b> This site never writes to your repositories.</li>';
 const signInPage = (env, headers = {}, target = null, next = null) => page('Horsemen · Sign in', `
-<picture class="sign-in-cover"><source media="(max-width:600px)" srcset="/assets/horsemen-ridge-mobile.webp"><img src="/assets/horsemen-ridge.webp" alt="" fetchpriority="high"></picture>
-${target ? `<p class="share-target">Sign in to open <b>${escapeHTML(target)}</b>. You need GitHub access to this repository.</p>` : ''}
-<h1>Your project records, in plain sight.</h1>
-<p>Open each Horsemen project as a canvas of its Vision, Usage, Progress, and Anatomy. Agents keep the records current; you read them here.</p>
+<h1>Workspaces</h1>
+${target ? `<p>Sign in to open <b>${escapeHTML(target)}</b>. You need GitHub access to the selected repositories.</p>` : '<p>See what shipped, what’s blocked and which product needs you next.</p>'}
 <a class="btn" href="/auth/login${next ? '?next=' + encodeURIComponent(next) : ''}">Sign in with GitHub</a>
-<ul>${writePromise(env)}
-<li><b>Stores none of your project data.</b> Records go from GitHub to this browser when you open them.</li>
-<li><b>You choose the repositories.</b> Install the GitHub App on only the ones you want to see.</li></ul>
-
-<small><a href="/forsvn-labs/horsemen">See this project without signing in</a> · Open source: <a href="https://github.com/forsvn-labs/horsemen">github.com/forsvn-labs/horsemen</a></small>`, 200, headers);
+${next ? '<script src="/signin.js" defer></script>' : ''}
+<p><b>Read-only viewer.</b> Install the GitHub App on the repositories you want to read. Horsemen stores none of your project data.</p>
+<small><a href="https://github.com/forsvn-labs/horsemen">Horsemen on GitHub</a></small>`, 200, headers);
 const errorPage = (status, message, headers = {}) => page('Horsemen', `<h1>${escapeHTML(message)}</h1><p><a class="btn" href="/auth/login">Sign in again</a></p>`, status, headers);
 
 /* ---------------------------------------------------------------- GitHub proxy */
@@ -260,57 +230,40 @@ async function proxy(env, request, session, path) {
 }
 
 /* ---------------------------------------------------------------- app */
-/* Share links: /owner/repo with an optional ?root=&canvas=&node=&record= query. They carry no data. */
+/* Share links: /owner/~workspace or /owner/repo with an optional record and anchor. */
 const RESERVED = new Set(['assets', 'auth', 'api', 'gh', 'pub', 'healthz', 'vendor', 'write']);
-const SHARE_PATH = /^\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100})\/?$/;
+const SHARE_PATH = /^\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100}|~[a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 function shareRepo(path) {
   const m = path.match(SHARE_PATH);
   if (!m || RESERVED.has(m[1].toLowerCase()) || m[2] === '.' || m[2] === '..') return null;
   return `${m[1]}/${m[2]}`;
 }
 /* The page to return to after sign-in: the home page or a share link, never another site or app route. */
-/* A canvas has the name of a canvas file; an element has a canvas element ID. Other values are dropped. */
-const NEXT_VALUE = { canvas: /^[a-z0-9][a-z0-9-]{0,63}$/, node: /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/ };
+const RECORDS = new Set(['vision','anatomy','binary','design','features','progress','readme','changelog','decisions']);
 function safeNext(next) {
   if (typeof next !== 'string' || next.length > 300 || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
   let u; try { u = new URL(next, 'https://horsemen.invalid'); } catch { return '/'; }
   if (u.origin !== 'https://horsemen.invalid' || (u.pathname !== '/' && !shareRepo(u.pathname))) return '/';
-  const query = new URLSearchParams();
-  for (const key of ['root', 'canvas', 'node', 'record']) {
-    const v = u.searchParams.get(key);
-    if (v && v.length <= 200 && (!NEXT_VALUE[key] || NEXT_VALUE[key].test(v))) query.set(key, v);
-  }
-  const qs = query.toString();
-  return u.pathname + (qs ? '?' + qs : '');
+  const record = u.searchParams.get('record');
+  return u.pathname + (RECORDS.has(record) ? `?record=${record}${u.hash}` : '');
 }
 
 /* ---------------------------------------------------------------- public view
    Anyone can read a public repository's records without signing in. Reads never use
    a user token (see publicHeaders), and every read first checks
-   that the repository is public. Public data is cached at the edge for a short time
-   (branch heads and repository metadata) or a day (objects addressed by SHA). */
+   that the repository is public. No project data is cached at the edge. */
 const PUBLIC_ROUTES = [[new RegExp(`^/repos/${NAME}/${NAME}$`), []], ...ROUTES.filter(([pattern, , mode]) => pattern.source.startsWith('^\\/repos') && mode !== 'pulls')];
 /* GitHub refuses GitHub App client credentials on repository reads. Public reads use an optional
    public-read token (a fine-grained token with no permissions, secret GITHUB_PUBLIC_TOKEN) for the
-   5,000/hour limit, or no credentials (60/hour per Cloudflare IP; the edge cache absorbs repeats). */
+   5,000/hour limit, or no credentials (60/hour per Cloudflare IP). */
 const publicHeaders = env => ({ ...(env.GITHUB_PUBLIC_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_PUBLIC_TOKEN } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'horsemen-viewer' });
-const cacheOf = env => env.CACHE || globalThis.caches?.default || null;
 const PASS = ['etag', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
-async function publicFetch(env, origin, target, ttl) {
-  const cache = cacheOf(env), key = `${origin}/__cache/pub${target}`;
-  if (cache) { const hit = await cache.match(key); if (hit) return hit; }
-  let res;
-  try { res = await fetch(apiBase(env) + target, { headers: publicHeaders(env) }); } catch { return null; }
-  if (!res.ok) return res;
-  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${ttl}` };
-  for (const h of PASS) if (res.headers.get(h)) headers[h] = res.headers.get(h);
-  const stored = new Response(await res.arrayBuffer(), { status: 200, headers });
-  if (cache) { try { await cache.put(key, stored.clone()); } catch { /* Caching is optional. */ } }
-  return stored;
+async function publicFetch(env, target) {
+  try { return await fetch(apiBase(env) + target, { headers: publicHeaders(env), cache:'no-store' }); } catch { return null; }
 }
 /* Repository metadata when the repository is public; otherwise null. */
-async function publicRepo(env, origin, repo) {
-  const res = await publicFetch(env, origin, `/repos/${repo}`, 60);
+async function publicRepo(env, repo) {
+  const res = await publicFetch(env, `/repos/${repo}`);
   if (!res || !res.ok) return null;
   try { const meta = await res.clone().json(); return meta && meta.private === false ? meta : null; } catch { return null; }
 }
@@ -319,9 +272,8 @@ async function publicProxy(env, request, path) {
   if (!sameOrigin(request)) return json({ error: 'Request rejected.' }, 403);
   const url = new URL(request.url), target = allowedTarget(path, url.search, PUBLIC_ROUTES);
   if (!target) return json({ error: 'Not found.' }, 404);
-  if (!(await publicRepo(env, url.origin, path.split('/').slice(2, 4).join('/')))) return json({ error: 'Repository or record is not public.' }, 404);
-  const immutable = /\/git\/(?:trees|blobs)\/|[?&]ref=[0-9a-f]{40}(?:&|$)/.test(target);
-  const res = await publicFetch(env, url.origin, target, immutable ? 86400 : 60);
+  if (!(await publicRepo(env, path.split('/').slice(2, 4).join('/')))) return json({ error: 'Repository or record is not public.' }, 404);
+  const res = await publicFetch(env, target);
   if (!res) return json({ error: 'GitHub request failed. Retry.' }, 502);
   if (!res.ok) { const [status, error] = res.status === 401 ? [502, 'GitHub request failed. Retry.'] : (ERRORS[res.status] || [502, 'GitHub request failed. Retry.']); return json({ error }, status); }
   const headers = { 'content-type': 'application/json; charset=utf-8' };
@@ -334,16 +286,14 @@ async function appPage(env, request, session, mode = 'hosted') {
   const res = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
   if (!res.ok) return respond('App files are missing.', 500);
   let html = await res.text();
-  const anchor = '<script src="/app.js" defer>';
+  const anchor = '<script src="/viewer.js" defer>';
   if (!html.includes('__SESSION__') || !html.includes(anchor)) return respond('App page is incompatible with hosted mode.', 500);
   const meta = mode === 'public' ? '<meta name="horsemen-mode" content="public">'
     : '<meta name="horsemen-mode" content="hosted"><meta name="horsemen-login" content="' + escapeHTML(session.l || '') + '">';
   html = html.replace('__SESSION__', mode === 'public' ? '' : await csrfFor(env, session))
     .replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta)
     .replace(/<title>[^<]*<\/title>/, '<title>Horsemen</title>')
-    .replace(anchor, '<script src="/hosted-reader.js" defer></script><script src="/hosted.js" defer></script>' + (mode === 'public' ? '' : '<script src="/canvas-edit.js" defer></script><script src="/canvas-media.js" defer></script>') + anchor);
-  /* Edit mode (signed in only): its script runs after app.js, its styles follow the app styles. */
-  if (mode !== 'public') html = html.replace(anchor + '</script>', anchor + '</script><script src="/canvas-editor.js" defer></script>').replace('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/canvas-editor.css">');
+    .replace(anchor, '<script src="/hosted-reader.js" defer></script><script src="/hosted-catalog.js" defer></script>' + anchor);
   return respond(html, 200, { 'content-type': 'text/html; charset=utf-8' });
 }
 
@@ -921,10 +871,13 @@ async function handle(request, env) {
   const shared = shareRepo(path);
   if (shared) {
     if (session && url.searchParams.get('view') !== 'public') return appPage(env, request, session);
-    if (await publicRepo(env, url.origin, shared)) return appPage(env, request, null, 'public');
+    if (!shared.includes('/~') && await publicRepo(env, shared)) return appPage(env, request, null, 'public');
     return session ? appPage(env, request, session) : signInPage(env, {}, shared, path + url.search);
   }
 
+  if (env.GITHUB_APP_MODE === 'viewer' && (path.startsWith('/write/') || path.startsWith('/auth/edit/'))) {
+    return json({error:'Not found.'},404);
+  }
   if (singleApp(env) && (path === '/auth/edit/login' || path === '/auth/edit/callback')) {
     return redirect('/auth/login?next=' + encodeURIComponent(safeNext(url.searchParams.get('next'))));
   }

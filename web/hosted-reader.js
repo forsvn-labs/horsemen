@@ -4,6 +4,7 @@
    server never parses or keeps record content. tests/test_hosted_reader.cjs
    checks parity with the Python reader. Change both sides together. */
 (function (root) {
+  const catalog = typeof module !== 'undefined' ? require('./catalog.js') : root.HorsemenCatalog;
   const FILES = { vision: 'VISION.md', usage: 'USAGE.md', progress: 'PROGRESS.md', structure: 'ANATOMY.md', readme: 'README.md', changelog: 'CHANGELOG.md', 'design-doc': 'DESIGN.md', 'taste-doc': 'TASTE.md', decisions: 'DECISIONS.md' };
   const EXCLUDED = new Set(['.git', 'node_modules', '.venv', 'venv', '__pycache__', 'vendor']);
   const MAX_FILE = 512 * 1024;
@@ -282,6 +283,26 @@
   const publicProject = project => without(without(project, 'files'), 'canvases');
   const clone = value => structuredClone(value);
 
+  // User installation endpoints intersect the app grant with the reader's grant.
+  async function installationRepos(api, owner = '', onIssue = error => { throw error; }) {
+    const repos = new Map(), matches = login => !owner || login?.toLowerCase() === owner.toLowerCase();
+    for (let page = 1; ; page++) {
+      const { installations } = await api(`/user/installations?per_page=100&page=${page}`);
+      for (const app of installations) {
+        if (!matches(app.account?.login)) continue;
+        try {
+          for (let p = 1; ; p++) {
+            const { repositories } = await api(`/user/installations/${app.id}/repositories?per_page=100&page=${p}`);
+            for (const repo of repositories) if (matches(repo.full_name.split('/')[0])) repos.set(repo.id, repo);
+            if (repositories.length < 100) break;
+          }
+        } catch (error) { onIssue(error); }
+      }
+      if (installations.length < 100) break;
+    }
+    return [...repos.values()];
+  }
+
   class Reader {
     constructor(api, repositories, profileTtl = 30000, knownLogin = null) { this.api = api; this.repositories = repositories; this.profileTtl = profileTtl; this.knownLogin = knownLogin; this.profileCache = null; }
     async profile() {
@@ -298,6 +319,23 @@
       const revision = commit.sha, treeSha = commit.commit.tree.sha;
       const tree = await this.api(`/repos/${name}/git/trees/${treeSha}?recursive=1`);
       if (tree.truncated) throw new ProviderError('Repository tree is too large for a complete scan. Use a smaller repository or a future explicit-root import.', 422);
+      if (this.workspace !== undefined) {
+        const blobs = new Map(tree.tree.filter(e => e.type === 'blob' && ['100644','100755'].includes(e.mode)).map(e => [e.path,e]));
+        const manifest = blobs.get('.horsemen/product.json');
+        if (!manifest) return { revision, projects:[] };
+        if (manifest.size > MAX_FILE) throw new ProviderError('Product membership exceeds 512 KiB.', 413);
+        const blob = await this.api(`/repos/${name}/git/blobs/${manifest.sha}`);
+        let product;
+        try { product = JSON.parse(decodeBlob(blob)); }
+        catch { throw new ProviderError('Cannot read .horsemen/product.json.', 422); }
+        const key = catalog.membership({repo:name,product});
+        if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
+        if (this.workspace && this.workspace !== key) return { revision, projects:[] };
+        const files = {};
+        for (const [k,path] of Object.entries(catalog.files)) if (blobs.has(path)) files[k] = blobs.get(path);
+        return { revision, projects:[{ id:await sha24(`${repo.id}:`), repo:name, root:'', name:product.name,
+          private:!!repo.private, branch, revision, files, product, records:Object.keys(files) }] };
+      }
       const output = [], roots = discoverRoots(tree.tree || []), canvases = discoverCanvases(tree.tree || [], roots);
       for (const [root, files] of Object.entries(roots)) {
         output.push({ id: await sha24(`${repo.id}:${root}`), repo: name, root, name: root ? root.split('/').pop() : name.split('/').pop(),
@@ -306,7 +344,21 @@
       }
       return { revision, projects: output };
     }
-    async load(project) {
+    async load(project, summaryOnly = false) {
+      if (project.product) {
+        const records = {};
+        for (const [key,file] of Object.entries(project.files)) records[key] = { path:file.path };
+        const definitelyLegacy = !catalog.keys.every(k => records[k]) && catalog.summary(records).state === 'legacy';
+        if (!definitelyLegacy && records.progress) records.progress = await this.loadRecord(project, 'progress', catalog.files.progress);
+        if (catalog.summary(records).state === 'legacy') {
+          records.progress = {path:catalog.files.progress};
+        } else if (!summaryOnly) {
+          await Promise.all(Object.keys(records).filter(k => k !== 'progress' && k !== 'usage').map(async key => {
+            records[key] = await this.loadRecord(project,key,catalog.files[key]);
+          }));
+        }
+        return {project:publicProject(project), records, canvases:{}};
+      }
       const [entries, drawings] = await Promise.all([
         Promise.all(Object.entries(FILES).map(async ([key, name]) => [key, await this.loadRecord(project, key, name)])),
         Promise.all(Object.keys(project.canvases || {}).map(async name => [name, await this.loadCanvas(project, name)]))]);
@@ -711,6 +763,6 @@
     ? [...repos.filter(r => r.full_name.toLowerCase() === target.repo.toLowerCase()), ...repos.filter(r => r.full_name.toLowerCase() !== target.repo.toLowerCase())]
     : repos;
 
-  const api = { commitRow, MAX_CANVASES, discoverCanvases, canvasLinks, MAX_IMAGE, imageType, decodeImage, MAX_TABLE, tableType, decodeTable, shareTarget, shareURL, matchesTarget, prioritize, FILES, MAX_FILE, ProviderError, quote, unquote, urlsplit, normpath, connections, sections, discoverRoots, decodeBlob, Reader, ScanState };
+  const api = { installationRepos, commitRow, MAX_CANVASES, discoverCanvases, canvasLinks, MAX_IMAGE, imageType, decodeImage, MAX_TABLE, tableType, decodeTable, shareTarget, shareURL, matchesTarget, prioritize, FILES, MAX_FILE, ProviderError, quote, unquote, urlsplit, normpath, connections, sections, discoverRoots, decodeBlob, Reader, ScanState };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HorsemenReader = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -65,7 +65,7 @@ test('missing configuration returns a clear 503, not a crash', async () => {
 test('signed-out visitors get the sign-in page with security headers', async () => {
   const res = await call('/');
   assert.equal(res.status, 200); const html = await res.text();
-  assert.match(html, /horsemen-ridge.webp/); assert.match(html, /Sign in with GitHub/); assert.match(html, /stores none of your project data/i);
+  assert.match(html, /knight.svg/); assert.match(html, /Sign in with GitHub/); assert.match(html, /stores none of your project data/i);
   assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
@@ -73,15 +73,26 @@ test('signed-out visitors get the sign-in page with security headers', async () 
   assert.equal((await call('/gh/user')).status, 401);
 });
 
-test('the sign-in page stays Engraved, keeps readable type for Modern and High contrast, and uses real font weights', async () => {
+test('the sign-in page uses the shared Bauhaus stylesheet without inline scripts', async () => {
   const html = await (await call('/')).text();
-  assert.match(html, /<script src="\/theme.js"><\/script>/, 'theme.js applies the saved theme before first paint');
-  const faces = [...html.matchAll(/@font-face\{[^}]*\}/g)].map(m => m[0]);
-  assert.ok(faces.length >= 3);
-  for (const face of faces) assert.match(face, /font-weight:100 900/, 'variable fonts declare their weight range, so bold is not synthesized');
-  for (const style of ['modern', 'contrast']) assert.match(html, new RegExp(':root\\[data-style=' + style + '\\]'), 'readers who chose ' + style + ' keep readable type on the sign-in page');
+  assert.match(html, /href="\/catalog.css"/);
   assert.doesNotMatch(html, /data-type=/, 'the old type sets are gone');
   assert.doesNotMatch(html, /<script>/, 'no inline script: the CSP allows only same-origin script files');
+});
+
+test('workspace links require sign-in, never probe public repositories, and survive OAuth', async () => {
+  const { headers } = await signIn();
+  const path = '/orchard/~east';
+  mockFetch(() => json({}, 404));
+  assert.match(await (await call(path)).text(), /next=%2Forchard%2F~east/);
+  assert.match(await (await call(path, { headers })).text(), /horsemen-mode" content="hosted"/);
+  assert.equal(calls.length, 0);
+  assert.equal((await call('/orchard/~../bad')).status, 404);
+  const login = await call('/auth/login?next=' + encodeURIComponent(path));
+  const state = new URL(login.headers.get('location')).searchParams.get('state');
+  mockFetch(req => json(req.url.endsWith('/user') ? {login:'farmer'} : {access_token:'fictional'}));
+  const back = await call(`/auth/callback?state=${state}&code=ok`, {headers:{cookie:cookieOf(login, '__Host-horsemen-state')}});
+  assert.equal(back.headers.get('location'), path);
 });
 
 test('login redirects to GitHub with a state bound to a short-lived cookie', async () => {
@@ -119,7 +130,7 @@ test('a successful sign-in stores tokens only in an encrypted HttpOnly cookie', 
   assert.ok(exchange, 'code exchange happened');
   const page = await (await call('/', { headers: { cookie } })).text();
   assert.match(page, /<meta name="horsemen-mode" content="hosted">/);
-  assert.ok(page.indexOf('/hosted.js') < page.indexOf('/app.js'), 'hosted scripts load before the app');
+  assert.ok(page.indexOf('/hosted-reader.js') > 0 && page.indexOf('/hosted-reader.js') < page.indexOf('/viewer.js'));
   assert.doesNotMatch(page, /__SESSION__/);
   assert.match(page, /<meta name="horsemen-login" content="operator">/);
 });
@@ -278,9 +289,18 @@ test('a shared project path opens the app, or sign-in that returns to the same l
   assert.match(await app.text(), /<meta name="horsemen-mode" content="hosted">/);
 });
 
-/* Canvas links. Failure modes: sign-in drops the canvas or the element of a
-   shared link; an unknown query key or a bad value passes through sign-in. */
-test('sign-in keeps the canvas and the element of a shared link', async () => {
+test('viewer mode disables write routes even with legacy credentials', async () => {
+  const e = env({GITHUB_APP_MODE:'viewer', EDITOR_CLIENT_ID:'old', EDITOR_CLIENT_SECRET:'old', EDITOR_APP_SLUG:'old'});
+  const {cookie,csrf} = await signIn(e);
+  const headers = {cookie, 'x-horsemen-session':csrf};
+  for (const path of ['/auth/edit/login','/write/access','/write/target','/write/canvas']) {
+    assert.equal((await call(path,{headers},e)).status,404,path);
+  }
+  const session = await (await call('/api/session',{headers},e)).json();
+  assert.equal(session.editor.available,false);
+});
+
+test('sign-in retains only v3 record links', async () => {
   const link = '/example/alpha?root=apps%2Fweb&canvas=progress&node=s-shipped&record=progress';
   const signedOut = await call(link);
   assert.match(await signedOut.text(), new RegExp('href="/auth/login\\?next=' + encodeURIComponent(link).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"'));
@@ -290,16 +310,13 @@ test('sign-in keeps the canvas and the element of a shared link', async () => {
     mockFetch(async req => req.url.endsWith('/login/oauth/access_token') ? json({ access_token: 't' }) : json({ login: 'operator' }));
     return (await call(`/auth/callback?code=c&state=${state}`, { headers: { cookie: cookieOf(login, '__Host-horsemen-state') } })).headers.get('location');
   };
-  assert.equal(await back(link), link);
-  assert.equal(await back('/example/alpha?canvas=launch-plan&node=note-risk'), '/example/alpha?canvas=launch-plan&node=note-risk', 'a board name and a word ID pass');
-  assert.equal(await back('/example/alpha?node=s-shipped&canvas=progress'), '/example/alpha?canvas=progress&node=s-shipped', 'the order is fixed');
+  assert.equal(await back(link), '/example/alpha?record=progress');
   for (const [next, expected] of [
-    ['/example/alpha?canvas=progress&node=s-shipped&evil=1&next=//evil.example', '/example/alpha?canvas=progress&node=s-shipped'],
-    ['/example/alpha?canvas=Progress%22&node=s-shipped', '/example/alpha?node=s-shipped'],
-    ['/example/alpha?canvas=progress&node=%3Cscript%3E', '/example/alpha?canvas=progress'],
-    ['/example/alpha?canvas=../x&node=' + 'a'.repeat(65), '/example/alpha'],
-    ['/example/alpha?canvas=' + 'a'.repeat(65), '/example/alpha'],
-    ['/?canvas=progress&node=s-shipped', '/?canvas=progress&node=s-shipped'],
+    ['/example/alpha?canvas=progress&node=s-shipped&evil=1&next=//evil.example', '/example/alpha'],
+    ['/example/alpha?record=usage', '/example/alpha'],
+    ['/example/alpha?record=structure', '/example/alpha'],
+    ['/example/alpha?record=features#export-board', '/example/alpha?record=features#export-board'],
+    ['/?canvas=progress&node=s-shipped', '/'],
   ]) assert.equal(await back(next), expected, next);
 });
 
@@ -398,12 +415,13 @@ test('a signed-in visitor never sends a user token through the public proxy', as
   assert.ok(calls.length && calls.every(r => r.headers.get('authorization') === publicToken), 'the public-read token when set');
 });
 
-test('public reads are cached: immutable objects once, branch heads briefly, with 304 support', async () => {
+test('public reads recheck access and keep no copies at the edge, with 304 support', async () => {
   publicGitHub(); const cache = memoryCache(); const e = env({ CACHE: cache }); const h = { 'sec-fetch-site': 'same-origin' };
   const blob = '/pub/repos/example/open/git/blobs/' + 'c'.repeat(40);
   await call(blob, { headers: h }, e); const n = calls.length;
   const again = await call(blob, { headers: h }, e);
-  assert.equal(again.status, 200); assert.equal(calls.length, n, 'a cached blob makes no GitHub call');
+  assert.equal(again.status, 200); assert.ok(calls.length > n, 'access is checked on each read');
+  assert.equal(again.headers.get('cache-control'), 'no-store');
   const head = await call('/pub/repos/example/open/commits/main', { headers: h }, e);
   assert.equal(head.headers.get('etag'), '"c1"'); assert.equal(head.headers.get('x-ratelimit-limit'), '5000');
   const same = await call('/pub/repos/example/open/commits/main', { headers: { ...h, 'if-none-match': '"c1"' } }, e);
@@ -416,8 +434,8 @@ test('a signed-in visitor can open the public view of a public repository', asyn
   assert.match(html, /<meta name="horsemen-mode" content="public">/);
 });
 
-test('the sign-in page links to a public example', async () => {
-  assert.match(await (await call('/')).text(), /<a href="\/forsvn-labs\/horsemen">See this project without signing in<\/a>/);
+test('the sign-in page links to the open source project', async () => {
+  assert.match(await (await call('/')).text(), /href="https:\/\/github.com\/forsvn-labs\/horsemen"/);
 });
 
 /* Click-to-load players (canvas slice 2b). Failure modes: a page without the frame list (players stay blank);
