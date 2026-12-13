@@ -2,25 +2,34 @@
 
 ## Start
 
-Install the [v3 CLI](README.md#quick-start). Start in a plain folder with
-one Git checkout per product. Examples use a fictional workspace, Farm,
+Install the [v3 CLI](README.md#quick-start). Start in a plain folder or
+Git repository with one checkout per product. Examples use a fictional workspace, Farm,
 with a child named `pear`. Replace these names with yours.
 
 ## Features
 
 ### Start a workspace
 
-1. Run `horsemen --dry-run`. Give the ID, display name, GitHub owner and vision.
-2. Review proposed paths and any ownership conflicts. Run `horsemen` to apply.
+1. In the master, run `horsemen init --workspace . --dry-run`. Give the ID, display name, GitHub owner and vision.
+2. Review proposed paths and ownership conflicts. Repeat without `--dry-run`.
 3. Complete the shared Vision, Anatomy and Binary prompts. Review each child’s membership before committing it there.
 
 **Result:** Open `.horsemen/rollup.md` for the latest day in each product. The last link printed is the hosted workspace address.
 
-**Example:** `horsemen init --workspace . --id farm --name Farm --owner example --vision "We help growers sell locally." --dry-run` lists planned files and the roll-up.
+**Example:** In an existing Git master with a `pear/` checkout, run:
+
+```sh
+horsemen init --workspace . --id farm --name Farm --owner example --vision "We help growers sell locally."
+git check-ignore pear
+horsemen
+```
+
+Git prints `pear`. The refresh prints `No changes.` and `https://horsemen.forsvn.com/example/~farm`.
+If you add Git to an existing workspace yourself, run `horsemen` before staging files.
 
 **Tip:** The default clock is Asia/Ho_Chi_Minh. Use `--timezone UTC` at setup to change it. If AGENTS.md is linked, paste the printed block in its target yourself.
 
-**Limits:** The command neither initializes Git nor stages files. It skips ambiguous origins and other owners. The hosted site needs committed memberships and a compatible deployment.
+**Limits:** Horsemen never initializes Git, creates a remote or stages files. Only a Git master gets a managed child block in `.gitignore`. Keep the local index and roll-up out of commits. Run `horsemen check` before committing: ignore rules cannot remove tracked files or gitlinks. Follow the reported fix in the master. Commit each product separately. Ambiguous origins and other owners are excluded from membership. The hosted site needs committed memberships and a compatible deployment.
 
 ### Add a product
 

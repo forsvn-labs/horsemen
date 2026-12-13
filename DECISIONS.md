@@ -2,6 +2,14 @@
 
 Newest first. The [workspace direction](docs/v3/spec.md#direction) replaces the v2 product and canvas decisions.
 
+## 2026-12-13 — The master can have its own Git history
+
+- **Status:** decided
+- **Why:** the owner can version shared records while each team maintains its own product repository
+- **By:** the owner
+- **Discussion:** [Master workspace](docs/v3/spec.md#master-workspace)
+- **Affects:** [Setup and child isolation](FEATURES.md#start-a-workspace), [discovery](horsemen_core/workspace.py)
+
 ## 2026-12-13 — Horsemen runs the master workspace and is applied to it; the per-repo concept, v2 rendering and the canvas workspace are retired
 
 - **Status:** decided
@@ -18,12 +26,12 @@ Newest first. The [workspace direction](docs/v3/spec.md#direction) replaces the 
 - **Discussion:** [Doop canvas](BINARY.md#05-bauhaus), [design exports](design/v3/05-bauhaus/)
 - **Affects:** [Design](DESIGN.md), [viewer styles](web/catalog.css)
 
-## 2026-12-13 — Master projects stay plain folders; each child repo declares its workspace in `.horsemen/product.json`
+## 2026-12-13 — Each child declares its workspace in `.horsemen/product.json`
 
 - **Status:** decided
 - **Why:** Horsemen is a framework and never owns a master project
 - **By:** the owner
-- **Discussion:** [v3 spec](docs/v3/spec.md#master-workspace)
+- **Discussion:** [Membership](docs/v3/spec.md#membership-contract). The [Git master decision](#2026-12-13--the-master-can-have-its-own-git-history) replaces the original plain-folder restriction.
 - **Affects:** [Local discovery](horsemen_core/workspace.py), [hosted discovery](web/hosted-reader.js)
 
 ## 2026-12-07 — DESIGN.md includes taste and rationale

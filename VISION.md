@@ -20,7 +20,7 @@ with a short handoff and proof that travel with each product’s code.
 
 ## What we choose
 
-We choose a plain master folder and records in each child over a central
+We choose a master folder and records in each child over a central
 project database. That costs us a shared online copy of local work.
 In return, each team keeps its history, its tools and control of who can
 read the originals. When evidence is missing, we show the gap.

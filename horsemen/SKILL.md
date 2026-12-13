@@ -32,11 +32,11 @@ Update only changed child facts: steps, media, stack, accounts, diagrams and rel
 
 ## Master commands
 
-Run `horsemen` only when the owner asks. Never run `git init`, create a GitHub repo or commit in master. First ask for workspace ID, name, GitHub owner and vision. Create missing VISION.md, ANATOMY.md and BINARY.md in master. Add or update only the roll-up instructions between `<!-- horsemen:start -->` and `<!-- horsemen:end -->` in master AGENTS.md (create if missing). Discover children, write missing `.horsemen/product.json` with color in each child (unstaged), refresh `.horsemen/workspace.json` and the roll-up.
+Run `horsemen` only on request. Never run `git init`, create a remote or commit in master. Ask for workspace ID, name, GitHub owner and vision. Create missing VISION.md, ANATOMY.md and BINARY.md in master. Manage only the `<!-- horsemen:start -->` to `<!-- horsemen:end -->` block in AGENTS.md. Discover children, write missing `.horsemen/product.json` with color (unstaged), refresh `.horsemen/workspace.json` and the roll-up.
 
 Preview writes with `--dry-run`.
 
-- `horsemen init --workspace`: same flow. `horsemen add PATH`: reconcile a child.
+- `horsemen init --workspace .`: start a plain or Git master. Git masters ignore children. `horsemen add PATH`: reconcile a child.
 - `horsemen init --product PATH`: add missing [records](references/templates.md).
 - `horsemen update [PATH]`: reconcile evidence. `--verify-assets` requests reads.
 - `horsemen migrate [PATH] [--all]`: [preview](references/migrate.md) before `--apply`.

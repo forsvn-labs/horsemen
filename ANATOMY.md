@@ -40,6 +40,7 @@ Lock inventories: [Worker](worker/bun.lock), [test tools](tests/bun.lock).
 
 - [Skill](horsemen/SKILL.md): agent instructions, examples and a basic shell check.
 - [CLI](horsemen_core/cli.py): command routing. [Workspace](horsemen_core/workspace.py) owns discovery, membership, shared records and roll-up order.
+- `.horsemen/workspace.json` identifies the master, with or without Git. Discovery skips its `.git` and stops at each child checkout. In a Git master, refresh lists checkout paths between `# horsemen:children:start` and `# horsemen:children:end` in `.gitignore`, including linked worktrees and rejected candidates.
 - [Templates](horsemen_core/templates_v3/) and [record checks](horsemen_core/records_v3.py) define product records. [Migration](horsemen_core/migrate_v3.py) plans changes before replacing files.
 - [Tool scanner](horsemen_core/anatomy_scan.py) reads manifests. [Asset checks](horsemen_core/binary.py) read BINARY and build provider recipes.
 - [Local reader](horsemen_core/session_reader.py) serves working files through the [loopback API](horsemen_core/gui.py).
@@ -71,7 +72,7 @@ flowchart LR
 
 | Caller | Destination | Data or action | Account |
 | --- | --- | --- | --- |
-| CLI | `cli:git` | Worktree roots, origin names, status and manifest paths | none |
+| CLI | `cli:git` | Worktree roots, origins, status, manifest paths, tracked children (`ls-files`) and effective ignores (`check-ignore --no-index`) | none |
 | Browser | `service:cloudflare-workers` | Sign in and request repository data | github-reader |
 | Worker | `service:github` | OAuth and private reads as the signed-in reader | github-app |
 | Worker | `service:github` | Recheck public visibility for anonymous reads | github-public |
@@ -82,7 +83,7 @@ flowchart LR
 
 ## Run
 
-- Start: [install the CLI](README.md#quick-start), then run `horsemen --dry-run` in the master. Review planned changes before `horsemen`.
+- Start: [install the CLI](README.md#quick-start). Run `horsemen init --workspace . --dry-run` in the master. Review changes and repeat without `--dry-run`. Refresh with `horsemen`.
 - Preview: `horsemen serve` binds to `127.0.0.1:8787`. Stop with Ctrl+C.
 - Check: `horsemen check horsemen` from the master. Use `sh horsemen/scripts/check.sh .` inside this checkout for the basic format check.
 - Online checks: set `HORSEMEN_ASSET_READER` to the absolute path of an authorized read-only program. It receives JSON on stdin with `account`, `store`, `kind`, `locator`, `open` and `plan`. Resolve the alias independently. Use only [provider APIs](horsemen/references/binary.md#fetch-recipes), confirm identity, kind, selector and any Open target, then return the first five fields, `verified: true` and the observed `revision` string as JSON. Exit nonzero on failure. No reader is bundled. Doop uses dated `manual:` revision evidence.

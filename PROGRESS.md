@@ -2,15 +2,15 @@
 
 ## 2026-12-13
 
-**Shipped:** Nothing shipped to the live site today. You can try the new workspace on the v3 branch.
+**Shipped:** Nothing shipped to the live site today. In the v3 preview, you can now keep a history of shared notes in the master folder.
 
-**For people:** When you sit down tomorrow, start with the folder you already work in. You can see which product needs a hand and which ones still have no notes. Open a product to pick up where we left off.
+**For people:** Start tomorrow in the folder you already use. You can see which product needs a hand and which ones still have no notes. Each team keeps its own history. Before you save shared changes, run `horsemen check` to catch a product included by mistake.
 
 **Next:** Please review the FORSVN preview and tell us what promise belongs at the top of the workspace.
 
 **Blocked:** We need the owner’s vision before the first live FORSVN setup.
 
-**Proof:** [Workspace commands](https://github.com/forsvn-labs/horsemen/commit/eb7321c8625b88572158e3948d5843aab7e4d9d6) · [Viewer](https://github.com/forsvn-labs/horsemen/commit/0f6eabf47a138ff8a599b3969a10c4f2b858f4f4) · [Try it](FEATURES.md#start-a-workspace)
+**Proof:** [Workspace commands](https://github.com/forsvn-labs/horsemen/commit/eb7321c8625b88572158e3948d5843aab7e4d9d6) · [Viewer](https://github.com/forsvn-labs/horsemen/commit/0f6eabf47a138ff8a599b3969a10c4f2b858f4f4) · [Separate histories](https://github.com/forsvn-labs/horsemen/commit/9369b4512cea71e2adc993466b3ad8d0cda58ccc) · [Try it](FEATURES.md#start-a-workspace)
 
 ## 2026-12-07
 
