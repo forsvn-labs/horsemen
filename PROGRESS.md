@@ -34,6 +34,6 @@ Mark caught up.
 - 2026-12-02: ANATOMY draws its connections in Mermaid and gives major versions; code blocks do not count against budgets. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65) · [Try it](ANATOMY.md#how-it-connects)
 - 2026-12-02: Horsemen v2: four lean records, no BRAIN, no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](USAGE.md#start)
 - 2026-12-02: `horsemen check` accepts a record dated today in any time zone. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](USAGE.md#cli)
-- 2026-12-02: One GitHub sign-in reads and saves canvases; there is no second editor app. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](web/README.md#edit-a-canvas-hosted)
+- 2026-12-02: One GitHub sign-in reads and saves canvases; there is no second editor app. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#edit-a-canvas-hosted)
 
 Older entries are in [CHANGELOG.md](CHANGELOG.md).

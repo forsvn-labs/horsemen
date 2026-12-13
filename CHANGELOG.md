@@ -29,7 +29,7 @@
 
 - `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](USAGE.md#cli).
 
-- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](web/README.md#edit-a-canvas-hosted).
+- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#edit-a-canvas-hosted).
 
 ## 2026-12-01
 

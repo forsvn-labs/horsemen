@@ -42,10 +42,10 @@ Open **Progress → Shipped**. Choose **Try it** beside the proof to open the fe
 | Read the diary | Open **Daily changes** and expand a date for outcomes and proof. [Daily changes screenshot](https://github.com/user-attachments/assets/fc7484a7-3c35-4db7-9b5b-3ea3abd48354) |
 | Find or read a passage | Use **Jump** (⌘/Ctrl+K). Open a card in Canvas or List. Follow a related file and use Back to resume. The reader menu offers overview, full document, Markdown and reading settings. [Reader screenshot](https://github.com/user-attachments/assets/aa853eae-8f14-4a1b-aa03-b843126a2dd4) |
 | Navigate a board | Select a board in the rail. Pan, zoom, follow connectors or switch to List on a phone. Press `?` for shortcuts. Choose a theme in the account menu. [Example board](https://horsemen.forsvn.com/forsvn-labs/horsemen?canvas=roadmap) |
-| Inspect evidence | Select a media or document player to load it. Open CSV/TSV tables, image cards, or a record section with a Mermaid diagram. For a local Linear issue preview, set `LINEAR_API_KEY`. [Players and tables](web/README.md#players-and-tables) |
+| Inspect evidence | Select a media or document player to load it. Open CSV/TSV tables, image cards, or a record section with a Mermaid diagram. For a local Linear issue preview, set `LINEAR_API_KEY`. [Players and tables](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#players-and-tables) |
 | Edit a canvas | With hosted write access select **Edit**. Move, add, connect or delete cards. Paste links, drop images or tables, then **Save → Commit**. Protected branches offer a PR. [Save preview](https://github.com/user-attachments/assets/9c740ea3-27e5-46d4-89cb-cdcc62dd06b5) |
 
-The viewer reads the default branch. A project needs at least two core records. Run a read-only local viewer with `python3 scripts/serve_gui.py` and a `gh` sign-in. Add `--project .` to preview working files without catch-up history. [Local setup](web/README.md#discuss-a-working-copy) · [Self-hosting](worker/README.md)
+The viewer reads the default branch. A project needs at least two core records. Run a read-only local viewer with `python3 scripts/serve_gui.py` and a `gh` sign-in. Add `--project .` to preview working files without catch-up history. [Local setup](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#discuss-a-working-copy) · [Self-hosting](worker/README.md)
 
 ### CLI
 
