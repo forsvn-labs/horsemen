@@ -190,7 +190,8 @@ class WorkspaceTest(unittest.TestCase):
         self.init()
         self.records(tree)
         before = self.snapshot()
-        with patch("os.replace", side_effect=OSError("read-only")):
+        # Python 3.10's pathlib caches os.replace before this test runs.
+        with patch.object(Path, "replace", side_effect=OSError("read-only")):
             with self.assertRaises(OSError):
                 workspace.rollup(self.root)
         self.assertEqual(before, self.snapshot())
