@@ -2,18 +2,32 @@
 
 Product specification · Proposed contract · Information architecture only
 
+## Direction
+
+Horsemen runs a master workspace: one folder, such as `~/agents-forsvn`,
+that holds every child repo of a master project. The owner and their agents
+orchestrate almost all work from that folder. Horsemen keeps the whole
+workspace current, and it is applied to the master workspace itself.
+
+The v2 idea of Horsemen as a per-repo tool is retired. A child repo still
+keeps its own records, because they travel with its code, but no flow
+starts from a single repo. v2 records are only migration input. The v2
+canvas workspace is not part of v3.
+
 ## Problem and success test
 
-An owner returns to a folder of products. Which one needs help today? What
-can customers use? Where is the editable original? In v2 the owner must open
-each repository, reconstruct the day from a short queue and guess which
-account opens a link. A clean record check can still miss an entire service.
+The owner sits in a master folder of products. Which one needs help today?
+What can customers use? Where is the editable original? Today the owner
+opens each repo, rebuilds the day from old chats, and guesses which account
+opens a link. A clean record check can still miss a whole service.
 
-**Success:** run `horsemen` once at the parent. Every product appears, even
-one with no records. From the hosted home, open a blocker, try the affected
-feature and find its original without searching chat. Clone just that product
-and the same instructions still work. Adding an undocumented tool or losing
-an asset must produce a specific, actionable check failure.
+**Success:** run `horsemen` in the master folder. Every child repo appears,
+even one with no records. An agent that starts a session in the master
+folder reads the roll-up first, picks the right child, does the work, and
+leaves the child records and the roll-up current. From the hosted workspace,
+open a blocker, try the affected feature, and find its original without
+searching chat. Adding an undocumented tool or losing an asset produces a
+specific, actionable check failure.
 
 ## Master workspace
 
@@ -107,21 +121,26 @@ the source of truth: rebuild it at any time from the children's
 - A child whose remote owner differs from the workspace owner is reported,
   not adopted. A changed origin, an ambiguity or a missing checkout needs
   reconciliation. Never silently remove, retarget or recolor a product.
-- The shared VISION, ANATOMY and BINARY in the master folder are created
-  only when the owner asks for them. They are plain local files. Horsemen
-  commits nothing in the master folder.
+- The first run in a master folder creates the workspace VISION, ANATOMY
+  and BINARY there from the shared templates, and asks the owner for the
+  workspace vision. Later runs keep them and the roll-up current. They are
+  plain local files. Horsemen commits nothing in the master folder.
+- Horsemen adds a short managed block to the master folder's `AGENTS.md`
+  (create it if missing), between `<!-- horsemen:start -->` and
+  `<!-- horsemen:end -->`. The block tells every agent session to read
+  `.horsemen/rollup.md` first and to keep child records and the roll-up
+  current. Horsemen never changes text outside the block.
 
 ### Roll-up
 
-Generate one row per child: name and color, record state (`v3`, `v2`,
+Generate one row per child: name and color, record state (`v3`, `legacy`,
 `incomplete`, `missing`), latest day, shipped outcome, next action, blocker,
 proof, and links to the product and its records. Show blocked products first,
 then the most recent day, then the ID. Show totals by state and the number
 blocked. Use the newest diary section, not Git activity. A complete
 eight-file set with the diary format is v3. USAGE plus the other three old
-records is v2. No records means missing. Any other partial set is
-incomplete. For v2, read Next action, Shipping and the latest Shipped entry.
-Mark unknown values as unknown, never as "clear".
+records is `legacy` and needs `horsemen migrate`. No records means missing. Any other partial set is
+incomplete. Mark unknown values as unknown, never as "clear".
 
 Local runs rebuild `.horsemen/rollup.md` from working files with relative
 links. Replace the file atomically, and only when its content changes. A
@@ -152,8 +171,7 @@ its own use of shared accounts and assets so it works without its parent.
 
 Fold TASTE into DESIGN because a preference needs its evidence beside the rule it may become.
 
-**Diary.** One `## YYYY-MM-DD` per active day in workspace time (standalone:
-use the product team's local date). Merge same-day contributions. No idle-day
+**Diary.** One `## YYYY-MM-DD` per active day in workspace time . Merge same-day contributions. No idle-day
 entries, truncation or invented releases. “Nothing shipped today” is valid.
 Link proof per outcome; a merged PR proves a merge, a release or live check
 proves delivery. Add **Try it** to the exact feature or live action for each
@@ -353,12 +371,13 @@ repo/path/line/code. In addition to the checks above:
   coverage. Validate decisions if present. Flag legacy records with migration
   instructions. A passing check cannot judge voice, mission or actual delivery.
 
-**Start of work:** identify the Git root and scope. At master read the roll-up,
-choose the target and enter that repo. Read the newest diary day first, then
+**Start of work:** sessions start in the master folder. Read
+`.horsemen/rollup.md` and the workspace VISION, choose the target child and
+enter that repo. Read the newest diary day first, then
 only relevant features, decisions, sources and assets. Confirm code and access
-before acting. Use v2 handoff rules until migration.
+before acting. A legacy child must be migrated before other record work.
 
-**End of work:** edit only changed facts. Update feature steps, media, stack,
+**End of work:** edit only changed facts, then refresh the roll-up with `horsemen`. Update feature steps, media, stack,
 accounts and diagrams where affected. Merge today's evidence into one entry;
 update release notes when appropriate. Ask the owner before changing VISION
 or adopting a preference. Check the touched repo and refresh the local roll-up
@@ -374,15 +393,15 @@ source commits for evidence. No server-side project database or asset mirror.
 
 | Screen | What the reader sees and can do |
 | --- | --- |
-| Home | Sign in, select GitHub account, open a workspace or a standalone product, see why an installation lacks access. |
+| Home | Sign in, select GitHub account, open a master workspace, see why an installation lacks access. |
 | Workspace | Shared Vision, Anatomy and Binary; product index with colors, roll-up, filters for blockers and missing records, and latest outcomes with proof. Open a product without losing the filter. |
-| Product | Mission, latest day, next action, blocker, Try it and all record links. Show v2 and incomplete products with a migration or setup action. Direct links work without opening the workspace. |
+| Product | Mission, latest day, next action, blocker, Try it and all record links. Show legacy and incomplete products with a migration or setup action. Every product page sits inside its workspace. |
 | Diary and releases | Browse by date, open proof and the exact instructions, switch to release history or linked decisions. |
 | Features and design | Search tasks, follow steps and screenshots, trace a surface to its rules, implementation and editable frame. |
 | System and assets | Follow Mermaid connections to tools, account aliases and sources. Search assets by title, kind, store, use or verification age. Open the original with provider access or copy the fetch recipe. |
 
 Use `/{owner}/{repo}` for either root; `?record=features#export-a-board`
-addresses a section. Preserve v2 `usage` and `structure` routes as aliases.
+addresses a section.
 Retry partial reads independently. Show local-only, unavailable and rate-limited
 states without exposing private child content, inferred blockers or stale cached
 results. Never treat access to one child as access to another child or to a provider. Fetch private
@@ -413,13 +432,13 @@ media only on request through the user's provider session.
    only when all references resolve. Apply atomically per repo; leave
    unresolved work in preview. Review and commit each repo separately.
    Rerun with zero diff, then refresh the local roll-up. Roll back by reverting that
-   repo's migration commit; the viewer still reads v2.
+   repo's migration commit.
 
 ## Delivery plan
 
 | Phase | Usable result and acceptance gate |
 | --- | --- |
-| 1. Workspace | Run once in a master folder, commit `product.json` in each child, and open a hosted roll-up over existing v2 and empty repos. The master folder stays a plain folder. A second run produces no diff; a denied child reveals no progress. |
+| 1. Workspace | Run once in a master folder, commit `product.json` in each child, and open a hosted roll-up over legacy and empty repos. The master folder stays a plain folder. A second run produces no diff; a denied child reveals no progress. |
 | 2. Product | Initialize or migrate one repo, read all eight records online and follow a diary entry to a feature and proof. Verify same-day merges and lossless migration before bulk conversion. |
 | 3. Inventory | Run offline checks in CI. Removing a declared package, account alias, diagram, screenshot or asset reference produces a precise finding. Test nested packages and lock-only transitives. |
 | 4. Originals | Ship provider resolution, manual evidence and hosted asset lookup together. Fetch a sheet, frame, board and media file; distinguish moved, deleted, denied and stale targets. Enable bulk migration with per-repo results. |
