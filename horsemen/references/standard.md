@@ -1,64 +1,105 @@
 # Writing standard
 
-A returning operator should be able to find a fact by name and follow it to
-the source. Keep one home for each fact. Use the [templates](templates.md)
-for headings and the skill's word budgets for the front pages.
+Use the [templates](templates.md) for headings and fields. Keep workspace
+direction, shared systems and originals in the master's VISION, ANATOMY and
+BINARY. Each child documents its own use of shared accounts and assets.
+Link by task or ID. No word quotas.
+Write `None` for a verified empty collection and `Unknown` for a gap. Report
+missing required facts; ask for evidence instead of filling in a guess.
 
-## Vision
+## Workspace handoff
 
-Name the user, the outcome they should experience, and the principles that
-settle trade-offs. Test a draft with a plausible feature the owner might
-accept, reject or accept under a condition. Record the owner's reason as a
-rule that applies to the next proposal. Keep examples only when they clarify
-the boundary. [Kun Chen's demonstration](https://www.youtube.com/watch?v=X3bhjQbxnMg&t=676s)
-and [FirstMate's vision](https://github.com/kunchenguid/firstmate/blob/main/VISION.md).
+On first setup ask for the workspace ID, name, GitHub owner and vision.
+Use the CLI to discover children, assign colors and generate the index and
+roll-up. Never move or stage children. Review each `.horsemen/product.json`
+for a later commit in that child. Report owner mismatches, duplicate clones
+and changed origins before adoption. Use `horsemen add PATH [--id ID]
+[--color HEX]` for explicit reconciliation. Keep permanent IDs and unique
+colors. A shared GitHub owner does not imply a shared workspace.
 
-## Usage
+In master AGENTS.md the managed block tells agents to read the roll-up
+and workspace vision first, enter the selected child, keep its records
+current and run `horsemen` back in master. Preserve all other text.
+Keep the local index and roll-up out of Git. Read blockers and next actions
+from the newest diary day, never from commit activity. Report unknowns.
+Refresh with `horsemen` rather than editing the roll-up by hand.
 
-Walk the menus, commands, APIs and other supported entry points. For every
-shipped capability, give its name, the shortest action, the result and any
-limit that affects use. Group related actions by the user's job. For a visual
-workflow, link a labeled screenshot, clip or live example beside the step.
-Several features can share a view. For a command or API, a working example
-serves the same purpose.
+## VISION.md — the owner's manifesto
 
-## Progress
+Ask the owner: Whose hard day stays with you? What would a better day feel
+like? What promise would you keep even if it cost you business?
 
-- Shipping holds work underway and blockers. Next holds commitments in order.
-  Backlog holds discussed ideas and their source. An open choice names who
-  can settle it. Move an item when its status changes.
-- For every shipped change, write the date, observable outcome and proof.
-  Include fixes and operational changes. Group commits that deliver one outcome.
-  Use a merged PR for a repository change and a release or live check for a
-  deployment. Link the visual proof for a visible change when available.
-- Beside the proof for each user-facing change, add **Try it**. Link to the
-  working feature or the exact Usage heading with steps or a command. Follow
-  the link before shipping. Internal changes need only proof.
-- Keep the newest ten entries in Shipped. Move older entries, including their links,
-  to the linked CHANGELOG.md or release history. Preserve the full sequence.
+Use “we.” Let the reader feel that moment, see the future and hear what we
+choose over a real alternative. Cut lines that could fit any company.
+For example: “We want a night nurse to walk home knowing the next shift has
+the whole story. We choose a slower handoff over a missed dose.” Use only
+the owner's words or language they approve. Never infer a mission from code.
 
-## Anatomy
+## PROGRESS.md — a letter to the teammate coming back
 
-- Map code areas to responsibilities. Account for each directly used tool,
-  service, API, open-source project and imported script across build, test,
-  deploy and runtime. Check manifests, locks, vendored licenses, scripts,
-  workflows and service config. Link the lockfile for transitive packages.
-- Give each ingredient its job, major version where relevant and source.
-  For each integration, name the caller, service and purpose. For credentials,
-  give the variable or vault item name and where an authorized operator sets
-  it. Keep secret values and private account details out of public records.
-- Draw the main path in Mermaid when three or more parts connect. Label
-  arrows with calls, data or events. Link a subsystem diagram if the overview
-  would exceed about 15 nodes. Reserve fenced blocks for diagrams and commands.
-- Under Sources, link the originals for discussions, research, designs and
-  brand materials. Say what each holds and how an authorized reader gets
-  access. Link a decision to its discussion and the feature, code, PR or
-  brand asset it governed. Keep production rules and evidence-backed preferences in [DESIGN.md](design.md).
+Use one `## YYYY-MM-DD` per active day, newest first, in workspace time.
+Merge updates for the same day. Keep every previous day. Skip idle days
+and session logs.
 
-## When the index fills up
+Start with what reached people. “You can close your notebook on the train
+and finish the same page at home. Photos still have to wait for Wi-Fi.”
+Skip jargon and implementation details. “Nothing shipped today” is fine.
+Say who takes the next step. Carry every unresolved blocker forward with
+the person who can help. Write `None` only when clear. Link ideas to their
+issue list. The newest day is the handoff.
 
-Keep feature and tool names discoverable. Move long instructions, inventories
-or evidence into a linked guide by area. Give each link a specific label so a
-reader can find one item without opening every guide. Preserve named entries
-and their evidence when trimming prose. Remove stale instructions and empty
-headings. Skip session logs, repeated summaries and maintenance timestamps.
+Link proof for each outcome. A merged PR proves a merge. A release or a
+live check proves delivery. For every user-facing shipment, also link
+**Try it** to the exact FEATURES task or live action. Follow the link.
+
+## FEATURES.md — the playbook
+
+Start with prerequisites and the shortest path to a useful result. Walk
+menus, commands, APIs and settings. Give each shipped task one unique verb
+heading, such as “Restore a deleted page.” Say when to use it. Number the
+steps with exact labels. State where to see the result. Include a screenshot
+or runnable example, a tip for getting unstuck and a concrete limit.
+Show expected output for commands and APIs.
+
+Use sanitized images at `docs/screenshots/<feature-slug>.webp` up to 250 KiB
+each. Give them meaningful alt text. Link larger images, clips and editable
+sources by descriptive name through BINARY. Fix incoming links on rename.
+Point retired tasks to the release explaining the change.
+
+## ANATOMY.md — the operator's map
+
+Name the actual tool, job, source, account and handoff. “The nightly job
+sends order IDs to the billing service as `billing-reader`.” Follow the
+[coverage guide](anatomy.md). The reader must be able to run, verify and
+trace the product without guessing which account to use.
+
+## BINARY.md — the original file directory
+
+Give the exact identity, use and last observed revision of each original
+and independently used export. Distinguish “Edit the cover” from “Print
+the approved cover.” Use the [fetch recipes](binary.md) before claiming
+access. A share link alone cannot identify the version.
+
+## DESIGN.md — rules a contributor can test
+
+Say what ships, one rule per line. “Keep the page title visible while the
+list scrolls.” Distinguish a rule from a preference and its evidence.
+Use the [design guide](design.md) for tokens, surfaces and originals.
+
+## README.md — the public welcome
+
+Tell a newcomer what the product does, for whom and with what result.
+Walk them through a first success. Keep ecosystem setup instructions,
+link the other records and state how to contribute and which license applies.
+
+## CHANGELOG.md — release notes
+
+Keep Unreleased first. Then list dated releases newest first, with release
+proof. Group user-visible changes under Added, Changed or Fixed as applicable.
+Say who benefits, what they need to do and which task to open.
+
+## DECISIONS.md — optional, for choices that govern the work
+
+Date each choice or open question, newest first. Name its status, owner,
+reason or deciding condition, discussion and affected work. Keep superseded
+choices and link each to its replacement.

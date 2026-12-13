@@ -7,8 +7,10 @@ from pathlib import Path
 import stat
 import zipfile
 
-REQUIRED = {"SKILL.md", "references/standard.md", "references/templates.md", "references/migrate.md", "references/design.md", "scripts/check.sh"}
-ALLOWED = {".md", ".sh"}
+REQUIRED = {
+    "SKILL.md", "scripts/check.sh", "references/standard.md", "references/templates.md",
+    "references/migrate.md", "references/design.md", "references/anatomy.md", "references/binary.md",
+}
 MAX_SKILL_BYTES = 2500  # SKILL.md loads in every session that uses the skill. Keep it small.
 
 
@@ -36,14 +38,14 @@ def build_skill(root, output):
         if any(part == "__pycache__" or part.endswith(".egg-info") for part in path.parts) or path.suffix == ".pyc":
             continue
         if path.is_file():
-            if path.suffix not in ALLOWED and path.name != "LICENSE":
+            if path.suffix != ".md" and str(path.relative_to(root / "horsemen")) not in {"scripts/check.sh", "LICENSE"}:
                 raise ValueError("Unexpected skill resource: " + str(path.relative_to(root)))
             files.append(path)
     names = {str(path.relative_to(root / "horsemen")) for path in files}
     if not REQUIRED.issubset(names):
         raise ValueError("Missing skill resources: " + ", ".join(sorted(REQUIRED - names)))
-    if (root / "horsemen/SKILL.md").stat().st_size > MAX_SKILL_BYTES:
-        raise ValueError(f"SKILL.md is over {MAX_SKILL_BYTES} bytes")
+    if (root / "horsemen/SKILL.md").stat().st_size >= MAX_SKILL_BYTES:
+        raise ValueError(f"SKILL.md must be under {MAX_SKILL_BYTES} bytes")
     license_path = root / "LICENSE"
     if not license_path.is_file() or license_path.is_symlink():
         raise ValueError("A regular LICENSE file is required")

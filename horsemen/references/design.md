@@ -1,66 +1,33 @@
-# Design record
+# DESIGN.md — production and taste
 
-For a visual product, keep production rules and the owner's preferences in
-one optional DESIGN.md. The production sections describe what ships. Taste
-and rationale records preferences, their sources and questions still open.
-Move a preference into the production rules when the owner adopts it.
+Use the [DESIGN template](templates.md#designmd) in every product. Keep
+production rules and their reasons together. Fold TASTE into the optional
+**Taste and rationale** section. Preserve each preference, reason, evidence
+link and open question. Ask the owner before adopting a preference. Move
+it into the production rules with its reason when it ships.
 
-## Where designs live
+## Tokens and rules
 
-- Design originals live in Doop (doop.design), one canvas for each product,
-  with the pages Brand, Product UI, Marketing, Social, Explorations, and
-  Archive. Do not keep originals in a separate design repo or in Drive.
-- ANATOMY `## Sources` links the canvas, with the account that opens it.
-- Canvas tokens use the same CSS names as DESIGN.md tokens:
-  `colors.brand` is `--color-brand`, `rounded.md` is `--rounded-md`,
-  `spacing.sm` is `--spacing-sm`, and `typography.body.fontSize` is
-  `--text-body` (also `--font-`, `--font-weight-`, `--leading-`, `--tracking-`).
-- Keep canvas style guides in sync with DESIGN.md. The repository holds the rules.
-- Keep frames portable: self-contained HTML and CSS, live text, and CSS custom
-  properties named as the tokens. Use Google Fonts, or upload a font and
-  record its license in DESIGN.md.
-- For existing brand and taste records, follow the [migration guide](migrate.md).
+Use open-format YAML front matter for name, description and production token
+maps. Match canvas and CSS names. For example, `colors.brand` maps to
+`--color-brand`, `rounded.md` to `--rounded-md`, `spacing.sm` to `--spacing-sm`
+and `typography.body.fontSize` to `--text-body`. Keep the type role across
+`--font-`, `--font-weight-`, `--leading-` and `--tracking-`.
 
-## DESIGN.md
+Say what someone notices first. Give one testable rule per line for color
+and contrast, type and fallbacks, layout on narrow screens, components,
+states and accessibility. Include specific do's and don'ts. Link font licenses.
+For text-only products, use empty token maps, explain inapplicable sections
+and give rules for output, errors and interaction.
 
-Follow the [open DESIGN.md format](https://github.com/google-labs-code/design.md). Use YAML front matter for the production tokens, then
-short prose sections. Keep each rule to one line. Add two tables:
+## Versions and surface map
 
-```markdown
-## Versions
+List each shipped surface in both tables. Give it exactly one `production`
+version. Use `candidate` for proposed work and `retired` for earlier versions.
+Link release evidence. Link each surface to its implementation and named
+canvas page, and each version to its frames through [BINARY](binary.md).
 
-| Version | Status | Doop frames | Notes |
-| --- | --- | --- | --- |
-| v2 Paper | production | [Home](https://doop.design/c/<canvas>?frame=<id>) | Ships since 2026-11-02 |
-| v3 Ink | candidate | [Home](https://doop.design/c/<canvas>?frame=<id>) | Owner review open |
-
-## Surface map
-
-| Surface | Where in code | Doop page |
-| --- | --- | --- |
-| Web app | `src/app/` | Product UI |
-| Landing page | `site/` | Marketing |
-```
-
-Status is `production`, `candidate`, or `retired`. Exactly one version is
-`production` for each surface.
-
-## Taste and rationale
-
-Add this section to DESIGN.md when there is evidence. Keep one reason and
-one source per preference. Link an existing decision for its full history.
-When a preference already ships as a rule, keep its reason beside that rule.
-
-```markdown
-## Taste and rationale
-
-- **Voice.** Use the verb on each button so the next action is clear. [Owner review](<link>)
-- **Open question.** Should a first-time user see examples? [Research notes](<link>)
-```
-
-## Checks
-
-- The CLI parses DESIGN.md front matter, checks local evidence links, and
-  warns when ANATOMY Sources lacks a Doop canvas.
-- Both checkers warn when DESIGN.md lacks front matter or a legacy TASTE.md
-  still exists. Existing projects can read the standalone Taste card during migration.
+Preserve editable originals in their existing tool. Keep Doop page names
+and frame IDs, live text, CSS custom properties and font licenses. Do not
+move other canvases into Doop. Give ANATOMY the account alias and a Sources
+link to the canvas entry. Keep style guides in sync with production tokens.

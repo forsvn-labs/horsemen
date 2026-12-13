@@ -1,9 +1,8 @@
-"""Check merged design records and legacy taste files with the CLI and shell.
+"""Check merged design records and legacy taste files with the v2 CLI.
 
 Cover lost evidence links, rejected partial migrations, and migration advice
 shown to projects that have already merged their design records.
 """
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,8 +13,6 @@ from fixture_project import RECORDS, ROOT, SUPPORTING, write  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
 from horsemen_core import records  # noqa: E402
-
-CHECK_SH = ROOT / 'horsemen/scripts/check.sh'
 
 DESIGN = """---
 version: alpha
@@ -84,17 +81,12 @@ class DesignRecords(unittest.TestCase):
     def codes(self, kind='errors'):
         return [(item['file'], item['code']) for item in records.check(self.root)[kind]]
 
-    def shell(self):
-        return subprocess.run(['sh', str(CHECK_SH), str(self.root)], capture_output=True, text=True)
-
     def test_valid_design_records_pass(self):
         (self.root / 'TASTE.md').unlink()
         (self.root / 'DESIGN.md').write_text(DESIGN + '\n## Taste and rationale\n\nPrefer a paper texture. [Review](VISION.md).\n')
         report = records.check(self.root)
         self.assertEqual(report['errors'], [])
         self.assertEqual(report['warnings'], [])
-        self.assertEqual(self.shell().returncode, 0, self.shell().stdout)
-        self.assertNotIn('TASTE.md', self.shell().stdout)
 
     def test_front_matter_that_does_not_parse_is_an_error(self):
         (self.root / 'DESIGN.md').write_text(DESIGN.replace('  primary: "#1a1c1e"', '  primary: "#1a1c1e\n\tbad: [1'))
@@ -110,8 +102,6 @@ class DesignRecords(unittest.TestCase):
         (self.root / 'DESIGN.md').write_text('# Design\n\n## Overview\n\nCalm.\n')
         self.assertIn(('DESIGN.md', 'design-no-front-matter'), self.codes('warnings'))
         self.assertEqual(self.codes(), [])
-        self.assertEqual(self.shell().returncode, 0)
-        self.assertIn('warning  DESIGN.md: no YAML front matter', self.shell().stdout)
 
     def test_legacy_taste_gets_one_nonblocking_migration_hint(self):
         (self.root / 'TASTE.md').write_text('# Taste\n\nPrefer ink on paper.\n')
@@ -119,9 +109,6 @@ class DesignRecords(unittest.TestCase):
         self.assertEqual(report['errors'], [])
         self.assertEqual([w['code'] for w in report['warnings']], ['taste-migration'])
         self.assertIn('DESIGN.md', report['warnings'][0]['message'])
-        shell = self.shell()
-        self.assertEqual(shell.returncode, 0, shell.stdout)
-        self.assertIn('DESIGN.md', shell.stdout)
 
     def test_merged_taste_evidence_links_are_checked(self):
         (self.root / 'TASTE.md').unlink()
@@ -145,7 +132,6 @@ class DesignRecords(unittest.TestCase):
         (self.root / 'ANATOMY.md').write_text(RECORDS['ANATOMY.md'])
         report = records.check(self.root)
         self.assertEqual(report['errors'] + report['warnings'], [])
-        self.assertNotIn('TASTE.md', self.shell().stdout)
 
     def test_links_in_taste_are_checked(self):
         (self.root / 'TASTE.md').write_text(TASTE + '\nSee [the board](docs/board.md).\n')

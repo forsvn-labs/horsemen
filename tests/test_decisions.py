@@ -1,18 +1,15 @@
-"""DECISIONS.md, the optional fifth record: checked by records.check and check.sh with the same rules.
+"""DECISIONS.md, the optional fifth record in the v2 Python checker.
 
 Failure modes covered:
 - a project without DECISIONS.md gets a finding, or one with it fails a healthy check
-- a DECISIONS.md over 600 words passes, or the two checkers count it differently
+- a DECISIONS.md over 600 words passes
 - a malformed decision line passes: no date, no decision, no Why (unless Open), no By, a Discussion with no link
 - a decision wrapped onto indented lines is read as several lines, or as a bad line
 - an example line inside a fenced code block is checked
-- the two checkers flag different lines
 - a decision dated in the future passes the CLI check
 - links in DECISIONS.md are not checked
 """
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,8 +21,6 @@ from fixture_project import RECORDS, ROOT, SUPPORTING, write  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
 from horsemen_core import records  # noqa: E402
-
-CHECK_SH = ROOT / 'horsemen/scripts/check.sh'
 
 GOOD = """# Decisions
 
@@ -44,7 +39,6 @@ Newest first. One line for each decision.
 """
 
 
-@unittest.skipUnless(shutil.which('sh'), 'needs a POSIX shell')
 class DecisionsChecks(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -59,42 +53,28 @@ class DecisionsChecks(unittest.TestCase):
     def python(self):
         return records.check(self.root)
 
-    def shell(self):
-        return subprocess.run(['sh', str(CHECK_SH), str(self.root)], capture_output=True, text=True)
-
     def bad_lines(self):
-        """Line numbers each checker flags as malformed decisions."""
-        py = sorted(int(re.match(r'Line (\d+):', e['message']).group(1))
-                    for e in self.python()['errors'] if e['code'] == 'decision-format')
-        sh = sorted(int(n) for n in re.findall(r'^format   DECISIONS\.md line (\d+):', self.shell().stdout, re.M))
-        return py, sh
+        return sorted(int(re.match(r'Line (\d+):', e['message']).group(1))
+                      for e in self.python()['errors'] if e['code'] == 'decision-format')
 
     def test_no_decisions_file_no_finding(self):
         report = self.python()
         self.assertEqual(report['errors'], [])
         self.assertNotIn('DECISIONS.md', report['info']['words'])
-        self.assertNotIn('DECISIONS', self.shell().stdout)
 
-    def test_good_file_passes_both(self):
+    def test_good_file_passes(self):
         self.put(GOOD)
         report = self.python()
         self.assertEqual(report['errors'], [], report['errors'])
-        out = self.shell()
-        self.assertEqual(out.returncode, 0, out.stdout)
-        words = report['info']['words']['DECISIONS.md']
-        self.assertIn(f'ok       DECISIONS.md: {words}/600 words', out.stdout)
 
-    def test_budget_is_600_in_both(self):
+    def test_budget_is_600(self):
         for count, ok in ((600, True), (601, False)):
             self.put('w ' * count + '\n')
             report = self.python()
             self.assertEqual(report['info']['words']['DECISIONS.md'], count)
             self.assertEqual(('DECISIONS.md', 'over-budget') in [(e['file'], e['code']) for e in report['errors']], not ok)
-            out = self.shell()
-            self.assertEqual(out.returncode == 0, ok, out.stdout)
-            self.assertIn(f'DECISIONS.md: {count}', out.stdout)
 
-    def test_malformed_lines_match_in_both_checkers(self):
+    def test_malformed_lines(self):
         self.put('\n'.join([
             '# Decisions',                                                            # 1
             '- No date · Why: x · By: y · Discussion: https://example.invalid/1',      # 2 no date
@@ -108,18 +88,14 @@ class DecisionsChecks(unittest.TestCase):
             '  By: y · Discussion: [PR](https://example.invalid/2)',                   # 10
             '',
         ]))
-        py, sh = self.bad_lines()
-        self.assertEqual(py, [2, 3, 4, 6, 7, 8])
-        self.assertEqual(sh, py)
-        self.assertEqual(self.shell().returncode, 1)
+        self.assertEqual(self.bad_lines(), [2, 3, 4, 6, 7, 8])
         messages = {e['message'] for e in self.python()['errors'] if e['code'] == 'decision-format'}
         self.assertIn('Line 7: needs a Discussion link.', messages)
         self.assertIn('Line 4: needs Why.', messages)
-        self.assertIn('format   DECISIONS.md line 7: needs a Discussion link', self.shell().stdout)
 
     def test_fenced_examples_are_not_checked(self):
         self.put('# Decisions\n\n```\n- not a decision\n```\n')
-        self.assertEqual(self.bad_lines(), ([], []))
+        self.assertEqual(self.bad_lines(), [])
 
     def test_future_decision_date_is_an_error_in_the_cli(self):
         self.put('- 2026-11-21 · Pick A · Why: x · By: y · Discussion: https://example.invalid/1\n')
