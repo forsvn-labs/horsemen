@@ -65,8 +65,8 @@ class WorkspaceReader:
 
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
-        if not self.root.is_dir() or (self.root / '.git').exists():
-            raise ValueError('Choose a master folder, not a Git repository.')
+        if not self.root.is_dir():
+            raise ValueError('Choose a master folder.')
 
     def profile(self):
         return 'Local'

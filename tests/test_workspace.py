@@ -252,6 +252,19 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(["pear"], workspace.init_workspace(linked, "farm", "Farm", "fruit")["verified"])
         self.assertEqual([], workspace.check_workspace(linked))
 
+    def test_indexed_files_stay_protected_if_child_git_marker_disappears(self):
+        self.git(self.root, "init", "-q")
+        pear = self.repo("pear")
+        self.init()
+        (pear / ".git").rename(self.outside / "missing")
+        self.assertIn("CHECKOUT_MISSING", {f["code"] for f in self.init()["findings"]})
+        self.assertEqual("pear\n", self.git(self.root, "check-ignore", "pear"))
+        (self.root / ".gitignore").unlink()
+        self.assertIn("CHILD_NOT_IGNORED", {f["code"] for f in workspace.check_workspace(self.root)})
+        pear.rename(self.outside / "pear")
+        self.init()
+        self.assertNotIn("/pear/", (self.root / ".gitignore").read_text())
+
     def test_ignore_marker_damage_and_symlinks_never_overwrite_owner_files(self):
         self.git(self.root, "init", "-q")
         self.repo("pear")

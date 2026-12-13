@@ -27,10 +27,12 @@ function legacy(root: string, a: Source) {
 }
 
 const child = host({
-  open() {
+  open(ctx) {
     const dir = fixture(), root = `${dir}/pear`;
+    if (ctx.seed % 2n) git(dir, 'init', '-q');
+    const master = existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null;
     mkdirSync(root);
-    return {dir, root, input: null as ReturnType<typeof legacy> | null};
+    return {dir, root, master, input: null as ReturnType<typeof legacy> | null};
   },
   async act(app, a: Action) {
     const {dir, root} = app;
@@ -49,10 +51,10 @@ const child = host({
     if (a.op === 'conflict') rmSync(target);
     return {same, applied: result.products[0].applied, codes: result.findings.map(f => f.code)};
   },
-  observe({dir, root, input}) {
+  observe({dir, root, master, input}) {
     const file = (name: string) => existsSync(`${root}/${name}.md`) ? read(`${root}/${name}.md`) : '';
     return {
-      plain: !existsSync(`${dir}/.git`),
+      unchanged: master === (existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null),
       preserved: !input || (file('VISION') === input.vision && read(input.path) === input.guide),
       pointer: file('USAGE').includes('FEATURES.md#export') && file('FEATURES').includes('### Export\n'),
       asset: file('BINARY').includes('https://drive.google.com/file/d/pear/view'),
@@ -87,7 +89,7 @@ export default test<Action, {done: string[]}, {child: typeof child}>({
     if (op === 'dirty' || op === 'conflict') assert(codes.includes(`MIGRATE_${op.toUpperCase()}`), `${op}-blocked`);
   },
   check({state, snapshots: {child: s}}) {
-    assert(s.plain && s.preserved, 'master-vision-and-guide-unchanged');
+    assert(s.unchanged && s.preserved, 'master-vision-and-guide-unchanged');
     if (!state.done.includes('apply')) return;
     assert(s.pointer, 'incoming-guide-resolves');
     assert(s.history, 'dated-history-and-proof-survive');

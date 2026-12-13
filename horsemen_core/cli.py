@@ -1,4 +1,4 @@
-"""Run Horsemen from a plain master folder containing child Git repositories."""
+"""Run Horsemen from a master folder containing independent Git repositories."""
 import argparse
 import json
 from pathlib import Path
@@ -177,8 +177,10 @@ def _run(args):
     if not root.is_dir():
         raise ValueError("Choose an existing directory.")
     top = git_top(root)
-    master = (root / workspace.INDEX).exists() or not (top or (root / ".git").exists()
-                                                       or (root / workspace.PRODUCT).exists())
+    # An unindexed Git root is a product unless setup explicitly selects it.
+    setup = args.command == "init" and args.workspace and top == root
+    master = (root / workspace.INDEX).exists() or setup or not (
+        top or (root / ".git").exists() or (root / workspace.PRODUCT).exists())
     if args.command == "serve":
         return _serve(root, args.port)
     if args.command in ("check", "migrate"):
@@ -191,19 +193,19 @@ def _run(args):
         _changes(records_v3.init_product(root, args.dry_run), args.dry_run)
         print("Ask the owner for the mission and evidence. Replace the template prompts.")
         return 0
-    if master and not top:
+    if master:
         status = _refresh(root, args)
         if args.command == "update" and args.online:
             return max(status, _report(binary.verify_assets(root)))
         return status
     if args.command == "update":
         return _report(_check(root, False, args.online))
-    if args.command is None and not master and (not top or root == top):
+    if args.command is None and (not top or root == top):
         info = workspace.handoff(root)
         for key, value in info.items():
             print(f"{key}: " + (" ".join(f"[{n}]({n})" for n in value) if key == "records" else value))
         return 0
-    raise ValueError("Choose a plain master folder outside any Git repository.")
+    raise ValueError("Choose the master folder. In a new Git master, run horsemen init --workspace .")
 
 
 def main(argv=None):
