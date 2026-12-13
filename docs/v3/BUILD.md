@@ -32,7 +32,7 @@ and resolves merges.
 | Worker | Owns |
 | --- | --- |
 | W1 Workspace | `horsemen_core/workspace.py`, its tests |
-| W2 Records | `horsemen_core/records_v3.py`, `horsemen_core/migrate_v3.py`, `horsemen_core/templates_v3/`, their tests |
+| W2 Records | `horsemen_core/records_v3.py`, `horsemen_core/migrate_v3.py`, `horsemen_core/v3util.py`, `horsemen_core/templates_v3/`, their tests |
 | W3 Anatomy | `horsemen_core/anatomy_scan.py`, its tests and fixtures |
 | W4 Binary | `horsemen_core/binary.py`, its tests and fixtures |
 | W5 Skill | `horsemen/` (SKILL.md, references, scripts/check.sh) |
@@ -63,3 +63,9 @@ branch `v3`. Others edit files at the same time as you.
 6. In your final report, list what works, how to try it, the exact test
    command with its result, your commit SHAs, and the limits.
 7. Do not edit PROGRESS.md or DECISIONS.md; the integrator does that.
+
+## Shared helpers
+
+Do not import from `horsemen_core/records.py`. It is v2 and will be
+removed. Shared helpers (dates, Git calls, legacy detection) live in
+`horsemen_core/v3util.py`, owned by W2. `horsemen_core/yaml_subset.py` stays.
