@@ -181,7 +181,7 @@ def _diary(days, add):
             continue
         outcomes = re.split(r"(?:^|\n)[-*] +", shipped)
         outcomes = [s for s in outcomes if s.strip()]
-        proof = LINK.findall(fields.get("Proof", ""))
+        proof = LINK.findall(re.sub(r"`[^`\n]*`", "", fields.get("Proof", "")))
         tries = [url for _, label, url in proof if label.lower() == "try it" and
                  re.match(r"(?:https?://\S+|[^# ]+\.md#.+)", url)]
         evidence = [url for _, label, url in proof if label.lower() != "try it" and url]
@@ -207,14 +207,15 @@ def _features(lines, raw, add):
         if not slug or slug in seen:
             add(line, "FEATURE_DUPLICATE", "Task slug is empty or repeated.", "Give each task a unique heading.")
         seen.add(slug)
-        fields = _fields(raw[line:line + len(body)])
-        if not any(re.match(r"^\s*\d+[.)]\s+\S", s) for s in body):
+        fields = _fields(body)
+        steps = [m[1] for s in body if (m := re.match(r"^\s*\d+[.)]\s+(\S.*)", s))]
+        if not steps or any(GAP.fullmatch(step) for step in steps):
             add(line, "FEATURE_STEPS", "Missing steps.", "Number the steps to complete the task.")
         if _missing(fields, ["Result"]):
             add(line, "FEATURE_RESULT", "Missing expected result.", "Describe success under **Result:**.")
         if _missing(fields, ["Tip", "Limits"]):
             add(line, "FEATURE_FIELD", "Missing tip or limits.", "Supply **Tip:** and **Limits:**.")
-        example = fields.get("Example", "")
+        example = _fields(raw[line:line + len(body)]).get("Example", "") if "Example" in fields else ""
         if not re.search(r"!\[[^\]]*\]\(|\[[^\]]+\]\(BINARY\.md#[^)]+\)|`[^`\n]+`|```[^\n]*\n\s*\S", example):
             add(line, "FEATURE_EXAMPLE", "Missing example.", "Show a screenshot, asset link or runnable command.")
 
@@ -225,7 +226,7 @@ def _design(text, parts, add):
         tokens = yaml_subset.parse(match[1]) if match else {}
         if (not isinstance(tokens, dict) or not all(isinstance(tokens.get(key), dict)
                 for key in ("colors", "typography", "rounded", "spacing"))
-                or not all(isinstance(tokens.get(key), str) and tokens[key].strip()
+                or not all(isinstance(tokens.get(key), str) and tokens[key].strip() and not GAP.fullmatch(tokens[key])
                            for key in ("name", "description"))):
             raise ValueError("expected name, description and four token maps")
     except (ValueError, TypeError, RecursionError) as error:
@@ -326,7 +327,7 @@ def check_product(path, *, proposed=None):
         template = (TEMPLATES / name).read_text(encoding="utf-8")
         for line, value in enumerate(lines, 1):
             plain = FIELD.sub(r"\2", value.strip()).strip()
-            if GAP.fullmatch(plain) or any(
+            if (name == "VISION.md" and plain.lower().rstrip(".") == "none") or GAP.fullmatch(plain) or any(
                     item == "YYYY-MM-DD" or item in template
                     for item in PLACEHOLDER.findall(value)):
                 add(line, "PLACEHOLDER", "Unknown fact or template placeholder.", "Replace it with evidence.")

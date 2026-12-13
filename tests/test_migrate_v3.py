@@ -272,6 +272,18 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("FEATURES.md#export", self.read("USAGE.md"))
         self.assertEqual(migrate(self.root, apply=True)["targets"], [])
 
+    def test_unmodified_guide_keeps_a_working_pointer(self):
+        guide = self.root / "docs/guide.md"
+        guide.write_text("[CLI](../USAGE.md#cli)\n")
+        self.commit()
+        self.assertTrue(migrate(self.root, apply=True)["applied"])
+        self.assertIn("FEATURES.md#cli", self.read("USAGE.md"))
+        self.assertEqual(guide.read_text(), "[CLI](../USAGE.md#cli)\n")
+
+    def test_incomplete_v2_cannot_eat_a_dirty_deletion(self):
+        (self.root / "TASTE.md").unlink()
+        self.assert_blocked("MIGRATE_DIRTY")
+
     def test_symlink_source_is_untouched(self):
         path = self.root / "USAGE.md"
         path.unlink()

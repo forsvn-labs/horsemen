@@ -177,6 +177,7 @@ class ProductTests(unittest.TestCase):
             ("ANATOMY", "## Accounts", "## People", "HEADING_MISSING"),
             ("BINARY", "## Assets", "## Files", "HEADING_MISSING"),
             ("VISION", "We serve readers.", "Unknown", "PLACEHOLDER"),
+            ("VISION", "We serve readers.", "None", "PLACEHOLDER"),
             ("VISION", "We serve readers.", "", "PLACEHOLDER"),
             ("README", "#quick-start", "#absent", "ANCHOR_MISSING"),
             ("README", "#export-a-list", "#missing", "ANCHOR_MISSING"),
@@ -191,6 +192,7 @@ class ProductTests(unittest.TestCase):
             ("PROGRESS", "Waiting for paper.", "None", "DIARY_BLOCKER"),
             ("FEATURES", "### Print", "### Export a list!", "FEATURE_DUPLICATE"),
             ("FEATURES", "1. Select Export.", "Select Export.", "FEATURE_STEPS"),
+            ("FEATURES", "1. Select Export.", "1. Unknown", "FEATURE_STEPS"),
             ("FEATURES", "**Result:** A CSV downloads.", "", "FEATURE_RESULT"),
             ("FEATURES", "**Tip:**", "Note:", "FEATURE_FIELD"),
             ("FEATURES", "**Example:**\n```sh\nshelf print\n```", "", "FEATURE_EXAMPLE"),
@@ -198,6 +200,7 @@ class ProductTests(unittest.TestCase):
             ("FEATURES", "Download link", "", "SCREENSHOT_ALT"),
             ("DESIGN", "spacing: {}", "spacing: [", "DESIGN_TOKENS"),
             ("DESIGN", "colors: {}", "colors: []", "DESIGN_TOKENS"),
+            ("DESIGN", "name: Shelf", 'name: "Unknown"', "DESIGN_TOKENS"),
             ("DESIGN", "production", "retired", "DESIGN_SURFACE"),
             ("DECISIONS", "decided", "maybe", "DECISION_INVALID"),
             ("CHANGELOG", "None", "None\n## v1 — 2024-02-30", "RELEASE_INVALID"),
@@ -243,3 +246,12 @@ class ProductTests(unittest.TestCase):
         progress = PRODUCT["PROGRESS.md"].replace("Waiting for paper.", "Need approval.", 1)
         (self.root / "PROGRESS.md").write_text(progress)
         self.assertIn("DIARY_BLOCKER", {f["code"] for f in check_product(self.root)})
+
+    def test_do_not_count_examples_as_required_fields_or_proof(self):
+        self.populate()
+        (self.root / "FEATURES.md").write_text(PRODUCT["FEATURES.md"].replace(
+            "shelf print\n```\n**Result:** The list appears in the terminal.",
+            "shelf print\n**Result:** Sample output\n```"))
+        (self.root / "PROGRESS.md").write_text(PRODUCT["PROGRESS.md"].replace(
+            "[Release](https://example.org/v1)", "`[proof](release)`"))
+        self.assertEqual({f["code"] for f in check_product(self.root)}, {"FEATURE_RESULT", "DIARY_PROOF"})

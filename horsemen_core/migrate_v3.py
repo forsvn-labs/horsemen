@@ -282,7 +282,29 @@ def _move_assets(files, report):
     files["BINARY.md"] = "\n\n".join(blocks) + "\n"
 
 
-def _rewrite(files, original, report):
+def _references(root, files):
+    """Find incoming links in guides we do not own, including the owner's VISION."""
+    paths = git(root, "grep", "-Ilz", "--untracked", "-E", r"(USAGE|TASTE)\.md",
+                "--", "*.md", ok_codes=(0, 1))
+    if paths is None:
+        raise OSError("Cannot check incoming links")
+    inbound = defaultdict(set)
+    for name in paths.split("\0"):
+        if not name or (name in files and name != "VISION.md") or name in RENAMES:
+            continue
+        path = root / name
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
+            continue
+        text = visible(path.read_text(encoding="utf-8", errors="replace"))
+        for _, _, target in LINK.findall(text):
+            filename, _, slug = unquote(target).partition("#")
+            for old in RENAMES:
+                if filename.endswith(old) and (path.parent / filename).resolve() == root / old:
+                    inbound[old].add(slug)
+    return inbound
+
+
+def _rewrite(root, files, original, report):
     shipped = [day for day in re.findall(rf"(?m)^[-*] +({DATE})\b", original.get("PROGRESS.md", ""))
                if valid_date(day)]
     latest = max(shipped, default=None)
@@ -317,24 +339,25 @@ def _rewrite(files, original, report):
                 report["rewrites"].append(f"{name}: #Shipped → #{latest}")
             content = updated
         files[name] = content
+    inbound = _references(root, files)
     for old, new in RENAMES.items():
         if old not in original:
             continue
         files[old] = None
-        immutable = original.get("VISION.md", "")
-        if old in immutable:
+        if old in inbound:
             links = [POINTER, f"# Moved to [{new}]({new})"]
-            for slug in sorted(set(re.findall(re.escape(old) + r"#([\w-]+)", immutable))):
+            for slug in sorted(inbound[old] - {""}):
                 links.append(f"## {slug}\n\n[Read this section]({new}#{slug})")
             files[old] = "\n\n".join(links) + "\n"
+            report["rewrites"].append(f"{old}: keep a compatibility pointer to {new}")
 
 
-def _convert(original, day, report):
+def _convert(root, original, report):
     files = dict(original)
     usage = files.pop("USAGE.md")
     taste = files.pop("TASTE.md", "")
     files["FEATURES.md"] = _features(usage)
-    files["PROGRESS.md"] = _diary(files.get("PROGRESS.md", ""), day)
+    files["PROGRESS.md"] = _diary(files.get("PROGRESS.md", ""), _workspace_day(root))
     files["DESIGN.md"] = _design(files.get("DESIGN.md", ""), taste)
     for name in ("README.md", "CHANGELOG.md", "ANATOMY.md"):
         files[name] = _complete(name, files.get(name, ""))
@@ -343,7 +366,7 @@ def _convert(original, day, report):
     if "VISION.md" not in files:
         files["VISION.md"] = (TEMPLATES / "VISION.md").read_text(encoding="utf-8")
     _move_assets(files, report)
-    _rewrite(files, original, report)
+    _rewrite(root, files, original, report)
     return files
 
 
@@ -418,11 +441,11 @@ def migrate(path, apply=False):
         block("PROGRESS.md", "MIGRATE_CONFLICT", "Diary already exists.", "Reconcile both versions first.")
     if report["findings"]:
         return report
-    files = _convert(original, _workspace_day(root), report)
+    files = _convert(root, original, report)
     changes = {name: files[name] for name in sorted(files) if files[name] != original.get(name)}
     report["targets"] = list(changes)
     status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--ignored",
-                 "--untracked-files=all", "--", *changes)
+                 "--untracked-files=all", "--", *changes, "TASTE.md")
     if status is None:
         raise OSError("Cannot determine migration target status")
     for row in status.split("\0"):
