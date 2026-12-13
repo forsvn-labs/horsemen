@@ -207,7 +207,7 @@
       const manifest = blobs.get('.horsemen/product.json');
       if (!manifest) return { revision, projects:[] };
       if (manifest.size > MAX_FILE) throw new ProviderError('Product membership exceeds 512 KiB.', 413);
-      const blob = await this.api(`/repos/${name}/git/blobs/${manifest.sha}`);
+      const blob = await this.api(`/repos/${name}/contents/${manifest.path}?ref=${revision}`);
       let product;
       try { product = JSON.parse(decodeBlob(blob)); }
       catch { throw new ProviderError('Cannot read .horsemen/product.json.', 422); }
@@ -240,7 +240,7 @@
       const rec = { name, path, url: `https://github.com/${project.repo}/blob/${project.revision}/${quote(path, '/')}`, blob: file.sha };
       try {
         if (file.size == null || file.size > MAX_FILE) throw new ProviderError('Record exceeds the 512 KiB size limit.', 413);
-        if (blob === null) blob = await this.api(`/repos/${project.repo}/git/blobs/${file.sha}`);
+        if (blob === null) blob = await this.api(`/repos/${project.repo}/contents/${path}?ref=${project.revision}`);
         const text = decodeBlob(blob);
         Object.assign(rec, { content: text, sections: sections(text), connections: await connections(text, path, project.repo, project.revision) });
       } catch (error) {

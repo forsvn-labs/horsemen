@@ -9,7 +9,7 @@
     const p = project.product, w = p?.workspace;
     if (project.root || p?.version !== 3 || !validSlug(p.id) || !validSlug(w?.id) ||
         ![p.name, w.name, w.owner, p.color].every(s => typeof s === 'string' && s.trim()) ||
-        !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(w.owner) || !/^#[a-f0-9]{6}$/i.test(p.color)) return null;
+        w.owner.length > 39 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(w.owner) || !/^#[a-f0-9]{6}$/i.test(p.color)) return null;
     const owner = w.owner.toLowerCase();
     if (!(project.working_copy && project.local_only) && owner !== project.repo.split('/')[0].toLowerCase()) return null;
     return `${owner}/${w.id}`;

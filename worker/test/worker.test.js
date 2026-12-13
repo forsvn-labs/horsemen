@@ -170,9 +170,9 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   mockFetch(async () => json({ ok: true }, 200, { etag: 'W/"1"', 'x-ratelimit-remaining': '4999' }));
   const sha = 'a'.repeat(40);
   const allowed = ['/user', '/user/installations?per_page=100&page=2', '/user/installations/5/repositories?per_page=100&page=1',
-    '/repos/example/alpha/commits/feature%2Fx', `/repos/example/alpha/git/trees/${sha}?recursive=1`, `/repos/example/alpha/git/blobs/${sha}`,
-    `/repos/example/alpha/contents/docs/a%20b.md?ref=${sha}`, '/repos/example/alpha/pulls/7',
-    /* Records are blobs; images use the contents route. */
+    '/repos/example/alpha/commits/feature%2Fx', `/repos/example/alpha/git/trees/${sha}?recursive=1`, '/repos/example/alpha/pulls/7',
+    `/repos/example/alpha/contents/.horsemen/product.json?ref=${sha}`, `/repos/example/alpha/contents/VISION.md?ref=${sha}`,
+    `/repos/example/alpha/contents/docs/a%20b.png?ref=${sha}`,
     `/repos/example/alpha/contents/.horsemen/media/board-1a2b3c4d.png?ref=${sha}`, `/repos/example/alpha/contents/apps/web/.horsemen/media/route-map.svg?ref=${sha}`];
   for (const p of allowed) {
     const res = await call('/gh' + p, { headers }); assert.equal(res.status, 200, p);
@@ -183,7 +183,8 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   const before = calls.length;
   const denied = ['/user/repos', '/repos/example/alpha', '/repos/example/alpha/contents/../secrets', '/repos/example/alpha/contents/docs/%2E%2E%2Fsecrets',
     '/repos/../alpha/pulls/1', '/repos/example/alpha/pulls/0', '/repos/example/alpha/git/blobs/xyz', '/orgs/example/repos', '/repos/example/alpha/actions/secrets',
-    '/repos/example/alpha/contents/a%5Cb.md'];
+    `/repos/example/alpha/contents/a%5Cb.png?ref=${sha}`, `/repos/example/alpha/git/blobs/${sha}`,
+    `/repos/example/alpha/contents/docs/a%20b.md?ref=${sha}`, '/repos/example/alpha/contents/VISION.md?ref=main'];
   for (const p of denied) assert.equal((await call('/gh' + p, { headers })).status, 404, p);
   assert.equal(calls.length, before, 'denied paths never reach GitHub');
   await call('/gh/user?per_page=1&access_token=x', { headers });
@@ -362,7 +363,7 @@ function publicGitHub({ privateRepo = false } = {}) {
     if (u.pathname === '/repos/example/open') return json({ id: 7, full_name: 'example/open', private: false, visibility: 'public', default_branch: 'main' });
     if (u.pathname === '/repos/example/secret') return privateRepo ? json({ id: 8, full_name: 'example/secret', private: true }) : json({ message: 'Not Found' }, 404);
     if (u.pathname.startsWith('/repos/example/open/commits/')) return req.headers.get('if-none-match') === '"c1"' ? new Response(null, { status: 304, headers: { etag: '"c1"' } }) : json({ sha: 'a'.repeat(40) }, 200, { etag: '"c1"', 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' });
-    if (u.pathname.startsWith('/repos/example/open/git/blobs/')) return json({ encoding: 'base64', content: 'IyBIaQ==' });
+    if (u.pathname === '/repos/example/open/contents/VISION.md') return json({ encoding: 'base64', content: 'IyBIaQ==' });
     if (u.pathname === '/repos/example/open/commits') return json([]);
     return json({ message: 'Not Found' }, 404);
   });
@@ -394,12 +395,12 @@ test('private, missing, and unreadable repositories still ask for sign-in', asyn
 test('the public proxy reads only public repositories, without user credentials', async () => {
   publicGitHub({ privateRepo: true }); const e = env({ CACHE: memoryCache() });
   const h = { 'sec-fetch-site': 'same-origin' };
-  const ok = await call('/pub/repos/example/open/git/blobs/' + 'b'.repeat(40), { headers: h }, e);
+  const ok = await call('/pub/repos/example/open/contents/VISION.md?ref=' + 'b'.repeat(40), { headers: h }, e);
   assert.equal(ok.status, 200); assert.equal((await ok.json()).encoding, 'base64');
   assert.ok(calls.every(r => r.headers.get('authorization') === anonymous));
   assert.equal((await call('/pub/repos/example/open', { headers: h }, e)).status, 200);
   const before = calls.length;
-  for (const p of ['/pub/repos/example/secret/git/blobs/' + 'b'.repeat(40), '/pub/user', '/pub/user/installations', '/pub/repos/example/open/actions/secrets', '/pub/repos/example/open/contents/../x'])
+  for (const p of ['/pub/repos/example/secret/contents/VISION.md?ref=' + 'b'.repeat(40), '/pub/user', '/pub/user/installations', '/pub/repos/example/open/actions/secrets', '/pub/repos/example/open/contents/../x'])
     assert.equal((await call(p, { headers: h }, e)).status, 404, p);
   assert.ok(calls.slice(before).every(r => new URL(r.url).pathname === '/repos/example/secret'), 'denied routes never fetch content');
   assert.equal((await call('/pub/repos/example/open', { method: 'POST', headers: h }, e)).status, 405);
@@ -417,7 +418,7 @@ test('a signed-in visitor never sends a user token through the public proxy', as
 
 test('public reads recheck access and keep no copies at the edge, with 304 support', async () => {
   publicGitHub(); const cache = memoryCache(); const e = env({ CACHE: cache }); const h = { 'sec-fetch-site': 'same-origin' };
-  const blob = '/pub/repos/example/open/git/blobs/' + 'c'.repeat(40);
+  const blob = '/pub/repos/example/open/contents/VISION.md?ref=' + 'c'.repeat(40);
   await call(blob, { headers: h }, e); const n = calls.length;
   const again = await call(blob, { headers: h }, e);
   assert.equal(again.status, 200); assert.ok(calls.length > n, 'access is checked on each read');

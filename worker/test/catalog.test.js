@@ -36,7 +36,7 @@ test('pinned tree supplies product membership even for empty children; no foreig
     if (path.endsWith('/commits/main')) return { sha: head, commit: { tree: { sha: 'b'.repeat(40) } } };
     if (path.includes('/git/trees/')) return { tree: ['.horsemen/product.json', 'FEATURES.md', 'BINARY.md'].map((path, i) =>
       ({ path, mode: '100644', type: 'blob', size: 250, sha: String(i).repeat(40) })) };
-    if (path.endsWith('0'.repeat(40))) return { encoding: 'base64', content: Buffer.from(JSON.stringify(manifest('east'))).toString('base64') };
+    if (path.endsWith('/contents/.horsemen/product.json?ref=' + head)) return { encoding: 'base64', content: Buffer.from(JSON.stringify(manifest('east'))).toString('base64') };
     throw Error('Unexpected read');
   });
   const repo = { full_name: 'orchard/pear', id: 3, default_branch: 'main' };

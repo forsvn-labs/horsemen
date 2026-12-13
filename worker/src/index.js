@@ -131,8 +131,7 @@ const ROUTES = [
   [/^\/user\/installations\/[1-9][0-9]{0,12}\/repositories$/, ['per_page', 'page']],
   [new RegExp(`^/repos/${NAME}/${NAME}/commits/[^/]{1,255}$`), [], 'ref'],
   [new RegExp(`^/repos/${NAME}/${NAME}/git/trees/[0-9a-f]{40}(?:[0-9a-f]{24})?$`), ['recursive']],
-  [new RegExp(`^/repos/${NAME}/${NAME}/git/blobs/[0-9a-f]{40}(?:[0-9a-f]{24})?$`), []],
-  [new RegExp(`^/repos/${NAME}/${NAME}/contents/[^?#]{1,1024}$`), ['ref']],
+  [new RegExp(`^/repos/${NAME}/${NAME}/contents/[^?#]{1,1024}$`), ['ref'], 'file'],
   [new RegExp(`^/repos/${NAME}/${NAME}/pulls/[1-9][0-9]{0,8}$`), []],
   /* Catch-up: the commits of one branch head since or until a time, optionally for one path. */
   [new RegExp(`^/repos/${NAME}/${NAME}/commits$`), ['sha', 'since', 'until', 'path', 'per_page', 'page'], 'commits'],
@@ -145,7 +144,9 @@ const RECORD_PATH = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9_.-]+(?:\/[A-Za-z0-
 const COMMITS_QUERY = { sha: /^[0-9a-f]{40}$/, since: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/, until: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
   path: RECORD_PATH, per_page: PER_PAGE, page: /^(?:[1-9]|10)$/ };
 const commitsQueryValid = query => query.has('sha') && (query.has('since') || query.has('until'));
-const QUERY_RULES = { pulls: PULLS_QUERY, commits: COMMITS_QUERY };
+const QUERY_RULES = { pulls: PULLS_QUERY, commits: COMMITS_QUERY, file: {ref: /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/} };
+// A raw blob ID says nothing about the file it names. Require a pinned, readable path.
+const RECORD = /^(?:\.horsemen\/product\.json|(?:VISION|ANATOMY|BINARY|DESIGN|PROGRESS|FEATURES|README|CHANGELOG|DECISIONS)\.md)$/;
 const ERRORS = {
   401: [401, 'Your GitHub session ended. Sign in again.'],
   403: [403, 'GitHub denied access or reached a rate limit. Check access, then retry.'],
@@ -173,6 +174,11 @@ function allowedTarget(path, search, routes = ROUTES) {
   }
   if (route[2] === 'pulls' && (!query.has('state') || query.has('head'))) return null;
   if (route[2] === 'commits' && !commitsQueryValid(query)) return null;
+  if (route[2] === 'file') {
+    const file = decodeURIComponent(segments.slice(4).join('/'));
+    if (!query.has('ref') || file.startsWith('/') || file.includes('//') ||
+        !(RECORD.test(file) || /[^/]\.(?:png|jpe?g|gif|webp|svg)$/i.test(file))) return null;
+  }
   const qs = query.toString();
   return path + (qs ? '?' + qs : '');
 }
@@ -203,7 +209,8 @@ const RESERVED = new Set(['assets', 'auth', 'api', 'gh', 'pub', 'healthz', 'vend
 const SHARE_PATH = /^\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100}|~[a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 function shareRepo(path) {
   const m = path.match(SHARE_PATH);
-  if (!m || RESERVED.has(m[1].toLowerCase()) || m[2] === '.' || m[2] === '..') return null;
+  if (!m || m[1].endsWith('-') || m[1].includes('--') || RESERVED.has(m[1].toLowerCase()) ||
+      m[2] === '.' || m[2] === '..') return null;
   return `${m[1]}/${m[2]}`;
 }
 /* The page to return to after sign-in: the home page or a share link, never another site or app route. */
