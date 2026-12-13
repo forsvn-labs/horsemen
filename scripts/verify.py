@@ -20,13 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Slowest unittest modules first (longest-processing-time scheduling) so
 # critical-path suites start immediately on small CI runners.
 TEST_PRIORITY = (
-    "test_canvas_read.py",
-    "test_canvas_cli.py",
     "test_cli.py",
-    "test_agent_sessions.py",
+    "test_workspace.py",
+    "test_migrate_v3.py",
     "test_gui.py",
-    "test_mcp_server.py",
-    "test_gui_canvas.py",
     "test_distribution.py",
 )
 
@@ -189,17 +186,8 @@ def main():
             run_unittest_files(ROOT / "tests", run_one, workers=test_workers, on_complete=finalize)
 
         node_and_skill = (
-            lambda: run("hosted-tests", ["node", "--test", "tests/test_hosted_reader.cjs", "worker/test/worker.test.js"]),
-            # Canvas editing: the editor sign-in, the write route, the setup script, and the merge by element ID.
-            lambda: run("canvas-edit-tests", ["node", "--test", "worker/test/editor.test.js", "worker/test/setup.test.js", "tests/test_canvas_edit.cjs"]),
-            # Canvas files in the browser: the reader (with the shared cases of the Python reader), the drawing rules,
-            # and the players and tables of slice 2b.
-            lambda: run("canvas-file-tests", ["node", "--test", "tests/test_canvas_format.cjs", "tests/test_canvas_view.cjs",
-                                              "tests/test_canvas_embeds.cjs", "tests/test_canvas_table.cjs"]),
-            # Viewer rules: generated canvases, canvas interaction, previews, views, Markdown, themes, and media.
-            lambda: run("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
-                                              "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_catchup.cjs",
-                                              "tests/test_gui_markdown.cjs", "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"]),
+            lambda: run("hosted-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("worker/test/*.test.js"))]),
+            lambda: run("viewer-rule-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/test*.cjs"))]),
             # The skill's own checker on this repository's records.
             lambda: run("skill-check", ["sh", "horsemen/scripts/check.sh", "."]),
         )
@@ -218,6 +206,7 @@ def main():
         # Build the wheel from a clean copy of the package. No build debris enters source.
         shutil.copytree(ROOT / "horsemen_core", temp / "source/horsemen_core",
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(ROOT / "web", temp / "source/web")
         for name in ("pyproject.toml", "README.md", "LICENSE"):
             shutil.copy2(ROOT / name, temp / "source" / name)
         wheels = output / "wheels"
@@ -228,13 +217,8 @@ def main():
         python = temp / "venv/bin/python"
         cli = temp / "venv/bin/horsemen"
         run("wheel-install", [str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel)])
-        run_phases((
-            lambda: run("installed-cli", [sys.executable, "-B", str(ROOT / "tests/test_cli.py")],
-                        cwd=temp, extra={"HORSEMEN_CLI": str(cli)}),
-            # The wheel must hold the canvas format, the agent tools, and the MCP server.
-            lambda: run("installed-canvas-cli", [sys.executable, "-B", str(ROOT / "tests/test_canvas_cli.py")],
-                        cwd=temp, extra={"HORSEMEN_CLI": str(cli)}),
-        ), args.jobs)
+        run("installed-cli", [sys.executable, "-B", str(ROOT / "tests/test_cli.py")],
+            cwd=temp, extra={"HORSEMEN_CLI": str(cli)})
         installed_version = run("installed-version", [str(cli), "--version"], cwd=temp).strip()
         if installed_version != receipt["version"]:
             raise RuntimeError("CLI and skill versions differ")

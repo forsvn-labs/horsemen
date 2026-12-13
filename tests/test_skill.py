@@ -94,6 +94,10 @@ class SkillCheck(unittest.TestCase):
             self.assertIn("legacy   " + name, out)
         self.assertIn("horsemen migrate", out)
 
+    def test_migration_pointer_is_not_a_legacy_guide(self):
+        (self.root / "USAGE.md").write_text("<!-- horsemen: compatibility pointer -->\n# Moved\n")
+        self.check()
+
     def test_optional_decisions_use_v3_headings(self):
         path = self.root / "DECISIONS.md"
         path.write_text("# Decisions\n## 2024-05-01 — Choose paper\n")

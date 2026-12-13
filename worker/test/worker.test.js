@@ -162,7 +162,7 @@ test('API calls need the CSRF token, a same-origin request, and the right method
   assert.equal((await call('/auth/logout', { headers })).status, 405);
   const session = await (await call('/api/session', { headers })).json();
   assert.equal(session.login, 'operator'); assert.equal(session.install_url, 'https://github.test/apps/horsemen-test/installations/new');
-  assert.equal(session.poll_seconds, 60); assert.ok(session.expires_at > Date.now());
+  assert.ok(session.expires_at > Date.now());
 });
 
 test('the proxy forwards only allowlisted GitHub reads with the user token', async () => {
@@ -172,7 +172,7 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   const allowed = ['/user', '/user/installations?per_page=100&page=2', '/user/installations/5/repositories?per_page=100&page=1',
     '/repos/example/alpha/commits/feature%2Fx', `/repos/example/alpha/git/trees/${sha}?recursive=1`, `/repos/example/alpha/git/blobs/${sha}`,
     `/repos/example/alpha/contents/docs/a%20b.md?ref=${sha}`, '/repos/example/alpha/pulls/7',
-    /* Canvas files are blobs of the tree; the media that a canvas names use the contents route. */
+    /* Records are blobs; images use the contents route. */
     `/repos/example/alpha/contents/.horsemen/media/board-1a2b3c4d.png?ref=${sha}`, `/repos/example/alpha/contents/apps/web/.horsemen/media/route-map.svg?ref=${sha}`];
   for (const p of allowed) {
     const res = await call('/gh' + p, { headers }); assert.equal(res.status, 200, p);
@@ -290,14 +290,14 @@ test('a shared project path opens the app, or sign-in that returns to the same l
 });
 
 test('viewer mode disables write routes even with legacy credentials', async () => {
-  const e = env({GITHUB_APP_MODE:'viewer', EDITOR_CLIENT_ID:'old', EDITOR_CLIENT_SECRET:'old', EDITOR_APP_SLUG:'old'});
+  const e = env({GITHUB_APP_MODE:'single', EDITOR_CLIENT_ID:'old', EDITOR_CLIENT_SECRET:'old', EDITOR_APP_SLUG:'old'});
   const {cookie,csrf} = await signIn(e);
   const headers = {cookie, 'x-horsemen-session':csrf};
   for (const path of ['/auth/edit/login','/write/access','/write/target','/write/canvas']) {
     assert.equal((await call(path,{headers},e)).status,404,path);
   }
   const session = await (await call('/api/session',{headers},e)).json();
-  assert.equal(session.editor.available,false);
+  assert.equal(session.editor,undefined);
 });
 
 test('sign-in retains only v3 record links', async () => {
@@ -371,7 +371,7 @@ function publicGitHub({ privateRepo = false } = {}) {
 // dedicated public-read token when one is set, and no credentials otherwise. Never a user token.
 const anonymous = null, publicToken = 'Bearer github_pat_public_fictional';
 
-test('a signed-out visitor sees the canvas of a public repository without signing in', async () => {
+test('a signed-out visitor sees a public product without signing in', async () => {
   publicGitHub(); const e = env({ CACHE: memoryCache() });
   const res = await call('/example/open?record=progress', {}, e);
   const html = await res.text();
@@ -438,18 +438,14 @@ test('the sign-in page links to the open source project', async () => {
   assert.match(await (await call('/')).text(), /href="https:\/\/github.com\/forsvn-labs\/horsemen"/);
 });
 
-/* Click-to-load players (canvas slice 2b). Failure modes: a page without the frame list (players stay blank);
-   a wildcard, a scheme, or 'self' in frame-src; a host that is not a provider; another site can frame Horsemen;
-   one kind of response (app, public view, sign-in, static file, error) has another policy. */
-test('every response allows frames from the five player origins only, and no site can frame Horsemen', async () => {
-  const FRAMES = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.loom.com', 'https://www.figma.com', 'https://docs.google.com', 'https://drive.google.com'];
+test('every response disables frames and prevents embedding Horsemen', async () => {
   const directive = (csp, name) => (csp.split(';').map(p => p.trim()).find(p => p.startsWith(name + ' ')) || '').split(/\s+/).slice(1);
   const { headers } = await signIn();
   publicGitHub(); const pub = await call('/example/open?canvas=pilot', {}, env({ CACHE: memoryCache() }));
   const responses = { signIn: await call('/'), app: await call('/', { headers }), public: pub, script: await call('/app.js'), missing: await call('/unknown'), api: await call('/api/session', { headers }) };
   for (const [name, res] of Object.entries(responses)) {
     const csp = res.headers.get('content-security-policy');
-    assert.deepEqual(directive(csp, 'frame-src'), FRAMES, name);
+    assert.deepEqual(directive(csp, 'frame-src'), ["'none'"], name);
     assert.deepEqual(directive(csp, 'frame-ancestors'), ["'none'"], name);
     assert.equal(res.headers.get('x-frame-options'), 'DENY', name);
     assert.equal(res.headers.get('referrer-policy'), 'no-referrer', name + ': the page keeps no-referrer; only the YouTube frame sends the origin');

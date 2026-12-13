@@ -100,6 +100,7 @@ fi
 
 for file in USAGE.md TASTE.md BRAIN.md STRUCTURE.md TECHSTACK.md STATUS.md; do
   if [ -f "$file" ]; then
+    if [ "$(head -n 1 "$file")" = '<!-- horsemen: compatibility pointer -->' ]; then continue; fi
     echo "legacy   $file: run horsemen migrate"
     status=1
   fi

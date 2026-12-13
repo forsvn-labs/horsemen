@@ -2,8 +2,6 @@
 import base64
 import hashlib
 from pathlib import Path
-import re
-import subprocess
 from urllib.parse import quote
 
 from . import gui
@@ -17,44 +15,10 @@ def inside(root, path):
     return resolved if resolved.is_relative_to(root) else None
 
 
-class SessionReader(gui.GitHubReader):
-    def __init__(self, root, repo=None):
+class SessionReader:
+    def __init__(self, root, repo):
         self.root = Path(root).resolve(strict=True)
-        if repo is None:
-            remote = subprocess.run(['git', '-C', str(self.root), 'remote', 'get-url', 'origin'],
-                                    capture_output=True, text=True).stdout.strip()
-            match = re.fullmatch(r'(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+/[\w.-]+)', remote)
-            if not match:
-                raise ValueError('The project needs a github.com origin for source links.')
-            repo = match[1].removesuffix('.git')
         self.repo = repo
-        self.key = hashlib.sha256(str(self.root).encode()).hexdigest()[:24]
-
-    def profile(self):
-        return 'Working copy'
-
-    def changes(self, project, sha=None, since=None):
-        raise gui.ProviderError('Catch-up reads GitHub history. A working-copy preview has none; open the project from GitHub.', 422)
-
-    def repositories(self):
-        return [{'full_name': self.repo}]
-
-    def scan_repo(self, repo):
-        candidates = [self.root / n for n in gui.FILES.values()]
-        folder = inside(self.root, self.root / gui.CANVAS_DIR)
-        if folder and folder.is_dir():
-            candidates.extend(folder.glob('*.canvas'))
-        entries = []
-        for path in candidates:
-            real = inside(self.root, path)
-            if real and real.is_file():
-                entries.append(dict(path=path.relative_to(self.root).as_posix(), type='blob', mode='100644'))
-        roots = gui.discover_roots(entries)
-        if '' not in roots:
-            raise gui.ProviderError('Open the folder that contains the Horsemen records.', 422)
-        return [dict(id=self.key, repo=self.repo, root='', name=self.root.name, branch='HEAD',
-                     revision='HEAD', working_copy=True, files=roots[''], canvases=gui.discover_canvases(entries, roots)[''],
-                     private=True, archived=False, missing=[k for k in gui.CORE if k not in roots['']], scanned_at=gui.now())]
 
     def _bytes(self, path, limit):
         real = inside(self.root, self.root / path)
@@ -69,30 +33,23 @@ class SessionReader(gui.GitHubReader):
             raise gui.ProviderError('The file exceeds the preview size limit.', 413)
         return data
 
-    def _text(self, path, name, drawing=False):
+    def _text(self, path, name):
         rec = dict(name=name, path=path, url=f'https://github.com/{self.repo}/blob/HEAD/{quote(path)}')
         try:
             data = self._bytes(path, gui.MAX_FILE)
             text = data.decode('utf-8-sig')
-            links = gui.canvas_links(text, path, '', self.repo, 'HEAD') if drawing else gui.connections(text, path, self.repo, 'HEAD')
+            links = gui.connections(text, path, self.repo, 'HEAD')
             rec.update(content=text, connections=links, blob=hashlib.sha256(data).hexdigest())
-            if not drawing:
-                rec['sections'] = dict(gui.sections(text))
+            rec['sections'] = dict(gui.sections(text))
         except (gui.ProviderError, UnicodeError) as error:
             rec['error'] = str(error)
         return rec
-
-    def load_canvas(self, project, name):
-        return self._text(project['canvases'][name]['path'], name, True)
 
     def load_record(self, project, key, default):
         file = project['files'].get(key)
         if not file:
             return dict(name=default, error='Record is missing from this project root.')
         return self._text(file['path'], Path(file['path']).name)
-
-    def load_document(self, project, link):
-        return self._text(link['path'], Path(link['path']).name)
 
     def _blob(self, path):
         data = self._bytes(path, gui.MAX_IMAGE)
@@ -101,12 +58,6 @@ class SessionReader(gui.GitHubReader):
     def load_image(self, project, link):
         kind, data = gui.decode_image(self._blob(link['path']), link['path'])
         return dict(type=kind, bytes=data, size=len(data))
-
-    def load_table(self, project, link):
-        return gui.decode_table(self._blob(link['path']), link['path'])
-
-    def pull_request(self, project, number):
-        raise gui.ProviderError('Open this pull request on GitHub to see its details.', 422)
 
 
 class WorkspaceReader:
@@ -140,7 +91,7 @@ class WorkspaceReader:
         child, master = repo.get('child'), repo['master']
         root = self.root / child['path'] if child else self.root
         project = dict(repo=repo['full_name'], root='', revision='HEAD', working_copy=True,
-                       local_only=not child or not child['github'], private=True, canvases={},
+                       local_only=not child or not child['github'], private=True,
                        id=hashlib.sha256(str(root).encode()).hexdigest()[:24], files={})
         if child:
             try:
@@ -178,7 +129,7 @@ class WorkspaceReader:
         records = {key: file if project.get('legacy') or key == 'usage'
                    else reader.load_record(project, key, file['path'])
                    for key, file in project['files'].items()}
-        return dict(project=gui.public(project), records=records, canvases={}, loaded_at=gui.now())
+        return dict(project=gui.public(project), records=records, loaded_at=gui.now())
 
     def load_image(self, project, link):
         if project.get('shared'):

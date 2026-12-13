@@ -45,8 +45,7 @@ real GitHub credentials.
 ## Deploy
 
 For a separate instance, set the Worker name and domain in
-[wrangler.jsonc](wrangler.jsonc). Keep `GITHUB_APP_MODE=viewer` to disable
-editor and write routes. Register a GitHub App with read-only Contents,
+[wrangler.jsonc](wrangler.jsonc). Register a GitHub App with read-only Contents,
 Metadata and Pull requests, user authorization and callback
 `https://your.domain/auth/callback`.
 
