@@ -285,8 +285,8 @@ def _move_assets(files, report):
 
 def _references(root, files):
     """Find incoming links in guides we do not own, including the owner's VISION."""
-    paths = git(root, "grep", "-Ilz", "--untracked", "-E", r"(USAGE|TASTE)\.md",
-                "--", "*.md", ok_codes=(0, 1))
+    paths = git(root, "grep", "-Ilz", "--untracked", "-E", r"(USAGE|TASTE)\.md|%[[:xdigit:]]{2}",
+                "--", ":(icase)*.md", ":(icase)*.markdown", ok_codes=(0, 1))
     if paths is None:
         raise OSError("Cannot check incoming links")
     inbound = defaultdict(set)
@@ -297,8 +297,13 @@ def _references(root, files):
         if path.is_symlink() or not path.resolve().is_relative_to(root):
             continue
         text = visible(path.read_text(encoding="utf-8", errors="replace"))
-        for _, _, target in LINK.findall(text):
-            filename, _, slug = unquote(target).partition("#")
+        targets = [target for _, _, target in LINK.findall(text)]
+        targets.extend(re.findall(r"(?m)^ {0,3}\[[^]\n]+\]:\s*<?([^\s>]+)", text))
+        for target in targets:
+            filename, _, slug = target.partition("#")
+            filename, slug = unquote(filename.partition("?")[0]), unquote(slug)
+            if ":" in filename or "\0" in filename or filename.startswith("/"):
+                continue
             for old in RENAMES:
                 if filename.endswith(old) and (path.parent / filename).resolve() == root / old:
                     inbound[old].add(slug)
@@ -314,6 +319,8 @@ def _rewrite(root, files, original, report):
             continue
 
         def replace(match):
+            if match[1] is None:  # Never rename text in an external proof URL.
+                return match[0]
             old, fragment = match.groups()
             dest = RENAMES.get(old, old)
             if old == "PROGRESS.md":
@@ -327,7 +334,8 @@ def _rewrite(root, files, original, report):
             report["rewrites"].append(f"{name}: {match[0]} → {dest}")
             return dest
 
-        content = re.sub(r"(?:(?<![\w/-])|(?<=\(\./))(USAGE\.md|TASTE\.md|PROGRESS\.md)\b(#[\w-]+)?",
+        content = re.sub(r"""(?i:https?)://[^\s<>"'`)]+|"""
+                         r"(?:(?<![\w/-])|(?<=\(\./))(USAGE\.md|TASTE\.md|PROGRESS\.md)\b(#[\w-]+)?",
                          replace, content)
         if name.endswith(".canvas") and latest:
             def subpath(match):
