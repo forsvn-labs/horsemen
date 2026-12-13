@@ -1,108 +1,215 @@
-"""Check the four records, read one record, inspect a project, or read and edit canvases."""
+"""Run Horsemen from a plain master folder containing child Git repositories."""
 import argparse
 import json
-import sys
 from pathlib import Path
-from . import __version__, records
-from .git_read import git_read
+import sys
 
-NAMES = {'vision': 'VISION.md', 'usage': 'USAGE.md', 'progress': 'PROGRESS.md', 'anatomy': 'ANATOMY.md'}
-
-
-def report_for(path):
-    root, top = records.find_root(path)
-    root = root or path
-    report = records.check(root, top)
-    since = records.commits_since(root) if top else None
-    report['info']['commits_since_progress'] = since[0] if since else None
-    return root, top, report
+from . import __version__, anatomy_scan, binary, migrate_v3, records_v3, workspace
+from .v3util import git_top
 
 
-def inspect_local(root, top):
-    git = {'available': top is not None, 'scope': 'local checkout only'}
-    if top:
-        for key, args in (
-            ('head', ('rev-parse', 'HEAD')),
-            ('branch', ('symbolic-ref', '--quiet', '--short', 'HEAD')),
-            ('status_porcelain', ('status', '--porcelain=v1', '--untracked-files=normal')),
-            ('worktrees_porcelain', ('worktree', 'list', '--porcelain')),
-        ):
-            value = records.git(root, *args)
-            git[key] = value.rstrip('\n') if value is not None else None
-        git['limits'] = 'Null fields are unavailable or not applicable. Detached HEAD has no branch name. Other worktrees are listed, not inspected.'
-    text = records.read(root / 'PROGRESS.md')
-    return {'git': git, 'snapshot': records.progress_top(text).strip() if text else None,
-            'remote': {'status': 'not_checked', 'detail': 'No remote refs, PRs, CI or deployments were queried.'}}
+def _workspace_flags(parser, *, top=False):
+    for field in ("id", "name", "owner", "timezone", "vision"):
+        parser.add_argument("--" + field, help=f"First-run workspace {field}",
+                            default=None if top else argparse.SUPPRESS)
+    parser.add_argument("--dry-run", action="store_true", default=False if top else argparse.SUPPRESS)
 
 
-def read_record(root, command):
-    name = NAMES[command]
-    report = records.check(root)
-    report['errors'] = [item for item in report['errors'] if item['file'] == name]
-    report['warnings'] = [item for item in report['warnings'] if item['file'] == name]
-    return {'schema_version': 2, 'command': command, 'document': name, 'content': records.read(root / name),
-            'status': 'failed' if report['errors'] else 'ok', 'report': report}
+def _parser():
+    parser = argparse.ArgumentParser(prog="horsemen", description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    _workspace_flags(parser, top=True)
+    sub = parser.add_subparsers(dest="command")
+    init = sub.add_parser("init", help="Set up the master or fill missing child records")
+    scope = init.add_mutually_exclusive_group(required=True)
+    for name in ("workspace", "product"):
+        scope.add_argument("--" + name, metavar="PATH", nargs="?", const=".")
+    _workspace_flags(init)
+    add = sub.add_parser("add", help="Add or reconcile one child checkout")
+    add.add_argument("child")
+    add.add_argument("--id")
+    add.add_argument("--color")
+    add.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
+    for name, help_text in (
+        ("update", "Refresh a workspace or review evidence gaps in one child"),
+        ("rollup", "Rebuild the handoff for indexed children"),
+        ("check", "Check records and workspace coverage without writing"),
+        ("migrate", "Preview a v2 conversion, or publish it with --apply"),
+        ("serve", "Open the read-only local workspace server"),
+    ):
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("path", nargs="?", default=".")
+        if name in ("check", "migrate"):
+            cmd.add_argument("--all", action="store_true", help="Include indexed children")
+            cmd.add_argument("--json", action="store_true")
+        if name == "update":
+            _workspace_flags(cmd)
+            cmd.add_argument("--verify-assets", action="store_true", dest="online")
+        elif name == "serve":
+            cmd.add_argument("--port", type=int, default=8787, choices=range(65536), metavar="PORT")
+        elif name == "check":
+            cmd.add_argument("--online", action="store_true")
+        else:
+            cmd.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
+            if name == "migrate":
+                cmd.add_argument("--apply", action="store_true")
+    return parser
+
+
+def _report(findings, as_json=False):
+    findings.sort(key=lambda f: (f["repo"], f["path"], f["line"], f["code"]))
+    if as_json:
+        print(json.dumps(findings, ensure_ascii=False))
+    else:
+        for f in findings:
+            print(f"{f['repo']}/{f['path']}:{f['line']} {f['severity']} {f['code']}: {f['message']}")
+            print(f["fix"])
+    return int(any(f["severity"] == "error" for f in findings))
+
+
+def _changes(names, preview):
+    if not names:
+        print("No changes.")
+    for name in names:
+        print("Would change:" if preview else "Changed:", name)
+
+
+def _refresh(root, args):
+    if args.command == "add":
+        result = workspace.add_product(root, args.child, args.id, args.color, args.dry_run)
+    elif args.command == "rollup":
+        result = workspace.rollup(root, args.dry_run)
+    else:
+        options = {k: getattr(args, k) for k in ("id", "name", "owner", "timezone", "vision")}
+        if not (root / workspace.INDEX).exists():
+            for field, label in (("id", "Workspace ID"), ("name", "Workspace name"),
+                                 ("owner", "GitHub owner"), ("vision", "Workspace vision")):
+                if field == "vision" and (root / "VISION.md").exists():
+                    continue
+                if options[field] is None:
+                    try:
+                        options[field] = input(label + ": ").strip()
+                    except EOFError:
+                        raise ValueError(f"Supply --{field} on the first run.") from None
+                if not options[field].strip() or len(options[field].splitlines()) != 1:
+                    raise ValueError(f"Supply one nonempty line for --{field}.")
+        result = workspace.init_workspace(root, dry_run=args.dry_run, **options)
+    _changes(result["changes"], args.dry_run)
+    if result["url"]:
+        print(result["url"])
+    if args.dry_run and result["rollup"]:
+        print(result["rollup"])
+    return _report(result["findings"])
+
+
+def _check(root, shared, online):
+    findings = records_v3.check_product(root, shared=shared)
+    if any(f["code"] == "LEGACY_RECORDS" for f in findings):
+        return findings
+    if not shared:
+        findings.extend(anatomy_scan.check_anatomy(root))
+    findings.extend(binary.check_binary(root))
+    if online:
+        findings.extend(binary.verify_assets(root))
+    return findings
+
+
+def _batch(root, master, args):
+    if args.all and not master:
+        raise ValueError("Use --all in the master folder.")
+    converting = args.command == "migrate"
+    if converting and master and not args.all:
+        raise ValueError("Select a child path or use migrate --all in the master folder.")
+    findings, reports = [], []
+    targets = [root]
+    if master:
+        result = workspace.inspect_workspace(root)
+        findings.extend(result["findings"])
+        targets = [root / p for p in result.get("verified", [])] if args.all else []
+        if not converting:
+            findings.extend(_check(root, True, args.online))
+    for target in targets:
+        try:
+            if converting:
+                report = migrate_v3.migrate(target, apply=args.apply and not args.dry_run)
+                findings.extend(report["findings"])
+                reports.append(report)
+            else:
+                findings.extend(_check(target, False, args.online))
+        except (OSError, ValueError) as exc:
+            if not master:
+                raise
+            findings.append(records_v3.finding(target, ".", 1, "CHILD_UNREADABLE", str(exc),
+                                               "Check file access and encoding. Retry this child."))
+    if converting and args.json:
+        print(json.dumps({"products": reports, "findings": findings}, ensure_ascii=False))
+        return int(any(f["severity"] == "error" for f in findings))
+    for report in reports:
+        print(f"{report['repo']} @ {report['source_commit'] or 'no commit'}")
+        _changes(report["targets"], not report["applied"])
+        for key in ("rewrites", "gaps"):
+            for detail in report[key]:
+                print(f"{key}: {detail}")
+    return _report(findings, args.json)
+
+
+def _serve(root, port):
+    from .gui import ScanState, make_server
+    from .session_reader import WorkspaceReader
+
+    if not (root / workspace.INDEX).is_file():
+        raise ValueError("Run horsemen in the master folder first.")
+    assets = Path(__file__).with_name("web")
+    if not assets.is_dir():
+        assets = assets.parent.parent / "web"
+    with make_server(port, ScanState(WorkspaceReader(root)), assets) as server:
+        print(f"Horsemen local workspace: http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+def _run(args):
+    path = (args.workspace or args.product) if args.command == "init" else getattr(args, "path", ".")
+    root = Path(path).expanduser().resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Choose an existing directory.")
+    top = git_top(root)
+    master = (root / workspace.INDEX).exists() or not (top or (root / ".git").exists()
+                                                       or (root / workspace.PRODUCT).exists())
+    if args.command == "serve":
+        return _serve(root, args.port)
+    if args.command in ("check", "migrate"):
+        return _batch(root, master, args)
+    if args.command == "init" and args.product:
+        if master or root != top:
+            raise ValueError("Choose a child Git repository root.")
+        if workspace.handoff(root)["state"] == "legacy":
+            raise ValueError("Preview horsemen migrate before creating records.")
+        _changes(records_v3.init_product(root, args.dry_run), args.dry_run)
+        print("Ask the owner for the mission and evidence. Replace the template prompts.")
+        return 0
+    if master and not top:
+        status = _refresh(root, args)
+        if args.command == "update" and args.online:
+            return max(status, _report(binary.verify_assets(root)))
+        return status
+    if args.command == "update":
+        return _report(_check(root, False, args.online))
+    if args.command is None and not master and (not top or root == top):
+        info = workspace.handoff(root)
+        for key, value in info.items():
+            print(f"{key}: " + (" ".join(f"[{n}]({n})" for n in value) if key == "records" else value))
+        return 0
+    raise ValueError("Choose a plain master folder outside any Git repository.")
 
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] == 'help':
-        argv = ['--help', *argv[1:]]
-    if argv and argv[0] in ('show', 'canvas', 'mcp'):
-        # Agent tools: short plain-text reads, canvas edits, and the local MCP server.
-        from . import agent_tools, mcp
-        records.git = git_read  # This CLI process only.
-        return {'show': agent_tools.cli_show, 'canvas': agent_tools.cli_canvas, 'mcp': mcp.cli}[argv[0]](argv[1:])
-    parser = argparse.ArgumentParser(prog='horsemen', description='Check the four project records, read one, inspect a project, or read and edit canvases.')
-    parser.add_argument('--version', action='version', version=__version__)
-    sub = parser.add_subparsers(dest='command', required=True)
-    for name, filename in NAMES.items():
-        cmd = sub.add_parser(name, help=f'Read {filename} and its findings')
-        cmd.add_argument('--path', default='.', help='Project directory (default: current project)')
-        cmd.add_argument('--json', action='store_true')
-    for name, help_text in (('check', 'Check the four records: presence, word budgets, links, paths, dates, canvases'),
-                            ('inspect', 'Check, plus local Git state and the top of PROGRESS; no remote queries')):
-        command = sub.add_parser(name, help=help_text)
-        command.add_argument('path', nargs='?', default='.')
-        command.add_argument('--json', action='store_true')
-    sub.add_parser('show', help='Print the workspace index, a record section, or a canvas outline as short text')
-    sub.add_parser('canvas', help='Change one canvas file in .horsemen/canvas; does not commit')
-    sub.add_parser('mcp', help='Run the local MCP server, or register it: mcp install, mcp status')
-    args = parser.parse_args(argv)
-    records.git = git_read  # This CLI process only.
+    args = _parser().parse_args(argv)
     try:
-        path = Path(args.path).expanduser().resolve()
-        if not path.is_dir():
-            raise ValueError('Target must be an existing directory.')
-        if args.command in NAMES:
-            root = records.find_root(path)[0] or path
-            result = read_record(root, args.command)
-            if args.json:
-                print(json.dumps(result, ensure_ascii=False))
-            else:
-                print(f"{result['document']}: {result['status']}")
-                print(result['content'] or 'Document missing.')
-                for level in ('errors', 'warnings'):
-                    for item in result['report'][level]:
-                        print(f"{level}: {item['message']}")
-            return 1 if result['report']['errors'] else 0
-        root, top, report = report_for(path)
-        result = {'schema_version': 2, 'command': args.command,
-                  'status': 'failed' if report['errors'] else 'ok', 'report': report}
-        if args.command == 'inspect':
-            result.update(inspect_local(root, top))
-        if args.json:
-            print(json.dumps(result, ensure_ascii=False))
-        else:
-            records.print_report(report)
-            if args.command == 'inspect':
-                print('\nLocal Git:', json.dumps(result['git'], ensure_ascii=False))
-                print('\nTop of PROGRESS:\n' + (result['snapshot'] or 'Unavailable'))
-                print('\nRemote services: not checked.')
-        return 1 if report['errors'] else 0
+        return _run(args)
     except (OSError, ValueError) as error:
-        if getattr(args, 'json', False):
-            print(json.dumps({'schema_version': 2, 'command': args.command, 'status': 'error', 'error': str(error)}))
-        else:
-            print(f'Cannot {args.command}: {error}', file=sys.stderr)
+        print(f"horsemen: {error}", file=sys.stderr)
         return 2

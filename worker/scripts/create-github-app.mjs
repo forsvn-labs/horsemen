@@ -4,8 +4,6 @@
 
    Viewer (required, read-only):
    bun scripts/create-github-app.mjs --origin https://horsemen.example.com [--org my-org] [--name "Horsemen Viewer"] [--session-key]
-   Editor (optional, for canvas editing; Contents: Read and write):
-   bun scripts/create-github-app.mjs --editor --origin https://horsemen.example.com [--org my-org] [--name "Horsemen Editor"]
 
    It opens a local page. Select "Create GitHub App" on GitHub; the script
    receives the app settings and runs `wrangler secret put` for each one.
@@ -15,7 +13,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-/* The two apps. The editor app has its own secrets, so the viewer app never gets write access. */
 export const APPS = {
   viewer: {
     name: 'Horsemen Viewer', callback: '/auth/callback', title: 'Create the Horsemen GitHub App',
@@ -23,18 +20,8 @@ export const APPS = {
     permissions: { contents: 'read', metadata: 'read', pull_requests: 'read' },
     secrets: { client_id: 'GITHUB_CLIENT_ID', client_secret: 'GITHUB_CLIENT_SECRET', slug: 'GITHUB_APP_SLUG' },
   },
-  editor: {
-    name: 'Horsemen Editor', callback: '/auth/edit/callback', title: 'Create the Horsemen Editor app',
-    description: 'Optional editor for Horsemen canvases. Each save is one commit by you to .horsemen/canvas on the default branch. Stores none of your project data.',
-    permissions: { contents: 'write', metadata: 'read' },
-    secrets: { client_id: 'EDITOR_CLIENT_ID', client_secret: 'EDITOR_CLIENT_SECRET', slug: 'EDITOR_APP_SLUG' },
-  },
 };
-APPS.single = {
-  ...APPS.viewer, name: 'Horsemen', description: 'View project records and save canvas edits on selected repositories.',
-  permissions: { ...APPS.viewer.permissions, contents: 'write' },
-};
-export function manifest({ kind = 'single', name, origin, port, dev }) {
+export function manifest({ kind = 'viewer', name, origin, port, dev }) {
   const app = APPS[kind];
   return {
     name: name || app.name, url: origin, description: app.description,
@@ -48,13 +35,13 @@ export function manifest({ kind = 'single', name, origin, port, dev }) {
 
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).reduce((out, arg, i, all) => (arg.startsWith('--') ? [...out, [arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : 'true']] : out), []));
-  const kind = args.editor === 'true' ? 'editor' : args['viewer-only'] === 'true' ? 'viewer' : 'single', spec = APPS[kind];
+  if (args.editor || args.single) { console.error('Only read-only viewer setup is supported.'); process.exit(2); }
+  const spec = APPS.viewer;
   const origin = (args.origin || '').replace(/\/$/, '');
   if (!/^https:\/\/[a-z0-9.-]+$/.test(origin)) { console.error('Use --origin https://your.domain'); process.exit(2); }
-  if (kind === 'editor' && args['session-key'] === 'true') { console.error('--session-key belongs to the viewer app. The editor app uses the same session key.'); process.exit(2); }
   const port = Number(args.port || 8799);
   const state = randomBytes(16).toString('hex');
-  const app = manifest({ kind, name: args.name, origin, port, dev: args['no-dev'] !== 'true' });
+  const app = manifest({ name: args.name, origin, port, dev: args['no-dev'] !== 'true' });
   if (args['print-manifest'] === 'true') { console.log(JSON.stringify(app, null, 2)); return; }
   const target = args.org ? `https://github.com/organizations/${encodeURIComponent(args.org)}/settings/apps/new` : 'https://github.com/settings/apps/new';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -68,10 +55,9 @@ function main() {
     const url = new URL(req.url, `http://127.0.0.1:${port}`);
     const send = (status, html) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(html); };
     if (url.pathname === '/') {
-      const note = kind === 'editor' ? '<p>This app asks for <b>Contents: Read and write</b>. Horsemen uses it only to save canvas files. People add it only if they want to edit.</p>' : '';
       return send(200, `<!doctype html><meta charset="utf-8"><title>${esc(spec.title)}</title>
 <body style="font:16px system-ui;max-width:560px;margin:60px auto;padding:0 16px">
-<h1>${esc(spec.title)}</h1>${note}<p>GitHub opens with the settings filled in. You can change the name. Then select <b>Create GitHub App</b>.</p>
+<h1>${esc(spec.title)}</h1><p>GitHub opens with the settings filled in. You can change the name. Then select <b>Create GitHub App</b>.</p>
 <form method="post" action="${esc(target)}?state=${state}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(app))}"><button style="font:inherit;padding:10px 16px">Continue to GitHub</button></form></body>`);
     }
     if (url.pathname === '/created') {
@@ -81,7 +67,7 @@ function main() {
         if (!r.ok) throw new Error('GitHub did not convert the manifest (' + r.status + ')');
         const data = await r.json();
         for (const [field, secret] of Object.entries(spec.secrets)) putSecret(secret, data[field]);
-        if (kind === 'viewer' && args['session-key'] === 'true') putSecret('SESSION_KEY', randomBytes(32).toString('base64'));
+        if (args['session-key'] === 'true') putSecret('SESSION_KEY', randomBytes(32).toString('base64'));
         // The private key and webhook secret are not needed for user access; they are discarded.
         const install = `${data.html_url}/installations/new`;
         console.log(`Created GitHub App "${data.name}" (${data.slug}). Secrets saved to the Worker: ${Object.values(spec.secrets).join(', ')}.\nInstall it: ${install}`);

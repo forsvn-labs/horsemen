@@ -1,4 +1,7 @@
-Fonts in this folder: Beacon, Brioche, Cleft, Diode, Folio, Gravure, Halden,
+05 Bauhaus uses Outfit, Latin variable weights 100 to 900.
+Source: @fontsource-variable/outfit 5.2.8. See Outfit-OFL.txt.
+
+Earlier fonts: Beacon, Brioche, Cleft, Diode, Folio, Gravure, Halden,
 Mallow, Opaline, Signal, Tessera, Vellum (variable, weights 100 to 900, Latin subset).
 Each theme loads only its own fonts:
   Engraved: Cleft, Gravure, Halden, Vellum, Signal.

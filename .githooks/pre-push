@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fast pre-push check (<9s): record budgets, all Node tests, and fast Python unit tests in parallel.
+# Check records, Worker, viewer and Python tests in parallel.
 # Enable locally with: git config core.hooksPath .githooks
 set -eu
 
@@ -18,7 +18,6 @@ import sys
 import time
 
 ROOT = Path.cwd()
-SLOW = {"test_cli.py", "test_canvas_cli.py", "test_agent_sessions.py", "test_canvas_read.py", "test_mcp_server.py"}
 # Git exports GIT_DIR and other GIT_* variables to hooks. From a worktree, GIT_DIR
 # is absolute, so tests that run git in temporary folders would read this repository.
 env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -31,20 +30,12 @@ tasks = [
 ]
 
 if shutil.which("node"):
-    tasks.extend([
-        ("hosted-tests", ["node", "--test", "tests/test_hosted_reader.cjs", "worker/test/worker.test.js"]),
-        ("canvas-edit-tests", ["node", "--test", "worker/test/editor.test.js", "worker/test/setup.test.js", "tests/test_canvas_edit.cjs"]),
-        ("canvas-file-tests", ["node", "--test", "tests/test_canvas_format.cjs", "tests/test_canvas_view.cjs",
-                               "tests/test_canvas_embeds.cjs", "tests/test_canvas_table.cjs"]),
-        ("viewer-rule-tests", ["node", "--test", "tests/test_canvas_sections.cjs", "tests/test_canvas_state.cjs",
-                               "tests/test_gui_previews.cjs", "tests/test_gui_views.cjs", "tests/test_catchup.cjs",
-                               "tests/test_gui_markdown.cjs", "tests/test_gui_themes.cjs", "tests/test_gui_media.cjs"]),
-    ])
+    for pattern in ("worker/test/*.test.js", "tests/test*.cjs"):
+        tasks.append((pattern, ["node", "--test", *sorted(ROOT.glob(pattern))]))
 else:
     print("pre-push: node not found on PATH; skipping Node tests", file=sys.stderr)
 
-full = os.environ.get("HORSEMEN_PRE_PUSH_FULL") == "1"
-py_files = sorted(p.name for p in (ROOT / "tests").glob("test*.py") if p.is_file() and (full or p.name not in SLOW))
+py_files = sorted(p.name for p in (ROOT / "tests").glob("test*.py") if p.is_file())
 for filename in py_files:
     tasks.append((filename, [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-p", filename]))
 

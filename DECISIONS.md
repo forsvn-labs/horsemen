@@ -1,18 +1,75 @@
 # Decisions
 
-Newest first. One line for each decision that a future reader would ask about.
+Newest first. The [workspace direction](docs/v3/spec.md#direction) replaces the v2 product and canvas decisions.
 
-- 2026-12-07 · DESIGN.md includes taste and rationale · Why: operators can find production rules and the owner’s reasons in one record · By: the owner · Discussion: [PR #75](https://github.com/forsvn-labs/horsemen/pull/75), [design template](horsemen/references/design.md)
-- 2026-12-05 · The catch-up home is the record map with a change overlay (Option C), one project per view ·
-  Why: the map shows space and the overlay adds time · By: the owner ·
-  Discussion: [catch-up proposal](docs/product/catch-up.md), [PR #67](https://github.com/forsvn-labs/horsemen/pull/67) · Shipped: [Home overlay](web/catchup-view.js), [PR #68](https://github.com/forsvn-labs/horsemen/pull/68)
-- 2026-12-05 · DECISIONS.md is an optional fifth record; changes are derived, not logged ·
-  Why: agents do not keep logs short · By: the owner ·
-  Discussion: [catch-up proposal](docs/product/catch-up.md)
-- 2026-12-04 · Design originals live in Doop; the repository keeps DESIGN.md and TASTE.md (file split superseded on 2026-12-07) ·
-  Why: one home for designs · By: the owner ·
-  Discussion: [PR #66](https://github.com/forsvn-labs/horsemen/pull/66), [design records](horsemen/references/design.md)
-- 2026-12-02 · Four lean records, no BRAIN and no hooks (v2) · Why: long logs cost every reader ·
-  By: the owner · Discussion: [PR #64](https://github.com/forsvn-labs/horsemen/pull/64)
-- 2026-11-19 · A phone opens in List view; the canvas stays one tap away ·
-  Why: Fit drew card text 4px high · By: the owner · Discussion: [design audit](docs/product/design-audit.md)
+## 2026-12-13 — Horsemen runs the master workspace and is applied to it; the per-repo concept, v2 rendering and the canvas workspace are retired
+
+- **Status:** decided
+- **Why:** the owner orchestrates almost all work from the master folder
+- **By:** the owner
+- **Discussion:** [v3 spec](docs/v3/spec.md#direction)
+- **Affects:** [CLI](horsemen_core/cli.py), [agent workflow](horsemen/SKILL.md), [viewer](web/viewer.js)
+
+## 2026-12-13 — Horsemen v3 uses the Bauhaus design (05) for the viewer and brand
+
+- **Status:** decided
+- **Why:** the owner chose it from ten Doop directions; Swiss and Heraldry were runners-up
+- **By:** the owner
+- **Discussion:** [Doop canvas](BINARY.md#05-bauhaus), [design exports](design/v3/05-bauhaus/)
+- **Affects:** [Design](DESIGN.md), [viewer styles](web/catalog.css)
+
+## 2026-12-13 — Master projects stay plain folders; each child repo declares its workspace in `.horsemen/product.json`
+
+- **Status:** decided
+- **Why:** Horsemen is a framework and never owns a master project
+- **By:** the owner
+- **Discussion:** [v3 spec](docs/v3/spec.md#master-workspace)
+- **Affects:** [Local discovery](horsemen_core/workspace.py), [hosted discovery](web/hosted-reader.js)
+
+## 2026-12-07 — DESIGN.md includes taste and rationale
+
+- **Status:** decided
+- **Why:** operators can find production rules and the owner’s reasons in one record
+- **By:** the owner
+- **Discussion:** [PR #75](https://github.com/forsvn-labs/horsemen/pull/75), [design template](horsemen/references/design.md)
+- **Affects:** [Taste and rationale](DESIGN.md#taste-and-rationale)
+
+## 2026-12-05 — The catch-up home is the record map with a change overlay (Option C), one project per view
+
+- **Status:** decided
+- **Why:** the map shows space and the overlay adds time
+- **By:** the owner
+- **Discussion:** [catch-up proposal](docs/product/catch-up.md), [PR #67](https://github.com/forsvn-labs/horsemen/pull/67)
+- **Affects:** [Earlier Home overlay](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/catchup-view.js), [PR #68](https://github.com/forsvn-labs/horsemen/pull/68)
+
+## 2026-12-05 — DECISIONS.md is an optional fifth record; changes are derived, not logged
+
+- **Status:** decided
+- **Why:** agents do not keep logs short
+- **By:** the owner
+- **Discussion:** [catch-up proposal](docs/product/catch-up.md)
+- **Affects:** [Decision template](horsemen_core/templates_v3/DECISIONS.md)
+
+## 2026-12-04 — Design originals live in Doop; the repository keeps DESIGN.md and TASTE.md (file split superseded on 2026-12-07)
+
+- **Status:** decided
+- **Why:** one home for designs
+- **By:** the owner
+- **Discussion:** [PR #66](https://github.com/forsvn-labs/horsemen/pull/66), [design records](horsemen/references/design.md)
+- **Affects:** [Originals](BINARY.md#assets), [design rules](DESIGN.md)
+
+## 2026-12-02 — Four lean records, no BRAIN and no hooks (v2)
+
+- **Status:** decided
+- **Why:** long logs cost every reader
+- **By:** the owner
+- **Discussion:** [PR #64](https://github.com/forsvn-labs/horsemen/pull/64)
+- **Affects:** [Migration from v2](docs/v3/spec.md#migration-from-v2)
+
+## 2026-11-19 — A phone opens in List view; the canvas stays one tap away
+
+- **Status:** decided
+- **Why:** Fit drew card text 4px high
+- **By:** the owner
+- **Discussion:** [design audit](docs/product/design-audit.md)
+- **Affects:** [Retired viewer](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/app.js)

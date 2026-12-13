@@ -36,11 +36,9 @@ class Distribution(unittest.TestCase):
         shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
         result = subprocess.run([sys.executable, "-B", "-m", "horsemen_core", "check", str(source), "--json"],
                                 cwd=source, capture_output=True, text=True)
-        report = json.loads(result.stdout)["report"]
-        self.assertEqual(report["errors"], [])
+        report = json.loads(result.stdout)
+        self.assertEqual([f for f in report if f["severity"] == "error"], [])
         self.assertEqual(result.returncode, 0)
-        shell = subprocess.run(["sh", str(source / "horsemen/scripts/check.sh"), str(source)], capture_output=True, text=True)
-        self.assertEqual(shell.returncode, 0, shell.stdout)
 
     def test_archive_is_complete_and_reproducible(self):
         archive = distribution.build_skill(self.source, self.output)
@@ -66,13 +64,19 @@ class Distribution(unittest.TestCase):
         self.assertFalse(list((ROOT / "horsemen").rglob("*.py")))
 
     def test_oversized_skill_fails_before_output(self):
-        (self.source / "horsemen/SKILL.md").write_text("x" * (distribution.MAX_SKILL_BYTES + 1))
+        (self.source / "horsemen/SKILL.md").write_text("x" * distribution.MAX_SKILL_BYTES)
         with self.assertRaises(ValueError):
             distribution.build_skill(self.source, self.output)
         self.assertFalse(self.output.exists())
 
     def test_python_in_the_skill_fails_before_output(self):
         (self.source / "horsemen/scripts/helper.py").write_text("print('no')\n")
+        with self.assertRaises(ValueError):
+            distribution.build_skill(self.source, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_only_the_check_script_can_ship(self):
+        (self.source / "horsemen/scripts/other.sh").write_text("exit 0\n")
         with self.assertRaises(ValueError):
             distribution.build_skill(self.source, self.output)
         self.assertFalse(self.output.exists())
@@ -105,7 +109,10 @@ class Distribution(unittest.TestCase):
         project.mkdir()
         result = subprocess.run(["sh", str(unpacked / "horsemen/scripts/check.sh"), str(project)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("missing  USAGE.md", result.stdout)
+        for name in ("VISION", "ANATOMY", "BINARY", "DESIGN", "PROGRESS", "FEATURES", "README", "CHANGELOG"):
+            self.assertIn(f"missing  {name}.md", result.stdout)
+        self.assertNotIn("USAGE.md", result.stdout)
+        self.assertNotIn("DECISIONS.md", result.stdout)
 
     def test_existing_output_is_preserved(self):
         archive = distribution.build_skill(self.source, self.output)

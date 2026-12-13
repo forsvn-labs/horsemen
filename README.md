@@ -1,70 +1,52 @@
-![Horsemen — four riders on horseback cross a stone bridge beneath a dramatic sky.](assets/cover.png)
-
 # Horsemen
 
-**Pick up a project without reconstructing it from old chats.**
+Horsemen helps people and agents decide which product needs attention.
+Run it in the folder that holds your Git checkouts. The roll-up shows
+blockers first, then the latest outcome, next action and proof for each
+product. A repo with no records still gets a row.
 
-Horsemen keeps four short Markdown records in your repository. A new person
-or agent reads them in five minutes:
+**v3 preview.** Use this branch for the CLI, skill and local viewer.
+The hosted site changes only after a separate deployment.
 
-| Record | Answers | Words |
-| --- | --- | --- |
-| [VISION.md](VISION.md) | Who is it for, and which trade-offs guide it? | 300 |
-| [USAGE.md](USAGE.md) | Which features have shipped, and how do I use each? | 800 |
-| [PROGRESS.md](PROGRESS.md) | What changed, where is the proof, and what is still an idea? | 600 |
-| [ANATOMY.md](ANATOMY.md) | Which tools and sources does it use, and how do they connect? | 800 |
+## Quick start
 
-Optional records answer two more questions. [Design](DESIGN.md) holds production rules and taste. [Decisions](DECISIONS.md) explains what was decided and why.
-
-It works for software, business, research, and personal projects.
-
-## Install the skill
-
-The skill is instructions only: `SKILL.md` (about 2 KB), short
-references, and a shell check. It adds no hooks and runs nothing on its own.
+Install from a v3 checkout with Python 3.10+ and Git. Use a virtual
+environment outside the folder you want to index.
 
 ```sh
-npx skills add forsvn-labs/horsemen --skill horsemen
+python3 -m venv ~/.venvs/horsemen
+~/.venvs/horsemen/bin/python -m pip install /path/to/horsemen
+export PATH="$HOME/.venvs/horsemen/bin:$PATH"
+cd /path/to/master
+horsemen --dry-run
+horsemen
+horsemen serve
 ```
 
-Or copy the [`horsemen/`](horsemen/) folder into your agent's skills folder,
-for example `~/.claude/skills/horsemen`. Then, in a new session:
+Enter a permanent workspace ID, display name, GitHub owner and one line
+of vision. Review the preview before running the second command. Open
+<http://127.0.0.1:8787> to read the working files.
 
-```text
-Use Horsemen to initialize this project.
-```
+The master stays a plain folder. Horsemen creates local shared records,
+agent instructions, an index and a roll-up. It leaves a membership file
+unstaged in each eligible child. Review and commit each child separately.
+For v2 records, [preview migration](FEATURES.md#migrate-a-product) first.
 
-## Upgrade an existing project
+To give your agent the same workflow, copy the [skill folder](horsemen/)
+into its skills directory. The skill runs no hooks.
 
-Run this command in the project directory to update the installed skill.
+## Explore
 
-```sh
-npx skills update horsemen
-```
+- [Vision](VISION.md) and [decisions](DECISIONS.md): who we serve and why we use this structure.
+- [Features](FEATURES.md) and [progress](PROGRESS.md): tasks and the latest handoff.
+- [Anatomy](ANATOMY.md), [binary](BINARY.md) and [design](DESIGN.md): tools, original files and viewer rules.
+- [Changelog](CHANGELOG.md): what changed, including retired commands.
 
-If you installed the skill by hand, replace your installed copy with the
-latest [skill folder](horsemen/).
+## Contributing
 
-To update the project records, start a fresh agent session in the project
-and paste this prompt.
+Start with [the development guide](CONTRIBUTING.md). Test changes with
+fictional checkouts and run verification before opening a pull request.
 
-```text
-Use Horsemen to update this project's existing records. Migrate any legacy
-records first, including TASTE.md if present. Preserve the owner's vision,
-decision history, and evidence links. Add Try it links to user-facing
-Shipped entries. Run horsemen check and show me the diff.
-```
+## License
 
-Repeat the prompt in each project that uses the skill.
-See the [migration guide](horsemen/references/migrate.md) for where each legacy record goes.
-
-## Optional tools
-
-- **CLI**: `horsemen check`, record reads, canvas edits, and a local MCP
-  server. Python 3.10+, no dependencies.
-- **Viewer**: open your projects as canvases at <https://horsemen.forsvn.com>,
-  or run it locally with `python3 scripts/serve_gui.py`.
-
-[USAGE.md](USAGE.md) explains every feature and its limits.
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to develop and verify.
-[CHANGELOG.md](CHANGELOG.md) lists shipped changes. [MIT license](LICENSE).
+[MIT](LICENSE). Bundled fonts and libraries keep their own licenses.

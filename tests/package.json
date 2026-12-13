@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@anomaly/tear": "0.3.1"
+  }
+}

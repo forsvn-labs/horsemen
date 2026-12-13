@@ -6,11 +6,12 @@ CLI wheel (the `horsemen_core/` package). [ANATOMY.md](ANATOMY.md) maps the code
 
 ## Verify
 
-Create an isolated build environment once:
+Install Node.js 20+ and Bun 1.4.3. Set up the build and test dependencies once:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install 'setuptools==78.1.1' wheel
+bun install --cwd tests --frozen-lockfile
 ```
 
 Then run one command, with a new output directory outside the checkout each time:
@@ -19,15 +20,29 @@ Then run one command, with a new output directory outside the checkout each time
 .venv/bin/python -B scripts/verify.py --output /tmp/horsemen-verification-1
 ```
 
-It needs Node.js 20 or later. It runs the Python and JavaScript unit tests,
+It runs the Python and JavaScript unit tests, the Tear suites,
 the skill's `check.sh` on this repository, builds the skill ZIP and the
 wheel, installs the wheel in a new virtual environment, and runs the CLI
 tests against it. The output directory holds the logs, `verification.json`,
 and both artifacts. CI runs the same command with `--jobs 2` on Linux and
 macOS with Python 3.10 and 3.14.
 
-Browser checks and real agent sessions are separate; see the Run section of
-[ANATOMY.md](ANATOMY.md).
+Run the [browser checks](ANATOMY.md#run) separately.
+
+### Reproduce a Tear failure
+
+Run from the checkout root. The CLI models use temporary Git children and
+the real Python CLI. The seed fixes the actions, not OS process scheduling.
+
+```sh
+export PYTHON="$PWD/.venv/bin/python"
+node --test tests/core.test.mjs tests/viewer.test.mjs
+tests/node_modules/.bin/tear test tests/workspace.tear.ts tests/migration.tear.ts --seed 7705 --runs 4
+```
+
+For one property use `PBT_REPLAY=TOKEN node --test --test-name-pattern 'NAME$' tests/FILE.test.mjs`.
+For one model replace `--seed 7705 --runs 4` with `--replay TOKEN` and specify
+only the affected test file. Verification also replays [saved cases](tests/tear.pins.json).
 
 ## Make a change
 

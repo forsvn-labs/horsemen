@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "id": "horsemen",
+  "name": "Horsemen",
+  "workspace": {
+    "id": "forsvn",
+    "name": "FORSVN",
+    "owner": "forsvn-labs"
+  },
+  "color": "#6e94b0"
+}

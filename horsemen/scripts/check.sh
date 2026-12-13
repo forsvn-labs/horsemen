@@ -1,102 +1,108 @@
 #!/bin/sh
-# Check a project's Horsemen records against the word budgets, and the optional design and decision records.
-# Usage: sh check.sh [project-root]   Exit 1 if a problem is found.
-root="${1:-.}"
+# Offline shape check for a v3 master folder or its selected child.
+root=${1-.}
+case "$root" in -*) root=./$root ;; esac
+if [ "$#" -gt 1 ] || [ ! -r "$root" ] || ! CDPATH='' cd "$root"; then
+  echo "Usage: sh check.sh [workspace-or-child-path]" >&2
+  exit 2
+fi
+export LC_ALL=C
 status=0
+echo "Basic v3 record check. Run horsemen check (Python CLI) for deep checks of content, links, tools and assets."
 
-budget() {
-  case "$1" in
-    VISION.md) echo 300 ;;
-    USAGE.md) echo 800 ;;
-    PROGRESS.md) echo 600 ;;
-    ANATOMY.md) echo 800 ;;
-    DECISIONS.md) echo 600 ;;
-  esac
+check() {
+  if [ ! -f "$1" ]; then
+    echo "missing  $1"
+    status=1
+    return
+  fi
+  awk -v required="$2" '
+    function problem(message) {
+      print "format   " FILENAME ": " message
+      bad = 1
+    }
+    function valid(day,   y,m,d,leap,limit) {
+      if (day !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) return 0
+      y = substr(day,1,4)+0; m = substr(day,6,2)+0; d = substr(day,9,2)+0
+      leap = (y%4 == 0 && (y%100 != 0 || y%400 == 0))
+      limit = (m == 2 ? 28+leap : (m == 4 || m == 6 || m == 9 || m == 11) ? 30 : 31)
+      return y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= limit
+    }
+    { sub(/[[:space:]]+$/, "") }
+    /^ ? ? ?(```|~~~)/ {
+      sub(/^ +/, "")
+      if (!fence) {
+        match($0, /^(`+|~+)/)
+        fence = substr($0, 1, RLENGTH)
+      } else if (index($0, fence) == 1 && /^(`+|~+)$/) fence = ""
+      next
+    }
+    fence { next }
+    /^# [^ ]/ { title = 1 }
+    /^## / {
+      heading = substr($0, 4)
+      seen[heading] = 1
+      if (FILENAME == "PROGRESS.md") {
+        if (heading ~ /^(Shipping|Next|Backlog|Shipped)$/) {
+          if (!legacy++) print "legacy   PROGRESS.md: run horsemen migrate"
+          bad = 1
+        } else if (!valid(heading)) problem("line " NR ": expected ## YYYY-MM-DD")
+        else {
+          if (days[heading]++) problem("line " NR ": duplicate " heading "; merge this day")
+          else if (previous && previous < heading) problem("line " NR ": put days newest first")
+          previous = heading
+        }
+      }
+      if (FILENAME == "DECISIONS.md" && valid($2) && $3 == "—" && NF >= 4) choice = 1
+    }
+    END {
+      if (!title) problem("missing # title")
+      n = split(required, headings, /[|]/)
+      for (i = 1; i <= n; i++)
+        if (headings[i] != "" && !(headings[i] in seen)) problem("missing ## " headings[i])
+      if (FILENAME == "PROGRESS.md" && !previous) problem("missing ## YYYY-MM-DD")
+      if (FILENAME == "DECISIONS.md" && !choice) problem("missing ## YYYY-MM-DD — choice")
+      if (bad) exit 1
+    }' "$1" || status=1
 }
 
-for f in VISION.md USAGE.md PROGRESS.md ANATOMY.md DECISIONS.md; do
-  path="$root/$f"
-  [ "$f" = DECISIONS.md ] && [ ! -f "$path" ] && continue
-  if [ ! -f "$path" ]; then
-    echo "missing  $f"
+check VISION.md "Who we serve|The future we want|Our mission|What we choose"
+check ANATOMY.md "Stack|Map|How it connects|Run|Accounts|Sources"
+check BINARY.md "Assets"
+
+# Any surviving workspace marker lets us diagnose missing peers.
+if [ -f .horsemen/workspace.json ] || [ -f .horsemen/rollup.md ] ||
+   { [ -f AGENTS.md ] && grep -Eq '^<!-- horsemen:(start|end) -->' AGENTS.md; }; then
+  for file in .horsemen/workspace.json .horsemen/rollup.md AGENTS.md; do
+    if [ ! -f "$file" ]; then
+      echo "missing  $file: run horsemen in the master folder"
+      status=1
+    fi
+  done
+  if [ -f AGENTS.md ] && ! awk '
+    { sub(/\r$/, "") }
+    $0 == "<!-- horsemen:start -->" { starts++; inside=1 }
+    $0 == "<!-- horsemen:end -->" { ends++; inside=0 }
+    inside && index($0, ".horsemen/rollup.md") { rollup=1 }
+    END { exit !(starts == 1 && ends == 1 && !inside && rollup) }
+  ' AGENTS.md; then
+    echo "format   AGENTS.md: expected one <!-- horsemen:start --> to <!-- horsemen:end --> block with .horsemen/rollup.md"
     status=1
-    continue
   fi
-  # Words outside closed ``` or ~~~ fences: diagrams do not count; an unclosed fence does.
-  words=$(awk '{ l[NR] = $0 }
-    function fence(s) { if (s ~ /^ ? ? ?```/) return "```"; if (s ~ /^ ? ? ?~~~/) return "~~~"; return "" }
-    END { i = 1
-      while (i <= NR) {
-        f = fence(l[i]); e = 0
-        if (f != "") for (j = i + 1; j <= NR; j++) if (fence(l[j]) == f) { e = j; break }
-        if (e) { i = e + 1; continue }
-        print l[i]; i++ } }' "$path" | wc -w | tr -d ' ')
-  max=$(budget "$f")
-  if [ "$words" -gt "$max" ]; then
-    echo "over     $f: $words words (budget $max)"
+else
+  check DESIGN.md "Overview|Colors|Typography|Layout|Components|Do's and Don'ts|Versions|Surface map"
+  check PROGRESS.md ""
+  check FEATURES.md "Start|Features"
+  check README.md "Quick start|Explore|Contributing|License"
+  check CHANGELOG.md "Unreleased"
+  if [ -f DECISIONS.md ]; then check DECISIONS.md ""; fi
+fi
+
+for file in USAGE.md TASTE.md BRAIN.md STRUCTURE.md TECHSTACK.md STATUS.md; do
+  if [ -f "$file" ]; then
+    if [ "$(head -n 1 "$file")" = '<!-- horsemen: compatibility pointer -->' ]; then continue; fi
+    echo "legacy   $file: run horsemen migrate"
     status=1
-  else
-    echo "ok       $f: $words/$max words"
   fi
 done
-
-for f in BRAIN.md STRUCTURE.md TECHSTACK.md STATUS.md; do
-  if [ -f "$root/$f" ]; then
-    echo "legacy   $f: run horsemen migrate"
-    status=1
-  fi
-done
-
-if [ -f "$root/PROGRESS.md" ]; then
-  shipped=$(awk '/^## Shipped/{s=1;next} /^## /{s=0} s&&/^- /{n++} END{print n+0}' "$root/PROGRESS.md")
-  if [ "$shipped" -gt 10 ]; then
-    echo "over     PROGRESS.md: $shipped Shipped items (keep 10; move older ones to CHANGELOG.md)"
-    status=1
-  fi
-fi
-
-# Optional DECISIONS.md: each top-level bullet (with its indented lines) is
-# date · [Open ·] decision · Why: … · By: … · Discussion: link. Open needs no Why.
-if [ -f "$root/DECISIONS.md" ]; then
-  bad=$(awk '
-    function check(e, n,   f, k, i, at, open, miss, why, by, link, d) {
-      k = split(e, f, " \302\267 ")
-      for (i = 1; i <= k; i++) { gsub(/^[ \t]+|[ \t]+$/, "", f[i]) }
-      miss = ""
-      if (f[1] !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) miss = miss ", a date"
-      open = (k > 1 && f[2] == "Open"); at = open ? 3 : 2
-      d = (k >= at) ? f[at] : ""
-      if (d == "" || d ~ /^(Why|By|Discussion):/) { miss = miss ", a decision"; at-- }
-      why = 0; by = 0; link = 0
-      for (i = at + 1; i <= k; i++) {
-        if (f[i] ~ /^Why:/) why = 1
-        if (f[i] ~ /^By:/) by = 1
-        if (f[i] ~ /^Discussion:/ && (index(f[i], "](") || index(f[i], "http://") || index(f[i], "https://"))) link = 1
-      }
-      if (!open && !why) miss = miss ", Why"
-      if (!by) miss = miss ", By"
-      if (!link) miss = miss ", a Discussion link"
-      if (miss != "") print "format   DECISIONS.md line " n ": needs " substr(miss, 3)
-    }
-    function flush() { if (has) check(entry, start); has = 0 }
-    /^ ? ? ?(```|~~~)/ { flush(); fenced = !fenced; next }
-    fenced { next }
-    /^- / { flush(); entry = substr($0, 3); start = NR; has = 1; next }
-    has && /^[ \t]+[^ \t]/ { t = $0; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t); entry = entry " " t; next }
-    { flush() }
-    END { flush() }' "$root/DECISIONS.md")
-  if [ -n "$bad" ]; then
-    echo "$bad"
-    status=1
-  fi
-fi
-
-# Standalone taste remains readable while a project migrates.
-if [ -f "$root/TASTE.md" ]; then
-  echo "warning  TASTE.md: move preferences and evidence to DESIGN.md under 'Taste and rationale'. Update links before removing TASTE.md."
-fi
-if [ -f "$root/DESIGN.md" ] && [ "$(head -n 1 "$root/DESIGN.md" | tr -d ' \r')" != "---" ]; then
-  echo "warning  DESIGN.md: no YAML front matter (tokens go between two --- lines at the top)"
-fi
-
-exit $status
+exit "$status"

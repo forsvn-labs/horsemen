@@ -10,3 +10,5 @@ dist/
 worker/node_modules/
 worker/.wrangler/
 worker/.dev.vars
+tests/node_modules/
+.tear-failures/

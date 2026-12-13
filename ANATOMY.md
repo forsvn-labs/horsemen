@@ -1,89 +1,107 @@
 # Anatomy
 
-One repository holds the agent skill (Markdown instructions), a Python CLI
-with a local viewer, and a hosted viewer on a Cloudflare Worker.
+The CLI reads child checkouts and writes a local handoff. The hosted viewer
+builds a fresh view from the GitHub repositories its reader can access.
 
 ## Stack
 
-- Agent skill — Markdown instructions and a POSIX shell check. Node.js and npm's `npx skills` install it. Claude Code and Codex can also register the local MCP server (stdio, protocol 2025-06-18).
-- CLI and local viewer — Python 3.10+ standard library, Git for repository state and GitHub CLI (`gh`) for remote reads. [Build system and wheel dependencies](pyproject.toml).
-- Browser — HTML, CSS and JavaScript, JSON Canvas 1.0, vendored Mermaid 12, [cn/lite 0.5.2](web/vendor/cn.LICENSE.txt) and [Fontzz fonts and licenses](web/assets/fonts/NOTICE.txt).
-- Hosted viewer — Cloudflare Workers and static assets. Bun installs Wrangler 4. [Direct tools and overrides](worker/package.json) · [Resolved dependencies](worker/bun.lock).
-- Verification — GitHub Actions, uv, pip, setuptools, wheel, Python unittest and Node.js tests on Linux and macOS. [Versions and build steps](.github/workflows/verify.yml). Browser E2E uses agent-browser.
+| ID | Version | Job | Source |
+| --- | --- | --- | --- |
+| `runtime:python` | >=3.10 | CLI, local HTTP server and unittest | [Package](pyproject.toml) |
+| `cli:git` | 2 | Identify worktrees, inspect tracked files and protect migration targets | [Discovery](horsemen_core/workspace.py) |
+| `cli:sh` | managed | Run the portable skill check | [Checker](horsemen/scripts/check.sh) |
+| `cli:awk` | managed | Check headings, dates and managed blocks | [Checker](horsemen/scripts/check.sh) |
+| `cli:grep` | managed | Detect master instructions | [Checker](horsemen/scripts/check.sh) |
+| `cli:head` | managed | Recognize migration pointers | [Checker](horsemen/scripts/check.sh) |
+| `manager:uv` | managed | Provision Python and build tools in CI | [Workflow](.github/workflows/verify.yml) |
+| `pypi:pip` | managed | Build and install the wheel in isolation | [Verification](scripts/verify.py) |
+| `pypi:setuptools` | >=78.1.1,<85 | Wheel backend and package data | [Build](pyproject.toml) |
+| `pypi:wheel` | managed | Wheel build support | [Prerequisites](CONTRIBUTING.md#verify) |
+| `runtime:node` | >=20 | Worker and browser-reader unit tests | [Verification](scripts/verify.py) |
+| `manager:bun` | 1 | Install Worker and test tools | [Worker](worker/README.md) |
+| `runtime:bun` | 1 | Host CLI model tests | [Verification](scripts/verify.py) |
+| `npm:@anomaly/tear` | 0.3.1 | Generate and replay property and process tests | [Test dependencies](tests/package.json) |
+| `action:oven-sh/setup-bun` | 2 | Provision Bun for verification | [Workflow](.github/workflows/verify.yml) |
+| `npm:wrangler` | 4 | Serve, configure and publish the Worker | [Dependencies](worker/package.json) |
+| `cli:open` | managed | Open the optional GitHub App setup page on macOS | [Registration](worker/scripts/create-github-app.mjs) |
+| `cli:agent-browser` | managed | Drive local and hosted browser checks | [Local test](scripts/test_catalog_e2e.py) |
+| `npm:mermaid` | 12 | Draw diagrams in strict mode | [Bundled library](web/vendor/mermaid.min.js) |
+| `service:github` | managed | Code, review evidence and reader authorization | [GitHub App](worker/README.md#deploy) |
+| `action:actions/checkout` | 4 | Fetch source | [Workflow](.github/workflows/verify.yml) |
+| `action:astral-sh/setup-uv` | 5 | Install and cache uv | [Workflow](.github/workflows/verify.yml) |
+| `action:actions/upload-artifact` | 4 | Save verification receipts | [Workflow](.github/workflows/verify.yml) |
+| `service:cloudflare-workers` | managed | Serve horsemen.forsvn.com and proxy allowed GitHub reads | [Routing](worker/wrangler.jsonc) |
+| `service:cloudflare-assets` | managed | Serve static viewer files through ASSETS | [Binding](worker/wrangler.jsonc) |
+| `service:doop` | managed | Edit design originals and export approved frames | [Frame index](design/v3/05-bauhaus/NOTES.md#doop-frames) |
+
+Lock inventories: [Worker](worker/bun.lock), [test tools](tests/bun.lock).
 
 ## Map
 
-- `horsemen/`: the installable skill: `horsemen/SKILL.md`,
-  `horsemen/references/`, and `horsemen/scripts/check.sh`.
-- `horsemen_core/`: the CLI package. `records.py` checks records, `cli.py`
-  holds the commands, `gui.py` and `session_reader.py` serve the local viewer,
-  `canvas.py` reads canvas files, and `agent_tools.py` and `mcp.py` serve agents.
-- `web/`: the viewer for both modes. `web/hosted-reader.js` is the browser
-  port of the Python GitHub reader. `web/catchup.js` holds the catch-up signal
-  rules (pure); `web/catchup-view.js` draws them on Home.
-- `worker/`: the Worker for horsemen.forsvn.com.
-- `scripts/`: `scripts/verify.py` (release check), `scripts/distribution.py`
-  (skill ZIP), browser E2E checks, and `scripts/serve_gui.py`.
-- `tests/`: Python and JavaScript unit tests. `tests/fixtures/canvas/` holds
-  the cases that both canvas readers must agree on.
-- `docs/product/`: viewer requirements, design audit, and the canvas workspace design.
-- `.horsemen/canvas/`: this project's own canvases.
+- [Skill](horsemen/SKILL.md): agent instructions, examples and a basic shell check.
+- [CLI](horsemen_core/cli.py): command routing. [Workspace](horsemen_core/workspace.py) owns discovery, membership, shared records and roll-up order.
+- [Templates](horsemen_core/templates_v3/) and [record checks](horsemen_core/records_v3.py) define product records. [Migration](horsemen_core/migrate_v3.py) plans changes before replacing files.
+- [Tool scanner](horsemen_core/anatomy_scan.py) reads manifests. [Asset checks](horsemen_core/binary.py) read BINARY and build provider recipes.
+- [Local reader](horsemen_core/session_reader.py) serves working files through the [loopback API](horsemen_core/gui.py).
+- [Viewer](web/viewer.js) renders the [catalog](web/catalog.js). The [hosted reader](web/hosted-reader.js) uses the [Worker](worker/src/index.js) for GitHub access.
+- [Verification](scripts/verify.py) runs [tests](tests/), builds the [skill ZIP](scripts/distribution.py) and tests the wheel. Both use [one version](horsemen_core/__init__.py).
 
 ## How it connects
 
 ```mermaid
 flowchart LR
-  viewer["Viewer"] -->|read/save| worker["Worker"]
-  worker -->|GitHub App| github["GitHub API"]
-  viewer -->|read| local["Local server"]
-  local -->|gh| github
-  local -->|preview| repo["Project files"]
-  local -->|issue| linear["Linear API"]
-  viewer -->|play| media["Media host"]
-  agent["Agent + skill"] -->|edit| repo
-  agent -->|MCP stdio| cli["CLI"]
-  cli -->|check/edit| repo
+  owner[Owner] -->|runs Horsemen| cli[CLI]
+  cli -->|verifies membership| children[Child checkouts]
+  children -->|newest diary day| cli
+  cli -->|writes local summary| rollup[Roll-up]
+  rollup -->|shows blockers and next actions| owner
+  owner -->|opens a product| viewer[Viewer]
+  viewer -->|links to a task and proof| owner
 ```
 
-- Catch-up compares GitHub history with a commit saved in browser storage per project.
-- One version in `horsemen_core/__init__.py` names the wheel and the skill ZIP.
+```mermaid
+flowchart LR
+  browser[Browser] -->|working files| local[Loopback server]
+  local -->|reads verified members| disk[Master folder]
+  browser -->|sign-in and allowed reads| worker[Cloudflare Worker]
+  worker -->|reader grants and commit IDs| github[GitHub]
+  worker -->|page files| assets[Static assets]
+  browser -->|user opens original| doop[Doop]
+```
+
+| Caller | Destination | Data or action | Account |
+| --- | --- | --- | --- |
+| CLI | `cli:git` | Worktree roots, origin names, status and manifest paths | none |
+| Browser | `service:cloudflare-workers` | Sign in and request repository data | github-reader |
+| Worker | `service:github` | OAuth and private reads as the signed-in reader | github-app |
+| Worker | `service:github` | Recheck public visibility for anonymous reads | github-public |
+| Worker | `service:cloudflare-assets` | Load the viewer bundle | none |
+| GitHub Actions | `service:github` | Check out source and save verification results | ci |
+| Operator | `service:cloudflare-workers` | Manage settings and deployments | worker-admin |
+| Designer | `service:doop` | Inspect and export frames | design-owner |
 
 ## Run
 
-- Set up once: `python3 -m venv .venv`, then
-  `.venv/bin/python -m pip install 'setuptools==78.1.1' wheel`.
-- Verify: `.venv/bin/python -B scripts/verify.py --output DIR` with a new
-  directory outside the checkout. It runs every unit test, builds the wheel
-  and the skill ZIP, and tests the installed CLI.
-- Check records: `sh horsemen/scripts/check.sh .` or `python3 -B -m horsemen_core check`.
-- Local viewer: `python3 scripts/serve_gui.py`, then open <http://127.0.0.1:8787>.
-- Browser checks (need agent-browser): `python3 scripts/test_gui_e2e.py --output DIR`
-  and `python3 scripts/test_hosted_e2e.py --output DIR`.
-- Real agent sessions: `python3 -B scripts/agent_sessions.py --output DIR`.
-  It uses real Claude Code and Codex accounts and costs tokens, so
-  verification does not run it.
-- Deploy the Worker: `cd worker && bunx wrangler deploy`. See [worker/README.md](worker/README.md).
+- Start: [install the CLI](README.md#quick-start), then run `horsemen --dry-run` in the master. Review planned changes before `horsemen`.
+- Preview: `horsemen serve` binds to `127.0.0.1:8787`. Stop with Ctrl+C.
+- Check: `horsemen check horsemen` from the master. Use `sh horsemen/scripts/check.sh .` inside this checkout for the basic format check.
+- Online checks: set `HORSEMEN_ASSET_READER` to the absolute path of an authorized read-only program. It receives JSON on stdin with `account`, `store`, `kind`, `locator`, `open` and `plan`. Resolve the alias independently. Use only [provider APIs](horsemen/references/binary.md#fetch-recipes), confirm identity, kind, selector and any Open target, then return the first five fields, `verified: true` and the observed `revision` string as JSON. Exit nonzero on failure. No reader is bundled. Doop uses dated `manual:` revision evidence.
+- Verify: follow [Contributing](CONTRIBUTING.md#verify). Browser checks need `agent-browser`: run `python3 -B scripts/test_catalog_e2e.py --output DIR` and `python3 -B scripts/test_catalog_hosted.py --output DIR`. The latter needs `bun install` in `worker/` and a free port 8797. Both use fictional checkouts.
+- Ship: the owner reviews package receipts and authorizes publication separately. Follow [Worker setup](worker/README.md#deploy) for a hosted release. Check `/healthz`, then sign in and open a known workspace. A local run proves no deployment.
+
+## Accounts
+
+| Alias | Service ID | Environment | Owner and role | Access route | Credential name |
+| --- | --- | --- | --- | --- | --- |
+| github-reader | `service:github` | Hosted | Reader with repository access | Viewer sign-in and installation picker | GitHub session |
+| github-app | `service:github` | Hosted | Operator manages Horsemen Viewer | GitHub App settings and Worker secrets | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_SLUG` |
+| github-public | `service:github` | Hosted public reads | Operator manages optional read token | Worker secrets | `GITHUB_PUBLIC_TOKEN` or none |
+| worker-admin | `service:cloudflare-workers` | Hosted | Operator manages worker and cookies | Cloudflare dashboard or Wrangler | Wrangler login, `SESSION_KEY` |
+| ci | `service:github` | CI | Workflow with read-only contents | GitHub Actions | `GITHUB_TOKEN` |
+| design-owner | `service:doop` | Design | Owner edits originals | Select the owner’s Doop account | Doop session |
 
 ## Sources
 
-- Hosted sign-in and saves use the Horsemen Viewer GitHub App. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_SLUG` and `SESSION_KEY` in Cloudflare Worker secrets via Wrangler. Optional public reads use `GITHUB_PUBLIC_TOKEN`. [Setup and legacy editor settings](worker/README.md#deploy).
-- Local Linear previews use `LINEAR_API_KEY` in the server environment. Media cards use provider-managed access for YouTube, Vimeo, Loom, Figma and Google Drive, Docs, Sheets and Slides. [Supported links](web/README.md#players-and-tables).
-- [Decisions](DECISIONS.md) connects discussions to implementation. For Home, follow the [approved proposal](docs/product/catch-up.md) to the [shipped change and screenshots](https://github.com/forsvn-labs/horsemen/pull/68) and [view code](web/catchup-view.js).
-- [Doop originals](https://doop.design/c/-lKBXHE2cs) hold Engraved Bone and Home explorations. The owner's Doop account edits them. Frames load fonts via jsDelivr. [Brand rules and versions](DESIGN.md) · [Taste and rationale](DESIGN.md#taste-and-rationale).
-
-## Gotchas
-
-- This repository is public. Use fictional data in fixtures and tests. Never
-  copy private records or account details.
-- `web/hosted-reader.js` must match `horsemen_core/gui.py`;
-  `tests/test_hosted_reader.cjs` compares them. Change both together.
-- The Python and JavaScript canvas readers share `tests/fixtures/canvas/`.
-  Add a new case there, not in one language only.
-- Every GitHub call the hosted reader makes needs a route with strict query
-  rules in `worker/src/index.js`. Add Worker tests for allowed and refused queries.
-- The viewer's internal key for Anatomy is `structure`; share links use
-  `?record=anatomy`, and the old spelling still opens.
-- The hosted viewer stores no project data. Saves write only canvas and media files
-  under .horsemen and never force or delete a branch.
-- A passing build is not a release. PyPI, skill installs, and Worker deploys
-  are separate actions.
+- [05 Bauhaus](BINARY.md#05-bauhaus) and [earlier Home studies](BINARY.md#doop-originals). Compare [frame exports](design/v3/05-bauhaus/) and the [Outfit license](web/assets/fonts/Outfit-OFL.txt).
+- [Owner decisions](DECISIONS.md), [workspace specification](docs/v3/spec.md) and [design rules](DESIGN.md) govern changes.
+- [GitHub App authentication](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app) and [Worker static assets](https://developers.cloudflare.com/workers/static-assets/) explain hosted access.

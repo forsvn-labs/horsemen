@@ -1,12 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Horsemen v3 preview
+
+- Start in one plain folder. See blocked products first and spot missing records without opening every repo. [Workspace commands](FEATURES.md#start-a-workspace)
+- Read the latest day, follow proof to a feature, and find its editable original. [Viewer](FEATURES.md#viewer)
+- Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](FEATURES.md#migrate-a-product)
+- The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](DECISIONS.md)
+
+This branch has not been deployed. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
+
 ## 2026-12-07
 
-- Open a shipped feature or its instructions directly from Progress or Daily changes. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](USAGE.md#try-a-shipped-change).
+- Open a shipped feature or its instructions directly from Progress or Daily changes. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](FEATURES.md#try-a-shipped-change).
 
-- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](USAGE.md#design-and-taste).
+- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](FEATURES.md#design-and-taste).
 
-- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5) · [Try it](USAGE.md#agent-skill).
+- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5) · [Try it](FEATURES.md#agent-skill).
 
 ## 2026-12-06
 
@@ -19,17 +30,17 @@
 
 ## 2026-12-04
 
-- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66) · [Try it](USAGE.md#design-and-taste).
+- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66) · [Try it](FEATURES.md#design-and-taste).
 
 ## 2026-12-02
 
 - ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65) · [Try it](ANATOMY.md#how-it-connects).
 
-- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](USAGE.md#start).
+- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](FEATURES.md#start).
 
-- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](USAGE.md#cli).
+- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](FEATURES.md#cli).
 
-- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](web/README.md#edit-a-canvas-hosted).
+- Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#edit-a-canvas-hosted).
 
 ## 2026-12-01
 
@@ -53,7 +64,7 @@
 
 ## 2026-11-24
 
-- Open Daily changes for the next action and the latest project update. Expand a date to read older changes. In the reader, Next page stays in the current record and Next record opens the following record.
+- Open Daily changes for the next action and the latest project update. Expand a date to read older changes. In the reader, Next page stays in the current record and Next record opens the following record. [Release record](https://github.com/forsvn-labs/horsemen/commit/9f2bb731e8be35a211d3b4600f2b768fade92d90)
 
 ## 2026-11-21
 
@@ -113,7 +124,7 @@
 
 ## 2026-11-17
 
-- Horsemen now edits new and changed prose before saving. It uses `no-ai-slop` when available and a bundled checklist otherwise.
+- Horsemen now edits new and changed prose before saving. It uses `no-ai-slop` when available and a bundled checklist otherwise. [Change](https://github.com/forsvn-labs/horsemen/commit/c10e093d66bd0f24a204faf8dab0f1b608e40a9f)
 
 ## 2026-11-13
 

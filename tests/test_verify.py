@@ -82,8 +82,8 @@ class ParallelUnittestDiscovery(unittest.TestCase):
             self.assertEqual([item[0] for item in completed[0]], files)
 
     def test_orders_known_slow_files_first(self):
-        ordered = order_test_files(["test_verify.py", "test_cli.py", "test_canvas_read.py", "test_alpha.py"])
-        self.assertEqual(ordered[:2], ["test_canvas_read.py", "test_cli.py"])
+        ordered = order_test_files(["test_verify.py", "test_cli.py", "test_workspace.py", "test_alpha.py"])
+        self.assertEqual(ordered[:2], ["test_cli.py", "test_workspace.py"])
         self.assertEqual(ordered[2:], ["test_alpha.py", "test_verify.py"])
 
 
