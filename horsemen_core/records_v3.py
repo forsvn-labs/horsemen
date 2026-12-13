@@ -278,7 +278,7 @@ def _history(name, parts, add):
                 "List dated releases newest first with evidence links.")
 
 
-def check_product(path, *, proposed=None):
+def check_product(path, *, proposed=None, shared=False):
     """Validate records, optionally overlaying a migration plan without writing it."""
     root = Path(path).resolve()
     existing = {entry.name for entry in root.iterdir()}
@@ -289,7 +289,7 @@ def check_product(path, *, proposed=None):
         else:
             existing.add(name)
     findings, cache = [], {}
-    for name in ("USAGE.md", "TASTE.md", *v3util.LEGACY, "PROGRESS.md"):
+    for name in (() if shared else ("USAGE.md", "TASTE.md", *v3util.LEGACY, "PROGRESS.md")):
         file = root / name
         if name not in existing or not file.is_file() or file.is_symlink():
             continue
@@ -300,7 +300,8 @@ def check_product(path, *, proposed=None):
             continue
         return [finding(root, name, 1, "LEGACY_RECORDS", "This child has legacy records.",
                         "Run horsemen migrate from the master workspace.")]
-    for name in (*REQUIRED, "DECISIONS.md"):
+    names = ("VISION.md", "ANATOMY.md", "BINARY.md") if shared else (*REQUIRED, "DECISIONS.md")
+    for name in names:
         def add(line, code, message, fix):
             findings.append(finding(root, name, line, code, message, fix))
 
@@ -320,6 +321,7 @@ def check_product(path, *, proposed=None):
             if heading not in headings:
                 add(1, "HEADING_MISSING", f"Missing ## {heading}.", f"Add ## {heading}.")
         if name in ("ANATOMY.md", "BINARY.md"):
+            _links(root, name, lines, add, cache, proposed)
             continue
         for line, title, body in parts:
             if title in REQUIRED.get(name, ()) and not any(s.strip() for s in body):

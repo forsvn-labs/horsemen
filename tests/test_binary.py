@@ -8,6 +8,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -55,6 +56,21 @@ class Binary(unittest.TestCase):
 
     def write(self, text):
         self.path.write_text(text, encoding="utf-8")
+
+    def test_online_requires_confirmed_identity_and_never_writes(self):
+        from horsemen_core.binary import verify_assets
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(verify_assets(self.repo)[0]["code"], "ASSET_UNVERIFIED")
+        with patch.dict("os.environ", HORSEMEN_ASSET_READER="/trusted/reader"), \
+                patch("subprocess.run") as run:
+            run.return_value.stdout = '{"verified":true,"revision":"38"}'
+            self.assertEqual(verify_assets(self.repo)[0]["code"], "ASSET_UNVERIFIED")
+            run.return_value.stdout = json.dumps(dict(verified=True, revision="38", account="studio",
+                                                      store="drive", locator={"fileId": "demo47"}, kind="video"))
+            self.assertEqual(verify_assets(self.repo)[0]["code"], "ASSET_CHANGED")
+            self.write(self.text + "\n- **Pinned:** `37`\n")
+            self.assertEqual(verify_assets(self.repo)[0]["code"], "ASSET_PIN_CHANGED")
+            self.assertEqual(self.path.read_text(), self.text + "\n- **Pinned:** `37`\n")
 
     def codes(self, text):
         self.write(text)

@@ -172,8 +172,9 @@ class WorkspaceTest(unittest.TestCase):
         alias = self.root / "AGENTS.md"
         alias.symlink_to(real)
         result = self.init()
-        self.assertEqual(["AGENTS_INVALID"], [f["code"] for f in result["findings"]])
-        self.assertIn("symlink", result["findings"][0]["fix"])
+        self.assertEqual(["AGENTS_LINKED"], [f["code"] for f in result["findings"]])
+        self.assertEqual("warning", result["findings"][0]["severity"])
+        self.assertIn(workspace.GUIDANCE, result["findings"][0]["fix"])
         self.assertTrue(alias.is_symlink())
         self.assertEqual("Shared instructions\n", real.read_text())
 

@@ -1,172 +1,124 @@
-"""Subprocess tests: source CLI, or HORSEMEN_CLI executable from a built wheel.
-
-Failure modes covered:
-- a record command reads the wrong file, writes a file, or reports another record's findings
-- removed v1 commands (brain, plan, init, update, upgrade, export-patch, hook, hooks) still run or write
-- check exits 0 with errors, or 1 with only warnings; legacy files fail the check instead of being reported
-- inspect writes, queries remote services, runs configured Git helpers, or shows more than the top of PROGRESS
-- an invalid or file target, an unknown flag, or a folder without records gives the wrong exit code
-- a subfolder or a folder without Git does not resolve to its project
-"""
+"""Exercise the source and installed commands in disposable master folders."""
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
-
-TESTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TESTS))
-from fixture_project import ROOT, Env, healthy_project  # noqa: E402
-
-sys.path.insert(0, str(ROOT))
-from horsemen_core import __version__  # noqa: E402
+from urllib.request import urlopen
 
 
-def snapshot(root):
-    return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns) for p in root.rglob('*')
-            if p.is_file() and '.git' not in p.relative_to(root).parts}
+SOURCE = Path(__file__).resolve().parents[1]
+CLI = ([os.environ["HORSEMEN_CLI"]] if "HORSEMEN_CLI" in os.environ else
+       [sys.executable, "-B", str(SOURCE / "horsemen_core")])
+FLAGS = ["--id", "farm", "--name", "Farm", "--owner", "example", "--vision", "We grow pears."]
 
 
-class CLI(unittest.TestCase):
+class Commands(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.env = Env(self.tmp.name)
-        self.root = healthy_project(self.env, Path(self.tmp.name) / 'project with spaces')
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.master = Path(tmp.name).resolve()
+        self.child = self.master / "pear"
+        subprocess.run(["git", "init", "-q", self.child], check=True)
 
-    def run_cli(self, *args, cwd=None):
-        installed = os.environ.get('HORSEMEN_CLI')
-        cmd = [installed] if installed else [sys.executable, '-B', '-m', 'horsemen_core']
-        env = dict(self.env.env, PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE='1')
-        if installed:
-            env.pop('PYTHONPATH', None)
-        return subprocess.run(cmd + list(args), cwd=cwd or self.root, env=env, text=True, capture_output=True, timeout=60)
+    def cli(self, *args, status=0, text="", cwd=None):
+        result = subprocess.run([*CLI, *args], cwd=cwd or self.master, text=True,
+                                capture_output=True, input=text, timeout=20)
+        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        return result.stdout
 
-    def json(self, *args, code=0, **kwargs):
-        p = self.run_cli(*args, '--json', **kwargs)
-        self.assertEqual(p.returncode, code, p.stdout + p.stderr)
-        return json.loads(p.stdout)
+    def test_interactive_init_refresh_and_child_handoff(self):
+        self.cli(status=2, text="farm\nFarm\nexample\n")
+        self.assertFalse((self.master / ".horsemen").exists())
+        output = self.cli(text="farm\nFarm\nexample\nWe grow pears.\n")
+        self.assertIn("https://horsemen.forsvn.com/example/~farm", output)
+        self.assertFalse((self.master / ".git").exists())
+        self.assertIn("We grow pears.", (self.master / "VISION.md").read_text())
+        self.assertFalse((self.child / "VISION.md").exists())
+        self.assertIn("No changes", self.cli())
+        self.cli("init", "--product", "pear", "--dry-run")
+        self.assertFalse((self.child / "PROGRESS.md").exists())
+        self.cli("init", "--product", "pear")
+        (self.child / "PROGRESS.md").write_text("# Diary\n## 2026-01-02\n**Next:** Pick a pear.\n")
+        self.assertIn("Pick a pear.", self.cli(cwd=self.child))
+        self.assertIn("rollup.md", self.cli("rollup"))
+        self.assertIn("Pick a pear.", (self.master / ".horsemen/rollup.md").read_text())
+        self.cli("add", "pear", "--color", "#abcdef")
+        self.assertEqual(json.loads((self.child / ".horsemen/product.json").read_text())["color"], "#abcdef")
 
-    def test_record_commands_read_one_record_and_write_nothing(self):
-        before = snapshot(self.root)
-        (self.root / 'VISION.md').write_text((self.root / 'VISION.md').read_text() + '[gone](missing.md)\n')
-        before = snapshot(self.root)
-        for command, name in (('vision', 'VISION.md'), ('usage', 'USAGE.md'), ('progress', 'PROGRESS.md'), ('anatomy', 'ANATOMY.md')):
-            d = self.json(command, code=1 if name == 'VISION.md' else 0)
-            self.assertEqual(d['document'], name)
-            self.assertEqual(d['content'], (self.root / name).read_text())
-            self.assertTrue(all(x['file'] == name for x in d['report']['errors'] + d['report']['warnings']))
-        self.assertEqual(before, snapshot(self.root))
+    def test_preview_and_refresh_leave_linked_instructions_alone(self):
+        target = self.child / "AGENTS.md"
+        target.write_text("Owner rules\n")
+        link = self.master / "AGENTS.md"
+        link.symlink_to("pear/AGENTS.md")
+        block = """<!-- horsemen:start -->
+Read `.horsemen/rollup.md` first, then `VISION.md`. Enter the target child repo
+and read its newest `PROGRESS.md` entry. Keep that child's records current.
+Return to the master folder and run `horsemen` to refresh the roll-up.
+<!-- horsemen:end -->"""
+        for args in (["--dry-run", *FLAGS], ["init", "--workspace", ".", *FLAGS], []):
+            result = self.cli(*args)
+            self.assertIn(block, result)
+            self.assertRegex(result, r"Paste .*pear/AGENTS\.md")
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(target.read_text(), "Owner rules\n")
+            if "--dry-run" in args:
+                self.assertEqual(set(self.master.iterdir()), {link, self.child})
+                self.assertFalse((self.child / ".horsemen").exists())
 
-    def test_record_command_reports_a_missing_record(self):
-        (self.root / 'USAGE.md').unlink()
-        d = self.json('usage', code=1)
-        self.assertIsNone(d['content'])
-        self.assertEqual([e['code'] for e in d['report']['errors']], ['missing-record'])
+    def test_check_all_joins_sorted_findings_without_writes(self):
+        self.cli(*FLAGS)
+        self.cli("init", "--product", "pear")
+        (self.child / "package.json").write_text('{"dependencies":{"pear-sdk":"^1"}}')
+        findings = json.loads(self.cli("check", "--all", "--json", status=1))
+        keys = [(i["repo"], i["path"], i["line"], i["code"]) for i in findings]
+        self.assertEqual(keys, sorted(keys))
+        self.assertTrue({"PLACEHOLDER", "TOOL_MISSING", "ROLLUP_STALE", "ASSET_STORE"}
+                        <= {i["code"] for i in findings})
+        self.assertIn("ROLLUP_STALE", self.cli("check", status=1))
 
-    def test_removed_v1_commands_fail_and_write_nothing(self):
-        before = snapshot(self.root)
-        for args in (('brain',), ('plan', 'init'), ('init', '--plan'), ('update', '--plan'), ('upgrade', '--plan'),
-                     ('export-patch', '--plan-file', 'x'), ('hook', 'stop'), ('hooks', 'install'), ('status',), ('structure',),
-                     ('progress', 'update', '--changes', 'x.json', '--exclusive')):
-            p = self.run_cli(*args)
-            self.assertEqual(p.returncode, 2, args)
-        self.assertEqual(before, snapshot(self.root))
+    def test_migration_previews_then_applies_only_verified_members(self):
+        (self.child / "USAGE.md").write_text("# Usage\n## Start\nEat a pear.\n")
+        for command in (["add", "USAGE.md"], ["-c", "user.email=a@example.com", "-c",
+                        "user.name=Author", "commit", "-qm", "Seed"]):
+            subprocess.run(["git", *command], cwd=self.child, check=True)
+        self.cli(*FLAGS)
+        for args in (["pear"], ["--all", "--apply", "--dry-run"]):
+            self.assertIn("FEATURES.md", self.cli("migrate", *args))
+            self.assertFalse((self.child / "FEATURES.md").exists())
+        membership = self.child / ".horsemen/product.json"
+        content = membership.read_text()
+        membership.write_text(content.replace('"farm"', '"elsewhere"'))
+        self.assertIn("WORKSPACE_MISMATCH", self.cli("migrate", "--all", "--apply", status=1))
+        self.assertFalse((self.child / "FEATURES.md").exists())
+        membership.write_text(content)
+        self.cli("migrate", "--all", "--apply")
+        self.assertTrue((self.child / "FEATURES.md").exists())
+        self.assertIn("No changes", self.cli("migrate", "pear"))
 
-    def test_check_passes_a_healthy_project(self):
-        d = self.json('check', str(self.root))
-        self.assertEqual(d['schema_version'], 2)
-        self.assertEqual(d['report']['errors'], [])
-        self.assertEqual(d['report']['records'], ['VISION.md', 'USAGE.md', 'PROGRESS.md', 'ANATOMY.md'])
-        self.assertEqual(d['report']['info']['words']['VISION.md'], len((self.root / 'VISION.md').read_text().split()))
+    def test_never_initialize_inside_a_checkout(self):
+        sub = self.child / "sub"
+        sub.mkdir()
+        self.cli("init", "--workspace", "pear/sub", *FLAGS, status=2)
+        self.assertEqual(list(sub.iterdir()), [])
+        self.cli("init", "--product", ".", status=2)
+        self.cli("--dry-run", "init", "--workspace", ".", *FLAGS)
+        self.assertFalse((self.master / ".horsemen").exists())
 
-    def test_legacy_files_are_warnings(self):
-        (self.root / 'BRAIN.md').write_text('# Brain\n')
-        (self.root / 'STATUS.md').write_text('# Status\n')
-        d = self.json('check')
-        self.assertEqual(sorted(d['report']['info']['legacy']), ['BRAIN.md', 'STATUS.md'])
-        self.assertEqual({w['code'] for w in d['report']['warnings']}, {'legacy-file'})
-        text = self.run_cli('check').stdout
-        self.assertIn('migrate', text)
-
-    def test_failed_check_exit(self):
-        (self.root / 'ANATOMY.md').unlink()
-        d = self.json('check', code=1)
-        self.assertEqual([e['code'] for e in d['report']['errors']], ['missing-record'])
-
-    def test_no_records(self):
-        with tempfile.TemporaryDirectory() as folder:
-            d = self.json('check', folder, code=1)
-            self.assertEqual(d['report']['records'], [])
-
-    def test_inspect_is_read_only_and_local(self):
-        before = snapshot(self.root)
-        d = self.json('inspect')
-        self.assertEqual(d['remote']['status'], 'not_checked')
-        self.assertNotIn('providers', d)
-        self.assertTrue(d['git']['available'])
-        self.assertEqual(d['git']['branch'], 'main')
-        self.assertIn('Next action: ask two testers', d['snapshot'])
-        self.assertIn('## Shipping', d['snapshot'])
-        self.assertNotIn('## Shipped', d['snapshot'])
-        self.assertEqual(before, snapshot(self.root))
-
-    def test_inspect_does_not_run_git_helpers(self):
-        marker = Path(self.tmp.name) / 'helper-ran'
-        helper = Path(self.tmp.name) / 'helper.sh'
-        helper.write_text('#!/bin/sh\nprintf ran >> "' + str(marker) + '"\ncat\n')
-        helper.chmod(0o755)
-        (self.root / '.gitattributes').write_text('*.md filter=spy\n')
-        self.env.git(self.root, 'config', 'filter.spy.clean', str(helper))
-        self.env.git(self.root, 'config', 'filter.spy.process', '')
-        self.env.git(self.root, 'config', 'core.fsmonitor', str(helper))
-        with (self.root / 'PROGRESS.md').open('a') as f:
-            f.write('\nChanged bytes\n')
-        self.json('inspect')
-        self.assertFalse(marker.exists(), 'Read-only inspection executed a configured helper')
-
-    def test_detached_head_is_explicit(self):
-        self.env.git(self.root, 'checkout', '--detach', '-q')
-        d = self.json('inspect')
-        self.assertIsNone(d['git']['branch'])
-        self.assertTrue(d['git']['head'])
-
-    def test_dirty_state_is_local(self):
-        (self.root / 'untracked.txt').write_text('test')
-        self.assertIn('untracked.txt', self.json('inspect')['git']['status_porcelain'])
-
-    def test_subdirectory_resolves_project(self):
-        d = self.json('inspect', str(self.root / 'src'))
-        self.assertEqual(Path(d['report']['root']), self.root.resolve())
-
-    def test_non_git_project(self):
-        root = healthy_project(self.env, Path(self.tmp.name) / 'non-git-project', git=False)
-        d = self.json('inspect', cwd=root)
-        self.assertFalse(d['git']['available'])
-
-    def test_invalid_and_file_targets(self):
-        p = self.run_cli('check', str(self.root / 'missing'), '--json')
-        self.assertEqual(p.returncode, 2)
-        self.assertEqual(json.loads(p.stdout)['status'], 'error')
-        self.assertEqual(self.run_cli('inspect', str(self.root / 'README.md'), '--json').returncode, 2)
-        self.assertEqual(self.run_cli('check', '--typo').returncode, 2)
-
-    def test_version(self):
-        p = self.run_cli('--version')
-        self.assertEqual(p.returncode, 0)
-        self.assertEqual(p.stdout.strip(), __version__)
-
-    def test_help(self):
-        for args in (('--help',), ('help',)):
-            p = self.run_cli(*args)
-            self.assertEqual(p.returncode, 0, p.stderr)
-            for word in ('check', 'inspect', 'usage', 'show', 'canvas', 'mcp'):
-                self.assertIn(word, p.stdout)
-            for word in ('brain', 'plan', 'hook'):
-                self.assertNotIn(word, p.stdout)
+    def test_serves_packaged_viewer(self):
+        self.cli(*FLAGS)
+        with subprocess.Popen([*CLI, "serve", "--port", "0"], cwd=self.master,
+                              stdout=subprocess.PIPE, text=True) as process:
+            try:
+                url = process.stdout.readline().split()[-1]
+                for path in ("/", "/catalog.css", "/viewer.js", "/assets/fonts/outfit.woff2"):
+                    with urlopen(url + path, timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+            finally:
+                process.terminate()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

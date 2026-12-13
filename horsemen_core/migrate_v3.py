@@ -12,7 +12,8 @@ from zoneinfo import ZoneInfo
 from . import binary
 from .records_v3 import (FRONT, LINK, POINTER, REQUIRED, TEMPLATES, anchors,
                          check_product, finding, sections, valid_date, visible)
-from .v3util import DATE, git, git_top, today
+from .git_read import git_read as git
+from .v3util import DATE, git_top, today
 
 
 NAMES = (*REQUIRED, "USAGE.md", "TASTE.md", "DECISIONS.md", "AGENTS.md", "CLAUDE.md")

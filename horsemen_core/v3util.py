@@ -20,8 +20,9 @@ def latest_date():
 
 def git(root, *args, ok_codes=(0,)):
     try:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         proc = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
-                              timeout=10, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+                              timeout=10, env=dict(env, GIT_OPTIONAL_LOCKS="0"),
                               errors="replace")
     except (OSError, subprocess.SubprocessError):
         return None

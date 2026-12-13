@@ -1,12 +1,13 @@
-"""Read and check the v3 asset directory. No provider calls or writes."""
+"""Check the v3 asset directory offline or ask an operator-supplied reader for evidence."""
 import json
+import os
 import re
+import subprocess
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from . import records_v3
-from .canvas import headings
 
 
 RECORDS = (records_v3.REQUIRED.keys() - {"BINARY.md"}) | {"DECISIONS.md"}
@@ -56,10 +57,9 @@ def _inventory(text):
     section, current, empty = None, None, False
     continuation = None
     inside = False
-    titles = {i: (level, title) for level, title, i in headings(text)}
     for i, row in enumerate(text.splitlines()):
-        if i in titles:
-            level, title = titles[i]
+        if match := records_v3.HEADING.match(row):
+            level, title = len(match[1]), match[2]
             current = continuation = None
             if level <= 2:
                 inside = level == 2 and title == "Assets"
@@ -339,6 +339,49 @@ def check_binary(repo, today=None):
 
 def _encode(value):
     return quote(value, safe="")
+
+
+def verify_assets(repo):
+    """Request metadata only. Never run a command or choose an endpoint from a record."""
+    root = Path(repo)
+    reader = os.environ.get("HORSEMEN_ASSET_READER", "")
+    findings = []
+    for entry in parse_binary(root / "BINARY.md"):
+        identity = {k: entry.get(k) for k in ("account", "store", "locator", "kind")}
+        label = f"{entry['id']} ({identity['account']})"
+        if identity["store"] == "doop" and entry.get("revision", "").startswith("manual:"):
+            # Offline checks still enforce expiry, fields, identity and account.
+            if entry.get("pinned", entry["revision"]) == entry["revision"]:
+                continue
+        try:
+            if not Path(reader).is_absolute():
+                raise ValueError
+            request = dict(identity, open=open_url(entry.get("open", "")), plan=fetch_plan(entry))
+            result = subprocess.run([reader], input=json.dumps(request), text=True, cwd=Path.home(),
+                                    capture_output=True, timeout=20, check=True)
+            observation = json.loads(result.stdout)
+            if (not isinstance(observation, dict) or observation.get("verified") is not True
+                    or any(observation.get(k) != v for k, v in identity.items())
+                    or observation.get("open") != request["open"]
+                    or not isinstance(observation.get("revision"), str)
+                    or not _known(observation["revision"])):
+                raise ValueError
+        except (OSError, ValueError, subprocess.SubprocessError):
+            findings.append(records_v3.finding(root, "BINARY.md", entry["line"], "ASSET_UNVERIFIED",
+                            f"{label}: access or identity unverified.",
+                            "Check the account and HORSEMEN_ASSET_READER, or confirm the original manually."))
+            continue
+        revision = observation["revision"]
+        if revision != entry.get("pinned", entry.get("revision")):
+            pinned = "pinned" in entry
+            issue = records_v3.finding(root, "BINARY.md", entry["line"],
+                                      "ASSET_PIN_CHANGED" if pinned else "ASSET_CHANGED",
+                                      f"{label}: revision changed to {revision}.",
+                                      "Restore the pinned original." if pinned else "Review before updating BINARY.md.")
+            if not pinned:
+                issue["severity"] = "warning"
+            findings.append(issue)
+    return findings
 
 
 def _drive_plan(loc, kind):

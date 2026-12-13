@@ -248,25 +248,32 @@ def _agents(text):
     return text[:text.index(START)] + GUIDANCE + text[text.index(END) + len(END):]
 
 
-def _shared(root, mode, writes, findings):
+def _shared(root, mode, writes, findings, vision):
     for name in SHARED:
         try:
             if _read(root, name) is None:
                 if mode == "init":
-                    writes[name] = (records_v3.TEMPLATES / name).read_text(encoding="utf-8")
+                    text = (records_v3.TEMPLATES / name).read_text(encoding="utf-8")
+                    if name == "VISION.md" and vision:
+                        text = re.sub(r"(?m)^We <state the promise .*$", lambda _: vision, text)
+                    writes[name] = text
                 elif mode == "check":
                     findings.append(_finding(root, name, "SHARED_MISSING", "Missing workspace record.",
                                              "Run horsemen and complete the shared template."))
         except (OSError, ValueError):
             findings.append(_finding(root, name, "SHARED_INVALID", "Cannot read workspace record.",
                                      "Use a regular UTF-8 file in the master folder."))
+    agents = root / "AGENTS.md"
+    if agents.is_symlink():
+        findings.append(_finding(root, "AGENTS.md", "AGENTS_LINKED", "Linked instructions are owner-managed.",
+                                 f"Paste this block into {agents.readlink()}:\n{GUIDANCE}", "warning"))
+        return
     try:
         text = _read(root, "AGENTS.md") or ""
         updated = _agents(text)
     except (OSError, ValueError):
         findings.append(_finding(root, "AGENTS.md", "AGENTS_INVALID", "Cannot safely manage instructions.",
-                                 "Use a local file instead of a symlink." if (root / "AGENTS.md").is_symlink()
-                                 else "Check file access and the horsemen:start and horsemen:end pair."))
+                                 "Check file access and the horsemen:start and horsemen:end pair."))
         return
     if text != updated:
         if mode == "check":
@@ -506,7 +513,7 @@ def _render(root, index, products, findings):
     return "\n".join(lines + [row[-1] for row in sorted(rows)]) + "\n"
 
 
-def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, add=None):
+def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, add=None, vision=None):
     root = Path(master).resolve(strict=True)
     if (not root.is_dir() or (root / ".git").exists() or (root / ".git").is_symlink()
             or all((root / entry).exists() for entry in GIT_INTERNALS)):
@@ -532,7 +539,7 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, a
     findings = scan["findings"]
     writes = {}
     url = f"https://horsemen.forsvn.com/{index['owner']}/~{index['id']}"
-    _shared(root, mode, writes, findings)
+    _shared(root, mode, writes, findings, vision)
     products = _members(root, index, scan, mode == "init", writes, add)
     if add and add["path"] not in products:
         return dict(index=json.loads(raw), url=url, rollup=None, findings=_ordered(findings), changes=[])
@@ -556,12 +563,13 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, a
     if not dry_run:
         for path, text in writes.items():
             _write(root, path, text)
-    return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=list(writes))
+    return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=list(writes),
+                verified=list(products))
 
 
-def init_workspace(master, id=None, name=None, owner=None, dry_run=False, timezone=None):
+def init_workspace(master, id=None, name=None, owner=None, dry_run=False, timezone=None, vision=None):
     """Adopt unambiguous children and refresh local files. Supply identity on the first run."""
-    return _run(master, "init", dry_run, id, name, owner, timezone)
+    return _run(master, "init", dry_run, id, name, owner, timezone, vision=vision)
 
 
 def add_product(master, path, id=None, color=None, dry_run=False):
@@ -582,3 +590,8 @@ def rollup(master, dry_run=False):
 def check_workspace(master):
     """Report invalid membership, coverage gaps and stale handoffs without writes."""
     return _run(master, "check", True)["findings"]
+
+
+def inspect_workspace(master):
+    """Return the check and its verified paths from one discovery pass."""
+    return _run(master, "check", True)

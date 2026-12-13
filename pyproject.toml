@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "horsemen"
 dynamic = ["version"]
-description = "Keep four project records short and current: an agent skill, a CLI, and a viewer"
+description = "Run a master workspace of Git products with a roll-up, record checks and a read-only viewer"
 requires-python = ">=3.10"
 dependencies = []
 readme = "README.md"
@@ -23,9 +23,10 @@ horsemen = "horsemen_core.cli:main"
 [tool.setuptools.dynamic]
 version = {attr = "horsemen_core.__version__"}
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["horsemen_core*"]
+[tool.setuptools]
+packages = ["horsemen_core", "horsemen_core.web"]
+package-dir = {"horsemen_core.web" = "web"}
 
 [tool.setuptools.package-data]
 horsemen_core = ["templates_v3/*.md"]
+"horsemen_core.web" = ["index.html", "catalog.css", "catalog.js", "viewer.js", "media.js", "markdown.js", "assets/fonts/outfit.woff2", "assets/fonts/Outfit-OFL.txt", "assets/icons/knight.svg", "vendor/mermaid.*"]
