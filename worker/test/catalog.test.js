@@ -29,6 +29,17 @@ test('hosted discovery pages only through authorized installations for this owne
   assert.equal(repos.at(-1).full_name, 'orchard/pear');
 });
 
+test('a Git master is not a hosted product even if its workspace index is published', async () => {
+  const reader = new R.Reader(async path => {
+    if (path.endsWith('/commits/main')) return { sha: 'a'.repeat(40), commit: { tree: { sha: 'b'.repeat(40) } } };
+    if (path.includes('/git/trees/')) return { tree: ['.horsemen/workspace.json', 'VISION.md', '.gitignore']
+      .map(path => ({ path, mode: '100644', type: 'blob' })) };
+    throw Error('Unexpected master file read');
+  });
+  reader.workspace = 'orchard/east';
+  assert.deepEqual(await reader.scanRepo({full_name: 'orchard/east', default_branch: 'main'}), []);
+});
+
 test('pinned tree supplies product membership even for empty children; no foreign records read', async () => {
   const head = 'a'.repeat(40), calls = [];
   const reader = new R.Reader(async path => {

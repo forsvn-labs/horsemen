@@ -54,3 +54,10 @@ class LocalWorkspace(unittest.TestCase):
         result = self.load_child()
         self.assertTrue(result["project"]["legacy"])
         self.assertNotIn("Private old record", str(result))
+
+    def test_git_master_reads_only_indexed_children_without_refresh_writes(self):
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        subprocess.run(["git", "init", "-q", self.root / "other"], check=True)
+        reader = WorkspaceReader(self.root)
+        self.assertEqual(["example/~farm", "example/pear"], [r["full_name"] for r in reader.repositories()])
+        self.assertFalse((self.root / ".gitignore").exists())

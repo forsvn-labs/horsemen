@@ -20,6 +20,22 @@ async function probe(data) {
 }
 
 const name = gen.string({charset: 'alphanumeric', minLength: 1, maxLength: 8}).map(s => 'x' + s.toLowerCase());
+propTest('Git and plain masters refresh identically except for child ignores', {...budget, maxRuns: 12},
+  property(gen.uniqueArray(name, {minLength: 1, maxLength: 4}), gen.constantFrom('', '\n', '\r\n'), name,
+    async (names, ending, note) => {
+      const children = names.map((n, i) => i % 2 ? `group one/${n}` : n);
+      const owner = `# ${note}\r\n*.tmp${ending}`;
+      const [{ignore, ...plain}, {ignore: managed, ...git}] = await probe({children, owner});
+      assert.deepEqual(git, plain);
+      assert.deepEqual(git.changes, []);
+      assert.deepEqual(git.findings, []);
+      assert.equal(git.tracked, '');
+      assert.equal(ignore, owner);
+      assert.equal(managed, owner + (ending ? '' : '\n') + '# horsemen:children:start\n' +
+        children.sort().map(c => `/${c}/\n`).join('') + '# horsemen:children:end\n');
+    // tpbt1_VFBCVAEA6C2uYM4cWokJAAEAAAEAAD4AAAIAAAIAAAMAAAEAAD4AAAIACgAABQEABQIABAEBAwIBAgAFAQMFAQAGAwEGAwIGAu02xck
+    }).example([['xa'], '', 'xa']));
+
 propTest('only HTTPS asset links resolve or open', budget,
   property(gen.constantFrom('javascript:', 'file:', '', 'data:', 'ftp:', 'http:', 'https:', 'HTTPS:'), name,
     async (scheme, id) => {

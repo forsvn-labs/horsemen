@@ -6,7 +6,11 @@ const identity = ['--owner', 'farm', '--id', 'farm', '--name', 'Farm', '--vision
 const members = ['apple', 'p3302', 'p3385']; // Deliberate 24-bit color collision.
 const children = [...members, 'wrong-owner', 'wrong-id', 'wrong-origin'];
 const membership = '.horsemen/product.json';
+const owner = '# Keep\r\n*.tmp\r\n';
+const block = '# horsemen:children:start\n' + [...children].sort().map(c => `/${c}/\n`).join('') +
+  '# horsemen:children:end\n';
 const setup = async (seed: bigint) => {
+  const versioned = seed % 2n === 1n;
   const dir = fixture(), root = `${dir}/master`, reference = `${dir}/serial`;
   write(`${dir}/instructions`, 'Owner text\r\n');
   mkdirSync(`${dir}/empty`);
@@ -33,28 +37,34 @@ const setup = async (seed: bigint) => {
   }
   build(root, order);
   build(reference, children);
+  if (versioned) git(root, 'init', '-q');
+  write(`${root}/.gitignore`, owner);
   const initial = digest(root);
   await cli(reference, identity, 1);
-  return {dir, root, initial, expected: digest(reference, true),
+  return {dir, root, initial, versioned, expected: digest(reference, true),
     repos: children.map(c => digest(`${root}/${c}/.git`))};
 };
 
 type Action = {op: 'preview' | 'refresh' | 'init'};
 const master = host({
   open: ctx => setup(ctx.seed),
-  async act({root}, {op}: Action) {
-    const args = op === 'preview' ? [...identity, '--dry-run'] : op === 'init' ? identity : [];
+  async act({root, versioned}, {op}: Action) {
+    const init = versioned ? ['init', '--workspace', '.', ...identity] : identity;
+    const args = op === 'preview' ? [...init, '--dry-run'] : op === 'init' ? init : [];
     const output = await cli(root, args, 1); // Three deliberately excluded checkouts.
     return ['OWNER_MISMATCH', 'WORKSPACE_MISMATCH', 'AGENTS_LINKED'].every(code => output.includes(code));
   },
-  observe({root, dir, repos, initial, expected}) {
+  observe({root, dir, repos, initial, expected, versioned}) {
     const index = `${root}/.horsemen/workspace.json`;
     const ready = existsSync(index);
     return {
-      ready, plain: !existsSync(`${root}/.git`),
+      ready, sameMode: existsSync(`${root}/.git`) === versioned,
+      ignore: read(`${root}/.gitignore`) === owner + (versioned && ready ? block : ''),
+      isolated: !versioned || (!git(root, 'ls-files') && (!ready ||
+        !git(root, 'ls-files', '--others', '--exclude-standard', '--', ...children))),
       untouched: children.every((c, i) => repos[i] === digest(`${root}/${c}/.git`)),
       linked: readlinkSync(`${root}/AGENTS.md`) === '../instructions' && read(`${dir}/instructions`) === 'Owner text\r\n',
-      exact: ready ? digest(root, true) === expected : digest(root) === initial,
+      exact: ready ? digest(root, true, true) === expected : digest(root) === initial,
       ids: ready ? JSON.parse(read(index)).children.map(c => c.id) : [],
       colors: ready ? members.map(c => JSON.parse(read(`${root}/${c}/${membership}`)).color) : [],
       rollup: ready ? read(`${root}/.horsemen/rollup.md`) : '',
@@ -83,7 +93,8 @@ export default test<Action, {round: number}, {master: typeof master}>({
   },
   reply(_, sent, ok) { assert(ok, 'reports-exclusions', sent.action.op); },
   check({snapshots: {master: s}, state}) {
-    assert(s.plain && s.untouched && s.linked, 'plain-master-and-owner-instructions');
+    assert(s.sameMode && s.untouched && s.linked, 'master-and-owner-instructions');
+    assert(s.ignore && s.isolated, 'deterministic-ignores-and-no-tracked-children');
     expect(s.ready, 'preview-never-writes').toEqual(state.round >= 2);
     assert(s.exact, 'byte-identical-to-serial-with-no-temp-files');
     if (!s.ready) return;

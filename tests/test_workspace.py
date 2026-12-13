@@ -1,4 +1,4 @@
-"""The workspace is a plain directory. Only its children use Git."""
+"""Plain and Git masters keep product checkouts independent."""
 import json
 import os
 import subprocess
@@ -185,6 +185,86 @@ class WorkspaceTest(unittest.TestCase):
         self.assertFalse(self.index.parent.exists())
         self.assertFalse((self.root / "AGENTS.md").exists())
 
+    def test_git_master_ignores_checkouts_even_when_not_adopted(self):
+        self.git(self.root, "init", "-q")
+        self.repo(".git/hidden")
+        tree = self.repo("group/pear")
+        self.git(tree, "commit", "-q", "--allow-empty", "-m", "start")
+        self.git(tree, "worktree", "add", "-q", "--detach", str(self.root / "linked"))
+        self.repo("group/pear/nested")
+        self.repo("foreign", "git@github.com:other/berry.git")
+        self.repo("ambiguous", "https://example.invalid/berry")
+        self.repo("a[1]*?")
+        (self.root / "a1x").write_text("Keep visible")
+        ignore = self.root / ".gitignore"
+        before, after = b"# owner \xff\r\n", b"\r\n*.log\r\n# last"
+        ignore.write_bytes(before + b"# horsemen:children:start\r\n/old/\r\n# horsemen:children:end" + after)
+        original = ignore.read_bytes()
+        plan = self.init(dry_run=True)
+        self.assertEqual(original, ignore.read_bytes())
+        self.assertIn(".gitignore", plan["changes"])
+        self.assertEqual(plan, self.init())
+        self.assertEqual(["a[1]*?", "group/pear"], plan["verified"])
+        self.assertEqual(before + b"# horsemen:children:start\n/a\\[1]\\*\\?/\n/ambiguous/\n"
+                         b"/foreign/\n/group/pear/\n/linked/\n# horsemen:children:end" + after,
+                         ignore.read_bytes())
+        self.assertEqual([], self.init()["changes"])
+        self.assertEqual("", self.git(self.root, "ls-files"))
+        self.git(self.root, "add", "-A")
+        self.assertEqual("a1x\n", self.git(self.root, "ls-files", "--", "a1x"))
+        self.assertEqual("", self.git(self.root, "ls-files", "--", "group", "linked", "foreign",
+                                      "ambiguous", "a[[]1]*"))
+
+    def test_git_check_detects_gitlinks_files_and_effective_unignore(self):
+        self.git(self.root, "init", "-q")
+        (self.root / "group/pear").mkdir(parents=True)
+        (self.root / "group/pear/notes").write_text("Tracked before checkout")
+        self.git(self.root, "add", "group/pear/notes")
+        self.git(self.root / "group/pear", "init", "-q")
+        apple = self.repo("apple")
+        self.git(apple, "commit", "-q", "--allow-empty", "-m", "start")
+        self.git(self.root, "update-index", "--add", "--cacheinfo",
+                 "160000," + self.git(apple, "rev-parse", "HEAD").strip() + ",apple")
+        self.repo("plum")
+        tracked = self.git(self.root, "ls-files", "-s")
+        self.init()
+        ignore = self.root / ".gitignore"
+        content = ignore.read_bytes() + b"!/plum/\n"
+        ignore.write_bytes(content)
+        issues = workspace.check_workspace(self.root)
+        self.assertEqual({"apple", "group/pear"}, {f["path"] for f in issues if f["code"] == "CHILD_TRACKED"})
+        self.assertEqual(["plum"], [f["path"] for f in issues if f["code"] == "CHILD_NOT_IGNORED"])
+        for f in issues:
+            self.assertEqual("error", f["severity"])
+            self.assertIn("git rm" if f["code"] == "CHILD_TRACKED" else ".gitignore", f["fix"])
+        self.assertEqual(content, ignore.read_bytes())
+        self.assertEqual(tracked, self.git(self.root, "ls-files", "-s"))
+
+    def test_linked_master_is_not_its_own_product(self):
+        self.git(self.root, "init", "-q")
+        self.git(self.root, "commit", "-q", "--allow-empty", "-m", "start")
+        linked = self.root / "other-branch"
+        self.git(self.root, "worktree", "add", "-q", "--detach", str(linked))
+        self.repo("other-branch/pear")
+        self.assertEqual([], self.init()["verified"])
+        self.assertFalse((linked / workspace.PRODUCT).exists())
+        self.assertEqual("/other-branch/", (self.root / ".gitignore").read_text().splitlines()[1])
+        self.assertEqual(["pear"], workspace.init_workspace(linked, "farm", "Farm", "fruit")["verified"])
+        self.assertEqual([], workspace.check_workspace(linked))
+
+    def test_ignore_marker_damage_and_symlinks_never_overwrite_owner_files(self):
+        self.git(self.root, "init", "-q")
+        self.repo("pear")
+        ignore = self.root / ".gitignore"
+        ignore.write_bytes(b"# horsemen:children:start\nKeep this!\n")
+        self.assertIn("GITIGNORE_INVALID", {f["code"] for f in self.init()["findings"]})
+        self.assertEqual(b"# horsemen:children:start\nKeep this!\n", ignore.read_bytes())
+        ignore.unlink()
+        ignore.symlink_to(self.outside / "escape")
+        self.assertIn("GITIGNORE_INVALID", {f["code"] for f in self.init()["findings"]})
+        self.assertTrue(ignore.is_symlink())
+        self.assertFalse((self.outside / "escape").exists())
+
     def test_interrupted_replace_keeps_prior_rollup_and_removes_temp_file(self):
         tree = self.repo("apple")
         self.init()
@@ -259,7 +339,7 @@ class WorkspaceTest(unittest.TestCase):
                 self.assertEqual(before, self.snapshot())
         self.assertTrue((tree / ".horsemen/product.json").is_file())
 
-    def test_never_write_through_symlinks_or_convert_a_repo(self):
+    def test_never_write_through_symlinks_or_convert_a_member(self):
         tree = self.repo("apple")
         (tree / ".horsemen").symlink_to(self.outside)
         self.assertTrue(self.init()["findings"])
@@ -270,9 +350,10 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue(self.rollup.is_symlink())
         self.assertEqual([], list(self.outside.iterdir()))
         (tree / ".horsemen").unlink()
+        self.membership(tree)
         with self.assertRaises(ValueError):
             workspace.init_workspace(tree, "orchard", "Orchard", "fruit")
-        self.assertFalse((tree / ".horsemen").exists())
+        self.assertFalse((tree / workspace.INDEX).exists())
 
     def test_rollup_orders_blocks_dates_and_ids_and_rebases_links(self):
         self.records(self.repo("group a/apple"), DIARY.replace("None", "Needs help"))

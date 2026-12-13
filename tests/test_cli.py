@@ -68,6 +68,31 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
                 self.assertEqual(set(self.master.iterdir()), {link, self.child})
                 self.assertFalse((self.child / ".horsemen").exists())
 
+    def test_explicit_init_then_git_master_commands(self):
+        subprocess.run(["git", "init", "-q", self.master], check=True)
+        config = self.master / ".git/config"
+        before = config.read_bytes()
+        self.assertIn("state:", self.cli())
+        args = ["init", "--workspace", str(self.master), *FLAGS]
+        self.assertIn("Would change: .gitignore", self.cli(*args, "--dry-run", cwd=self.child))
+        ignore = self.master / ".gitignore"
+        self.assertFalse(ignore.exists())
+        self.assertIn("https://horsemen.forsvn.com/example/~farm", self.cli(*args, cwd=self.child))
+        self.assertEqual(before, config.read_bytes())
+        self.assertEqual("farm", json.loads((self.child / ".horsemen/product.json").read_text())["workspace"]["id"])
+        self.assertIn("No changes.", self.cli())
+        self.cli("init", "--product", ".", status=2)
+        self.cli("init", "--workspace", "pear", *FLAGS, status=2)
+        ignore.unlink()
+        self.assertIn("CHILD_NOT_IGNORED", self.cli("check", "--json", status=1))
+        self.assertFalse(ignore.exists())
+        self.assertIn("Changed: .gitignore", self.cli("update"))
+        subprocess.run(["git", "init", "-q", self.master / "group/apple"], check=True)
+        self.assertIn("Changed: .gitignore", self.cli("add", "group/apple"))
+        self.assertIn("No changes.", self.cli("rollup"))
+        self.assertNotIn("CHILD_NOT_IGNORED", self.cli("check", "--all", status=1))
+        self.assertIn("state:", self.cli(cwd=self.child))
+
     def test_check_all_joins_sorted_findings_without_writes(self):
         self.cli(*FLAGS)
         self.cli("init", "--product", "pear")
@@ -85,6 +110,8 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
                         "user.name=Author", "commit", "-qm", "Seed"]):
             subprocess.run(["git", *command], cwd=self.child, check=True)
         self.cli(*FLAGS)
+        subprocess.run(["git", "init", "-q", self.master], check=True)
+        self.assertIn("Changed: .gitignore", self.cli())
         for args in (["pear"], ["--all", "--apply", "--dry-run"]):
             self.assertIn("FEATURES.md", self.cli("migrate", *args))
             self.assertFalse((self.child / "FEATURES.md").exists())
@@ -98,7 +125,7 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
         self.assertTrue((self.child / "FEATURES.md").exists())
         self.assertIn("No changes", self.cli("migrate", "pear"))
 
-    def test_never_initialize_inside_a_checkout(self):
+    def test_never_initialize_in_a_checkout_subdirectory(self):
         sub = self.child / "sub"
         sub.mkdir()
         self.cli("init", "--workspace", "pear/sub", *FLAGS, status=2)
@@ -109,6 +136,11 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
 
     def test_serves_packaged_viewer(self):
         self.cli(*FLAGS)
+        self.serve()
+        subprocess.run(["git", "init", "-q", self.master], check=True)
+        self.serve()
+
+    def serve(self):
         with subprocess.Popen([*CLI, "serve", "--port", "0"], cwd=self.master,
                               stdout=subprocess.PIPE, text=True) as process:
             try:

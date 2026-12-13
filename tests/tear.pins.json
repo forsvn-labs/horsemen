@@ -4,6 +4,12 @@
   "outDir": "tests/tear-regressions",
   "pins": [
     {
+      "id": "git-master-preview",
+      "kind": "bug",
+      "file": "workspace.tear.ts",
+      "token": "tpbt1_VFBCVAEBTE7tn2lYDCMBAAABAAAAAQACAKlWW_8"
+    },
+    {
       "id": "evidence-query",
       "kind": "bug",
       "file": "migration.tear.ts",
