@@ -2,15 +2,15 @@
 
 ## 2026-12-13
 
-**Shipped:** Nothing shipped to the live site today. In the v3 preview, you can now keep a history of shared notes in the master folder.
+**Shipped:** Horsemen v3 went live at [horsemen.forsvn.com](https://horsemen.forsvn.com). The first FORSVN setup ran in a plain folder. A second run printed `No changes.` Thirteen child repositories merged their v3 migrations.
 
-**For people:** Start tomorrow in the folder you already use. You can see which product needs a hand and which ones still have no notes. Each team keeps its own history. Before you save shared changes, run `horsemen check` to catch a product included by mistake.
+**For people:** The owner approved our promise: “Every FORSVN product in one room: what shipped today, what comes next, and where everything lives.”
 
-**Next:** Please review the FORSVN preview and tell us what promise belongs at the top of the workspace.
+**Next:** Review the [Git master change](https://github.com/forsvn-labs/horsemen/commit/9369b4512cea71e2adc993466b3ad8d0cda58ccc). After it merges, the integrator runs `git init` in the master, then `horsemen` and `horsemen check` before saving shared changes. Each product keeps its own history.
 
-**Blocked:** We need the owner’s vision before the first live FORSVN setup.
+**Blocked:** None
 
-**Proof:** [Workspace commands](https://github.com/forsvn-labs/horsemen/commit/eb7321c8625b88572158e3948d5843aab7e4d9d6) · [Viewer](https://github.com/forsvn-labs/horsemen/commit/0f6eabf47a138ff8a599b3969a10c4f2b858f4f4) · [Separate histories](https://github.com/forsvn-labs/horsemen/commit/9369b4512cea71e2adc993466b3ad8d0cda58ccc) · [Try it](FEATURES.md#start-a-workspace)
+**Proof:** [PR #77](https://github.com/forsvn-labs/horsemen/pull/77) merged as [09a083f](https://github.com/forsvn-labs/horsemen/commit/09a083f). Worker `26b222f2-36b5-49d2-bad3-5a7b53352996` passed the [health check](https://horsemen.forsvn.com/healthz). [Try it](FEATURES.md#start-a-workspace)
 
 ## 2026-12-07
 
