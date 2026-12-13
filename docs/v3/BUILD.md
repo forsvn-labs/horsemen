@@ -36,7 +36,7 @@ and resolves merges.
 | W3 Anatomy | `horsemen_core/anatomy_scan.py`, its tests and fixtures |
 | W4 Binary | `horsemen_core/binary.py`, its tests and fixtures |
 | W5 Skill | `horsemen/` (SKILL.md, references, scripts/check.sh) |
-| W6 Viewer | `web/`, `worker/`, `DESIGN.md`, browser E2E scripts |
+| W6 Viewer | `web/`, `worker/`, `DESIGN.md`, browser E2E scripts, `scripts/serve_gui.py`, `horsemen_core/gui.py`, `horsemen_core/session_reader.py`, `horsemen_core/gui_links.py` |
 
 Each Python module exposes plain functions that return findings as
 dictionaries with `repo`, `path`, `line`, `code`, `severity`, `message` and
