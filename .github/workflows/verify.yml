@@ -48,6 +48,9 @@ jobs:
           import os, subprocess, sys, time
           budget = int(os.environ["VERIFY_BUDGET_SECONDS"])
           started = time.monotonic()
+          # Prime imports once on this fresh runner. The many -B CLI processes
+          # can read bytecode but cannot populate it for the next invocation.
+          subprocess.run([sys.executable, "-m", "horsemen_core", "--version"], check=True)
           code = subprocess.call([
               sys.executable, "-B", "scripts/verify.py",
               "--jobs", "2",
