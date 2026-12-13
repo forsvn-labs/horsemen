@@ -26,8 +26,7 @@ tests against it. The output directory holds the logs, `verification.json`,
 and both artifacts. CI runs the same command with `--jobs 2` on Linux and
 macOS with Python 3.10 and 3.14.
 
-Browser checks and real agent sessions are separate; see the Run section of
-[ANATOMY.md](ANATOMY.md).
+Run the [browser checks](ANATOMY.md#run) separately.
 
 ## Make a change
 

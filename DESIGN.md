@@ -107,9 +107,9 @@ Production here identifies the implementation selected for v3. It does not indic
 
 | Surface | Where in code | Canvas page |
 | --- | --- | --- |
-| Local workspace | [Working files](horsemen_core/session_reader.py) and [viewer](web/viewer.js) | [05 Bauhaus](https://doop.design/c/MEZiTzxboK?page=OfJ9PpBA36) |
-| Hosted viewer | [GitHub reader](web/hosted-reader.js) and [viewer](web/viewer.js) | [05 Bauhaus](https://doop.design/c/MEZiTzxboK?page=OfJ9PpBA36) |
-| Sign-in page | [Worker](worker/src/index.js) and [stylesheet](web/catalog.css) | [05 Bauhaus](https://doop.design/c/MEZiTzxboK?page=OfJ9PpBA36) |
+| Local workspace | [Working files](horsemen_core/session_reader.py) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| Hosted viewer | [GitHub reader](web/hosted-reader.js) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| Sign-in page | [Worker](worker/src/index.js) and [stylesheet](web/catalog.css) | [05 Bauhaus](BINARY.md#05-bauhaus) |
 
 ## Taste and rationale
 

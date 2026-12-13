@@ -1,0 +1,143 @@
+# Features
+
+## Start
+
+Install the [v3 CLI](README.md#quick-start). Start in a plain folder with
+one Git checkout per product. Examples use a fictional workspace, Farm,
+with a child named `pear`. Replace these names with yours.
+
+## Features
+
+### Start a workspace
+
+1. Run `horsemen --dry-run`. Give the ID, display name, GitHub owner and vision.
+2. Review proposed paths and any ownership conflicts. Run `horsemen` to apply.
+3. Complete the shared Vision, Anatomy and Binary prompts. Review each child’s membership before committing it there.
+
+**Result:** Open `.horsemen/rollup.md` for the latest day in each product. The last link printed is the hosted workspace address.
+
+**Example:** `horsemen init --workspace . --id farm --name Farm --owner example --vision "We help growers sell locally." --dry-run` lists planned files and the roll-up.
+
+**Tip:** The default clock is Asia/Ho_Chi_Minh. Use `--timezone UTC` at setup to change it. If AGENTS.md is linked, paste the printed block in its target yourself.
+
+**Limits:** The command neither initializes Git nor stages files. It skips ambiguous origins and other owners. The hosted site needs committed memberships and a compatible deployment.
+
+### Add a product
+
+1. Place the checkout inside the master. Verify its origin.
+2. Run `horsemen add pear --dry-run`, then repeat without the flag.
+
+**Result:** The index and roll-up include Pear. Its color and ID travel with the checkout.
+
+**Example:** `horsemen add pear --color '#287547'` sets a unique color or reports a conflict.
+
+**Tip:** Use `--id pear` to name a new product. Run `add` after verifying a moved checkout.
+
+**Limits:** Existing IDs are permanent. Use a relative path without symlinks.
+
+### Initialize child records
+
+1. Check for old records. If present, use migration instead.
+2. Run `horsemen init --product pear` and fill each prompt from owner input or evidence.
+
+**Result:** Only missing records are created. Existing README and release history survive.
+
+**Example:** `horsemen init --product pear --dry-run` lists missing templates.
+
+**Tip:** Ask the owner for the promise and a real trade-off before editing Vision.
+
+**Limits:** Templates are drafts. They fail checks until you replace the prompts.
+
+### Migrate a product
+
+1. Save any edits to migration targets. Run `horsemen migrate pear`.
+2. Check the source commit, planned files, link changes and review gaps. Resolve conflicts first.
+3. Run `horsemen migrate pear --apply`. Review the diff, fill the gaps, check the child and commit it separately.
+
+**Result:** FEATURES replaces USAGE, dated days replace the old queue, and off-Git originals get BINARY entries for verification.
+
+**Example:** `horsemen migrate --all` previews indexed children and reports conflicts separately.
+
+**Tip:** Repeat the preview. A converted product says `No changes.` Refresh the master with `horsemen`.
+
+**Limits:** A dirty target or conflicting destination blocks that product. Review gaps need a person. See the [migration guide](horsemen/references/migrate.md).
+
+### CLI
+
+1. Run `horsemen check pear` to check a product or `horsemen check` for the master.
+2. Follow each file and line to the suggested fix. Repeat after editing.
+
+**Result:** Exit 0 means clean or warnings only, 1 means findings, and 2 means a bad invocation or unreadable root.
+
+**Example:** `horsemen check --all --json` prints a sorted array of findings. A clean run prints `[]`.
+
+**Tip:** `horsemen update pear` lists evidence gaps for review. `horsemen` inside Pear prints its handoff and record links.
+
+**Limits:** Offline checks do not prove delivery, current access or the owner’s intent.
+
+### Agent skill
+
+1. Copy the [skill](horsemen/) into your agent’s skills folder. Start the session in the master.
+2. Read the roll-up and workspace vision, then the chosen child’s newest day.
+3. Edit changed facts. Merge today’s results into one entry with proof. Check the child, then run `horsemen` in the master.
+
+**Result:** The next reader sees the new handoff without searching chat.
+
+**Example:** `horsemen rollup` rebuilds the indexed handoffs. A second run reports `No changes.` if the files match.
+
+**Tip:** `horsemen update` in the master also discovers new children.
+
+**Limits:** The skill gives instructions. It cannot run a session or commit for you.
+
+### Viewer
+
+1. Run `horsemen serve` and open <http://127.0.0.1:8787>.
+2. Open the workspace. Select **Blocked** or **Missing records**, then choose a product.
+3. Open a record, or use **Jump** to find a heading. Refresh after edits.
+
+**Result:** You see local working files, including uncommitted changes.
+
+**Example:** `horsemen serve --port 8790` prints the loopback URL on port 8790.
+
+**Tip:** On a [hosted instance](worker/README.md), sign in with GitHub. Use `/example/~farm` for Farm or `/example/pear` for Pear.
+
+**Limits:** Both viewers are read-only. Hosted records come from accessible default branches. Shared master files stay local.
+
+### Try a shipped change
+
+1. Open a product’s **Diary** and select **Try it** for the outcome.
+2. Follow the steps and compare the result with the linked proof.
+
+**Result:** A feature link opens its task. A live link opens the published action.
+
+**Example:** `horsemen serve` starts the viewer. In Horsemen’s diary, the December 13 link opens [Start a workspace](#start-a-workspace).
+
+**Tip:** Open Changelog to distinguish a preview from a release.
+
+**Limits:** A merge alone does not prove deployment. Historical tasks may have [retired](CHANGELOG.md#unreleased).
+
+### Find an original
+
+1. Open **Binary**, search by title or use, then choose **Open original** or **Copy recipe**.
+2. Match the named account in Anatomy and verify the exact target before using it.
+
+**Result:** You can find the editable source and see when someone last checked it.
+
+**Example:** `horsemen check pear --online` reports unverified entries when no authorized reader is configured.
+
+**Tip:** Use `horsemen update pear --verify-assets` to review changed revisions. Record only confirmed dates and revisions. See the [reader contract](ANATOMY.md#run).
+
+**Limits:** Offline evidence expires after 30 days unless pinned. Provider access is separate. The CLI never renews a date automatically.
+
+### Design and taste
+
+1. Look up the surface in [Design](DESIGN.md#surface-map). Follow the code and original links.
+2. Compare the production rule with the owner’s evidence before proposing a change.
+
+**Result:** You can tell a preference from a rule that applies today.
+
+**Example:** `horsemen check pear` reports a surface with two production versions.
+
+**Tip:** Use [05 Bauhaus](BINARY.md#05-bauhaus) for the selected direction.
+
+**Limits:** The check validates structure. The owner decides which preferences become rules.
