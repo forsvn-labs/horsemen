@@ -98,6 +98,47 @@ class WorkspaceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             workspace.read_product(tree)
 
+    def test_add_targets_one_child_and_reconciles_moves_and_origins(self):
+        self.init()
+        tree = self.repo("pear", "https://github.com/fruit/pear.git")
+        other = self.repo("second")
+        before = self.snapshot()
+        plan = workspace.add_product(self.root, "pear", "orchard-pear", "#112233", dry_run=True)
+        self.assertEqual(before, self.snapshot())
+        result = workspace.add_product(self.root, "pear", "orchard-pear", "#112233")
+        self.assertEqual(plan, result)
+        self.assertEqual([], result["findings"])
+        self.assertFalse((other / ".horsemen").exists())
+        self.assertEqual("orchard-pear", workspace.read_product(tree)["id"])
+        self.assertEqual("#112233", workspace.read_product(tree)["color"])
+        self.assertEqual([], workspace.add_product(self.root, "pear", "orchard-pear", "#112233")["changes"])
+        self.git(tree, "remote", "set-url", "origin", "https://github.com/fruit/pears.git")
+        result = workspace.add_product(self.root, "pear", color="#abcdef")
+        self.assertEqual("fruit/pears", result["index"]["children"][0]["github"])
+        self.assertIn("#abcdef", self.rollup.read_text())
+        tree.rename(self.root / "moved")
+        self.assertTrue(self.init()["findings"])
+        result = workspace.add_product(self.root, "moved")
+        self.assertEqual([], result["findings"])
+        self.assertEqual(["moved", "second"], [c["path"] for c in result["index"]["children"]])
+        self.assertEqual([], workspace.check_workspace(self.root))
+
+    def test_add_rejects_unsafe_paths_identity_changes_and_duplicate_colors(self):
+        self.repo("apple")
+        self.repo("pear")
+        self.init()
+        self.repo("foreign", "git@github.com:elsewhere/pear.git")
+        before = self.snapshot()
+        for path in ("../outside", "/absolute", "apple/.git", "unknown"):
+            with self.assertRaises(ValueError):
+                workspace.add_product(self.root, path)
+        for params in (dict(path="pear", id="renamed"), dict(path="pear", color="#529890"),
+                       dict(path="foreign")):
+            result = workspace.add_product(self.root, **params)
+            self.assertTrue(result["findings"])
+            self.assertEqual([], result["changes"])
+        self.assertEqual(before, self.snapshot())
+
     def test_shared_templates_and_managed_instructions_preserve_user_files(self):
         vision = self.root / "VISION.md"
         vision.write_text("We grow fruit.")
@@ -123,6 +164,34 @@ class WorkspaceTest(unittest.TestCase):
         agents.write_text("<!-- horsemen:start -->\nUnfinished owner notes\n")
         before = self.snapshot()
         self.assertTrue(workspace.rollup(self.root)["findings"])
+        self.assertEqual(before, self.snapshot())
+
+    def test_linked_agent_instructions_stay_owned_by_the_child(self):
+        real = self.repo("settings") / "AGENTS.md"
+        real.write_text("Shared instructions\n")
+        alias = self.root / "AGENTS.md"
+        alias.symlink_to(real)
+        result = self.init()
+        self.assertEqual(["AGENTS_INVALID"], [f["code"] for f in result["findings"]])
+        self.assertIn("symlink", result["findings"][0]["fix"])
+        self.assertTrue(alias.is_symlink())
+        self.assertEqual("Shared instructions\n", real.read_text())
+
+    def test_reject_bare_repo_as_master_and_preserve_its_files(self):
+        self.git(self.root, "init", "-q", "--bare")
+        with self.assertRaises(ValueError):
+            self.init()
+        self.assertFalse(self.index.parent.exists())
+        self.assertFalse((self.root / "AGENTS.md").exists())
+
+    def test_interrupted_replace_keeps_prior_rollup_and_removes_temp_file(self):
+        tree = self.repo("apple")
+        self.init()
+        self.records(tree)
+        before = self.snapshot()
+        with patch("os.replace", side_effect=OSError("read-only")):
+            with self.assertRaises(OSError):
+                workspace.rollup(self.root)
         self.assertEqual(before, self.snapshot())
 
     def test_init_dry_run_colors_and_idempotent_refresh(self):

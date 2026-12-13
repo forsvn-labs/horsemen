@@ -21,6 +21,7 @@ SKIP = {
     ".turbo", ".yarn", ".pnpm-store", ".bun", ".npm", ".cargo", ".swiftpm",
     "target", "build", "dist", "out", "coverage", "DerivedData",
 }
+GIT_INTERNALS = {"HEAD", "objects", "refs"}
 OWNER = r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*"
 GITHUB = re.compile(rf"{OWNER}/(?!\.{{1,2}}$)[a-zA-Z0-9_.-]+")
 V3 = tuple(records_v3.REQUIRED)
@@ -87,7 +88,7 @@ def _walk(root, directory, findings):
     try:
         entries = sorted(directory.iterdir())
         names = {entry.name for entry in entries}
-        if {"HEAD", "objects", "refs"} <= names and ".git" not in names:
+        if GIT_INTERNALS <= names and ".git" not in names:
             return  # Bare repository or Git administrative directory.
         if ".git" in names:
             marker = directory / ".git"
@@ -264,7 +265,8 @@ def _shared(root, mode, writes, findings):
         updated = _agents(text)
     except (OSError, ValueError):
         findings.append(_finding(root, "AGENTS.md", "AGENTS_INVALID", "Cannot safely manage instructions.",
-                                 "Check file access and the horsemen:start and horsemen:end pair."))
+                                 "Use a local file instead of a symlink." if (root / "AGENTS.md").is_symlink()
+                                 else "Check file access and the horsemen:start and horsemen:end pair."))
         return
     if text != updated:
         if mode == "check":
@@ -325,12 +327,28 @@ def read_product(child_path):
     return data
 
 
-def _members(root, index, scan, refresh, writes):
+def _members(root, index, scan, refresh, writes, add):
     """Retain every old entry; project only verified checkouts. Reserve saved colors first."""
     findings = scan["findings"]
     workspace = {key: index[key] for key in ("id", "name", "owner")}
     old = {c["path"]: c for c in index["children"]}
     paths = {c["path"] for c in scan["children"]}
+    if add and add["path"] not in paths:
+        raise ValueError("Choose a discovered child worktree root.")
+    if add and add["path"] not in old:
+        # Only an explicit add can follow a declared product ID to a new path.
+        target = add["path"]
+        try:
+            product = read_product(_safe(root, target))
+        except (OSError, ValueError):
+            product = None  # Report invalid membership in the normal scan below.
+        if product:
+            for entry in index["children"]:
+                if entry["id"] == product["id"] and entry["path"] not in paths:
+                    del old[entry["path"]]
+                    entry["path"] = target
+                    old[target] = entry
+                    break
     counts = Counter(path.casefold() for path in paths | old.keys())
     duplicates = {f["path"] for f in findings if f["code"] == "DUPLICATE_REMOTE"}
     candidates = {}
@@ -349,6 +367,7 @@ def _members(root, index, scan, refresh, writes):
         path, github = child["path"], child["github"]
         origin = (github or "").casefold()
         previous = old.get(path)
+        selected = add and path == add["path"]
         if counts[path.casefold()] > 1:
             findings.append(_finding(root, path, "PATH_CONFLICT", "Paths differ only by case.",
                                      "Choose unique checkout paths."))
@@ -357,17 +376,17 @@ def _members(root, index, scan, refresh, writes):
             findings.append(_finding(root, path, "OWNER_MISMATCH", "Origin belongs to a different owner.",
                                      "Check the GitHub account or use another workspace."))
             continue
-        if previous and (previous["github"] or "").casefold() != origin:
+        if previous and not selected and (previous["github"] or "").casefold() != origin:
             findings.append(_finding(root, path, "ORIGIN_CHANGED", "Origin differs from the index.",
                                      "Verify the checkout, then reconcile it with horsemen add."))
             continue
-        if path in duplicates and not previous:
+        if path in duplicates and not (previous or selected):
             continue
         if origin in origins and origins[origin] != path:
             findings.append(_finding(root, path, "PATH_CHANGED", "Origin is indexed at a different path.",
                                      "Reconcile the checkout path with horsemen add."))
             continue
-        if not previous and not refresh:
+        if not previous and not refresh and not add:
             findings.append(_finding(root, path, "UNINDEXED", "Checkout is absent from the index.",
                                      "Run horsemen in the workspace to review and add it."))
         try:
@@ -384,42 +403,55 @@ def _members(root, index, scan, refresh, writes):
             continue
         if product:
             slug = product["id"]
-            colors[product["color"].lower()].append(path)
+        elif selected:
+            slug = (previous or {}).get("id") or add["id"]
+        elif add and not previous:
+            continue
         elif previous or not refresh:
             findings.append(_finding(root, f"{path}/{PRODUCT}", "PRODUCT_MISSING", "No membership file.",
                                      "Restore the membership or explicitly add this checkout."))
             continue
         else:
+            slug = None
+        if not slug:
             slug = re.sub("[^a-z0-9]+", "-", Path(path).name.lower()).strip("-")
-        if not slug or (previous and previous["id"] != slug):
+        if (not slug or (previous and previous["id"] != slug)
+                or (selected and add["id"] and add["id"] != slug)):
             findings.append(_finding(root, path, "ID_CONFLICT", "Cannot verify permanent product ID.",
                                      "Check the product ID or add with an explicit slug."))
             continue
         ids[slug].add(path)
-        candidates[path] = (slug, github, product)
+        color = add["color"] if selected and add["color"] else (product or {}).get("color")
+        if color:
+            colors[color.lower()].append(path)
+        if previous or refresh or selected:
+            candidates[path] = (slug, github, product, color)
 
     products = {}
     used = set(colors)
-    for path, (slug, github, product) in candidates.items():
+    for path, (slug, github, product, color) in candidates.items():
         if len(ids[slug]) > 1:
             findings.append(_finding(root, path, "ID_CONFLICT", f"Duplicate product ID: {slug}.",
                                      "Select a unique product slug."))
             continue
-        if product and len(colors[product["color"].lower()]) > 1:
+        if color and len(colors[color.lower()]) > 1:
             findings.append(_finding(root, path, "COLOR_CONFLICT", "Duplicate saved product color.",
                                      "Choose a unique #rrggbb replacement."))
             continue
-        if path not in old and not refresh:
-            continue
         if not product:
-            color = _color(index["id"], slug, used)
-            used.add(color)
+            color = color or _color(index["id"], slug, used)
+            used.add(color.lower())
             product = dict(version=3, id=slug, name=slug.replace("-", " ").title(),
                            workspace=workspace, color=color)
+            writes[f"{path}/{PRODUCT}"] = _json(product)
+        elif product["color"] != color:
+            product = dict(product, color=color)
             writes[f"{path}/{PRODUCT}"] = _json(product)
         products[path] = product
         if path not in old:
             index["children"].append(dict(id=slug, path=path, github=github))
+        elif add and path == add["path"]:
+            old[path]["github"] = github
     return products
 
 
@@ -474,9 +506,10 @@ def _render(root, index, products, findings):
     return "\n".join(lines + [row[-1] for row in sorted(rows)]) + "\n"
 
 
-def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None):
+def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, add=None):
     root = Path(master).resolve(strict=True)
-    if not root.is_dir() or (root / ".git").exists() or (root / ".git").is_symlink():
+    if (not root.is_dir() or (root / ".git").exists() or (root / ".git").is_symlink()
+            or all((root / entry).exists() for entry in GIT_INTERNALS)):
         raise ValueError("Use a plain master directory, not a Git repository.")
     try:
         raw = _read(root, INDEX)
@@ -498,9 +531,12 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None):
     scan = discover(root)
     findings = scan["findings"]
     writes = {}
+    url = f"https://horsemen.forsvn.com/{index['owner']}/~{index['id']}"
     _shared(root, mode, writes, findings)
-    products = _members(root, index, scan, mode == "init", writes)
-    if mode == "init" and (raw is None or index != json.loads(raw)):
+    products = _members(root, index, scan, mode == "init", writes, add)
+    if add and add["path"] not in products:
+        return dict(index=json.loads(raw), url=url, rollup=None, findings=_ordered(findings), changes=[])
+    if mode in ("init", "add") and (raw is None or index != json.loads(raw)):
         index["children"].sort(key=lambda child: child["path"])
         writes[INDEX] = _json(index)
     markdown = _render(root, index, products, findings)
@@ -520,13 +556,22 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None):
     if not dry_run:
         for path, text in writes.items():
             _write(root, path, text)
-    url = f"https://horsemen.forsvn.com/{index['owner']}/~{index['id']}"
     return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=list(writes))
 
 
 def init_workspace(master, id=None, name=None, owner=None, dry_run=False, timezone=None):
     """Adopt unambiguous children and refresh local files. Supply identity on the first run."""
     return _run(master, "init", dry_run, id, name, owner, timezone)
+
+
+def add_product(master, path, id=None, color=None, dry_run=False):
+    """Add or reconcile one relative checkout. Existing product IDs are permanent."""
+    path = os.fspath(path)
+    if not _relative(path) or (id is not None and not _matches(SLUG, id)):
+        raise ValueError("Use a relative checkout path and a lowercase ASCII slug.")
+    if color is not None and not _matches(COLOR, color):
+        raise ValueError("Use a #rrggbb color.")
+    return _run(master, "add", dry_run, add=dict(path=path, id=id, color=color))
 
 
 def rollup(master, dry_run=False):
