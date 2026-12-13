@@ -113,7 +113,7 @@ def _missing(values, required):
     return [key for key in required if not values.get(key) or GAP.fullmatch(values[key])]
 
 
-def _links(root, name, lines, add, cache):
+def _links(root, name, lines, add, cache, proposed):
     for number, line in enumerate(lines, 1):
         for image, label, target in LINK.findall(re.sub(r"`[^`\n]*`", "code", line)):
             if image and name == "FEATURES.md":
@@ -127,14 +127,21 @@ def _links(root, name, lines, add, cache):
                 if url.scheme or url.netloc:
                     continue
                 dest = (root / (unquote(url.path) or name)).resolve()
-                if not target or not dest.is_relative_to(root) or not dest.exists():
+                if not target or not dest.is_relative_to(root):
+                    raise ValueError
+                relative = dest.relative_to(root).as_posix()
+                if relative in proposed:
+                    if proposed[relative] is None:
+                        raise ValueError
+                elif not dest.exists():
                     raise ValueError
                 if image and name == "FEATURES.md" and dest.stat().st_size > 250 * 1024:
                     add(number, "SCREENSHOT_SIZE", "Screenshot exceeds 250 KiB.",
                         "Compress it or link the original through BINARY.md.")
                 if url.fragment and dest.suffix.lower() in (".md", ".markdown"):
                     if dest not in cache:
-                        cache[dest] = anchors(dest.read_text(encoding="utf-8"))
+                        content = proposed.get(relative)
+                        cache[dest] = anchors(content if content is not None else dest.read_text(encoding="utf-8"))
                     if unquote(url.fragment).lower() not in cache[dest]:
                         add(number, "ANCHOR_MISSING", f"No section for {target}.",
                             "Use the current heading slug.")
@@ -270,15 +277,22 @@ def _history(name, parts, add):
                 "List dated releases newest first with evidence links.")
 
 
-def check_product(path):
+def check_product(path, *, proposed=None):
+    """Validate records, optionally overlaying a migration plan without writing it."""
     root = Path(path).resolve()
     existing = {entry.name for entry in root.iterdir()}
+    proposed = proposed or {}
+    for name, content in proposed.items():
+        if content is None:
+            existing.discard(name)
+        else:
+            existing.add(name)
     findings, cache = [], {}
     for name in ("USAGE.md", "TASTE.md", *v3util.LEGACY, "PROGRESS.md"):
         file = root / name
         if name not in existing or not file.is_file() or file.is_symlink():
             continue
-        text = file.read_text(encoding="utf-8")
+        text = proposed[name] if name in proposed else file.read_text(encoding="utf-8")
         if name == "PROGRESS.md" and not re.search(r"(?m)^## Shipped\s*$", visible(text)):
             continue
         if text.startswith(POINTER):
@@ -292,10 +306,10 @@ def check_product(path):
         if name == "DECISIONS.md" and name not in existing:
             continue
         file = root / name
-        if file.is_symlink() or not file.is_file():
+        if name not in existing or (name not in proposed and (file.is_symlink() or not file.is_file())):
             add(1, "RECORD_MISSING", f"Missing regular file {name}.", "Run horsemen init --product.")
             continue
-        text = file.read_text(encoding="utf-8")
+        text = proposed[name] if name in proposed else file.read_text(encoding="utf-8")
         lines = visible(text).splitlines()
         parts = list(sections(lines))
         headings = {title for _, title, _ in parts}
@@ -316,7 +330,7 @@ def check_product(path):
                     item == "YYYY-MM-DD" or item in template
                     for item in PLACEHOLDER.findall(value)):
                 add(line, "PLACEHOLDER", "Unknown fact or template placeholder.", "Replace it with evidence.")
-        _links(root, name, lines, add, cache)
+        _links(root, name, lines, add, cache, proposed)
         if name == "PROGRESS.md":
             _diary(parts, add)
         elif name == "FEATURES.md":
