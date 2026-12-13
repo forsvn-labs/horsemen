@@ -152,18 +152,25 @@ def _record_link(link, anchors):
     return path in anchors and (not anchor or anchor.lower() in anchors[path])
 
 
+def _https(url):
+    if re.search(r"[\s\\\x00-\x1f\x7f]", url):
+        return None
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.port == 0:
+            return None
+    except ValueError:
+        return None
+    return parts
+
+
 def open_url(url):
     """Extract an HTTPS Open target from a URL or Markdown link, or None if unsafe."""
     links = _links(url)
     url = links[0] if links else url.strip("<>")
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return None
-    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
-            or re.search(r"\s", url)
-            or re.search(r"(token|signature|secret|password|authkey|api[-_]?key|sig|rlkey)=",
-                         unquote(parts.query + "&" + parts.fragment), re.I)):
+    parts = _https(url)
+    if not parts or re.search(r"(token|signature|secret|password|authkey|api[-_]?key|sig|rlkey)=",
+                              unquote(parts.query + "&" + parts.fragment), re.I):
         return None
     return url
 
@@ -175,9 +182,8 @@ def external_target(url):
     OneDrive uses (store, itemId, driveId). Opaque shares have neither ID nor
     selector and need an exact Open link.
     """
-    try:
-        parts = urlsplit(url)
-    except ValueError:
+    parts = _https(url)
+    if not parts:
         return None
     host = (parts.hostname or "").removeprefix("www.")
     path = unquote(parts.path)

@@ -163,6 +163,13 @@ _TOML_TOKEN = re.compile(
 )
 
 
+class _TomlArray(list):
+    """Keep the token position of each item, including repeated and escaped strings."""
+    def __init__(self):
+        super().__init__()
+        self.lines = []
+
+
 def _toml(text):
     def tokens():
         n = 1
@@ -208,13 +215,14 @@ def _toml(text):
                 raise ValueError(f"line {line}")
             return string(raw)
         end = "]" if take() == "[" else "}"
-        result = [] if end == "]" else {}
+        result = _TomlArray() if end == "]" else {}
         while True:
             while token == "\n":
                 take()
             if token == end:
                 break
             if end == "]":
+                result.lines.append(line)
                 result.append(value())
             else:
                 field = ".".join(key())
@@ -580,7 +588,6 @@ class _Inventory:
                     spec = spec.split("#egg=")[1]
                 self.requirement(spec, n)
             return
-        rows = text.splitlines()
         for table, key, value, n in _toml(text):
             if not key:
                 continue
@@ -590,14 +597,12 @@ class _Inventory:
                                    (("tool", "uv"), "dev-dependencies")}
                   or table in {("project", "optional-dependencies"), ("dependency-groups",),
                                ("tool", "pdm", "dev-dependencies")}):
-                if not isinstance(value, list):
+                if not isinstance(value, _TomlArray):
                     raise ValueError(f"line {n}")
-                for spec in value:
+                for spec, line in zip(value, value.lines):
                     if isinstance(spec, dict) and "include-group" in spec:
                         continue
-                    while n < len(rows) and spec not in rows[n - 1]:
-                        n += 1
-                    self.requirement(spec, n)
+                    self.requirement(spec, line)
             elif (table[:2] == ("tool", "poetry") and table[-1] in {"dependencies", "dev-dependencies"}
                   or table in {("packages",), ("dev-packages",)}):
                 version = value.get("version", "") if isinstance(value, dict) else value
