@@ -10,21 +10,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from horsemen_core import anatomy_scan, binary, workspace
 
 
-def master_case(root, case, git):
-    root.mkdir()
-    if git:
-        subprocess.run(["git", "init", "-q", root], check=True)
+def master_case(root, case):
+    # Compare the same checkouts before and after the owner adds Git.
     ignore = root / ".gitignore"
     ignore.write_bytes(case["owner"].encode())
     for child in case["children"]:
         subprocess.run(["git", "init", "-q", root / child], check=True)
-    first = workspace.init_workspace(root, "farm", "Farm", "example")
-    second = workspace.init_workspace(root)
-    files = {str(p.relative_to(root)): p.read_bytes().decode() for p in root.rglob("*")
-             if p.is_file() and ".git" not in p.parts and p != ignore}
-    tracked = workspace._git(root, "ls-files") if git else ""
-    return dict(files=files, ignore=ignore.read_bytes().decode(), tracked=tracked,
-                changes=second["changes"], findings=workspace.check_workspace(root), url=first["url"])
+
+    def snapshot():
+        result = workspace.init_workspace(root, "farm", "Farm", "example")
+        files = {str(p.relative_to(root)): p.read_bytes().decode() for p in root.rglob("*")
+                 if p.is_file() and ".git" not in p.parts and p != ignore}
+        return dict(files=files, ignore=ignore.read_bytes().decode(), findings=result["findings"], url=result["url"])
+
+    plain = snapshot()
+    subprocess.run(["git", "init", "-q", root], check=True)
+    versioned = snapshot()
+    changes = workspace.init_workspace(root)["changes"]
+    exposed = workspace._git(root, "ls-files", "--cached", "--others", "--exclude-standard", "--", *case["children"])
+    return [plain, versioned, changes, exposed]
 
 
 def probe(case):
@@ -41,7 +45,7 @@ def probe(case):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         if "children" in case:
-            return [master_case(root / mode, case, mode == "git") for mode in ("plain", "git")]
+            return master_case(root, case)
         for path, text in case["files"].items():
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)
