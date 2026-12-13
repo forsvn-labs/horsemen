@@ -17,18 +17,30 @@ an asset must produce a specific, actionable check failure.
 
 ## Master workspace
 
-One small Git repository coordinates independent child repositories. The
-master describes the shared mission, infrastructure and assets. Children own
-all product facts. Neither side imports the other's Git history.
+Horsemen is a framework. It never owns a master project. A master project
+is a folder of child Git repos, such as `~/agents-forsvn/`, the IPSE folder
+or the Katalon folder. The owner runs `horsemen` in a master folder whenever
+they want to. Until then, Horsemen does not touch the folder.
+
+Horsemen never turns a master folder into a Git repo, never creates a GitHub
+repo for it, and never stages, moves or rewrites a child repo. Each child
+repo owns its own records and states which master project it belongs to, so
+membership travels with the code.
+
+| Master project | GitHub owner of its children |
+| --- | --- |
+| FORSVN | `forsvn-labs` |
+| IPSE | `hungv47` |
+| Katalon | `hungv47` |
 
 ```text
-FORSVN/
-  .git/  .gitignore
-  .horsemen/workspace.json        tracked index
-  .horsemen/rollup.md             generated, ignored
-  VISION.md  ANATOMY.md  BINARY.md
-  conquistador/
+agents-forsvn/                    master folder: not a Git repo
+  .horsemen/workspace.json        written only when the owner runs horsemen
+  .horsemen/rollup.md             generated
+  VISION.md  ANATOMY.md  BINARY.md   shared records, created only on request
+  conquistador/                   child repo
     .git/
+    .horsemen/product.json        declares workspace membership and color
     VISION.md  ANATOMY.md  BINARY.md  DESIGN.md
     PROGRESS.md  FEATURES.md  README.md  CHANGELOG.md
     DECISIONS.md                  optional
@@ -36,68 +48,87 @@ FORSVN/
     .git/  …                      same product contract
 ```
 
-### Index contract
+### Membership contract
 
-`.horsemen/workspace.json` is UTF-8 JSON. Example identifiers and remotes
-are illustrative. The hosted reader needs no local paths outside this file.
+Each child declares membership in `.horsemen/product.json`, committed in
+that child. The hosted viewer groups repos by this file, so two master
+projects with the same GitHub owner (IPSE and Katalon) stay separate.
 
 ```json
 {
   "version": 3,
-  "id": "studio",
-  "name": "Studio",
+  "id": "conquistador",
+  "name": "Conquistador",
+  "workspace": {"id": "forsvn", "name": "FORSVN", "owner": "forsvn-labs"},
+  "color": "#2b679e"
+}
+```
+
+- `id` is a permanent lowercase ASCII slug, unique in its workspace.
+  `workspace.id` is a permanent slug. `workspace.owner` is the GitHub
+  account that owns the children. The viewer reads only repos of that owner
+  whose `product.json` names the same `workspace.id`.
+- Color: the first 24 bits of `SHA-256(workspace.id + ":" + id)` as
+  `#rrggbb`. On collision inside the workspace, try `id:1`, and so on. Persist
+  the result. The owner can set a unique replacement. Always show names next
+  to colors.
+
+### Local index
+
+`.horsemen/workspace.json` is a local, untracked convenience for one
+machine. It lists discovered children with their relative paths. It is not
+the source of truth: rebuild it at any time from the children's
+`product.json` files.
+
+```json
+{
+  "version": 3,
+  "id": "forsvn",
+  "name": "FORSVN",
+  "owner": "forsvn-labs",
   "timezone": "Asia/Ho_Chi_Minh",
   "children": [
-    {"id":"atlas","name":"Atlas","path":"apps/atlas","github":"example/atlas","color":"#2b679e"},
-    {"id":"folio","name":"Folio","path":"folio","github":null,"color":"#96562b"}
+    {"id": "conquistador", "path": "conquistador", "github": "forsvn-labs/conquistador"},
+    {"id": "nook", "path": "nook", "github": "forsvn-labs/nook"}
   ]
 }
 ```
 
-- IDs are permanent lowercase ASCII slugs, unique in scope. Use the folder
-  slug initially; suffix collisions `-2`, `-3` in sorted path order. `path`
-  is a relative POSIX directory. Resolve inside the master; reject absolute
-  paths, `..`, symlink escapes and case-folded duplicates. `github` is a
-  unique `owner/repo` or `null` for local-only. Never store raw remote URLs.
-  Use an IANA time zone; seed it from the machine, falling back to `UTC`.
-- Walk directories in lexical order, including groups such as `apps/`. Detect
-  `.git` directories and files; verify the directory is its own Git worktree
-  root. Stop at that boundary. Skip Git internals, dependency/build caches,
-  bare repos and symlinks. Do not skip a child because the master ignores it.
-  Report unreadable subtrees. Group linked worktrees by Git common directory;
-  prefer the indexed checkout. Flag separate clones of one remote for selection.
-- Match by existing path and normalized GitHub origin; a unique origin can
-  reattach a moved checkout. A changed origin, ambiguity or missing checkout
-  needs reconciliation; keep the old identity and flag it. Never silently
-  remove, retarget or recolor a product. For new IDs start at
-  `SHA-256(id)`'s first 24 bits as `#rrggbb`; on collision try `id:1`, etc.
-  Persist the result. An owner can set a unique replacement. Always show names.
-- Create missing master records from the three shared templates. Add
-  anchored, escaped child-directory excludes and the roll-up path to a
-  managed block in the master's `.gitignore`. Never stage children, create
-  gitlinks, untrack files or overwrite existing rules. Stop on tracked child
-  contents or a conflicting master. No implicit commits, pushes or repo creation
-  on GitHub. Publish the master to GitHub and grant the App access to it and
-  the desired children to enable the hosted workspace.
+- Discovery walks directories in lexical order. It detects `.git`
+  directories and files, verifies that each one is its own worktree root,
+  and stops at that boundary. It skips Git internals, dependency and build
+  caches, bare repos and symlinks. It reports unreadable subtrees, groups
+  linked worktrees by their common Git directory, and flags separate clones
+  of one remote.
+- `path` is a relative POSIX directory inside the master folder. Reject
+  absolute paths, `..`, symlink escapes and case-folded duplicates. `github`
+  is `owner/repo` or `null` for a local-only repo. Never store raw remote
+  URLs.
+- A child whose remote owner differs from the workspace owner is reported,
+  not adopted. A changed origin, an ambiguity or a missing checkout needs
+  reconciliation. Never silently remove, retarget or recolor a product.
+- The shared VISION, ANATOMY and BINARY in the master folder are created
+  only when the owner asks for them. They are plain local files. Horsemen
+  commits nothing in the master folder.
 
 ### Roll-up
 
-Generate one row per indexed ID: name/color, record state (`v3`, `v2`,
+Generate one row per child: name and color, record state (`v3`, `v2`,
 `incomplete`, `missing`), latest day, shipped outcome, next action, blocker,
-proof and links to the product and its records. Show blocked products first,
-then most recent day, then ID. Show totals by state and number blocked.
-Use the newest diary section, not Git activity. A complete eight-file set
-with the diary format is v3; USAGE plus the other three old records is v2.
-No records means missing; other partial sets are incomplete. For v2 read Next action,
-Shipping and latest Shipped. Mark unknown values as unknown, never “clear.”
+proof, and links to the product and its records. Show blocked products first,
+then the most recent day, then the ID. Show totals by state and the number
+blocked. Use the newest diary section, not Git activity. A complete
+eight-file set with the diary format is v3. USAGE plus the other three old
+records is v2. No records means missing. Any other partial set is
+incomplete. For v2, read Next action, Shipping and the latest Shipped entry.
+Mark unknown values as unknown, never as "clear".
 
 Local runs rebuild `.horsemen/rollup.md` from working files with relative
-links. Replace atomically only on content change. A missing checkout keeps
-its row, not its old claims. The hosted view computes the same projection
-from accessible default-branch commits at read time. **Never commit child
-summaries to the master:** a reader of the index may lack child access.
-Even names and remotes are visible in Git; keep the master within the audience
-allowed to see that directory.
+links. Replace the file atomically, and only when its content changes. A
+missing checkout keeps its row, but not its old claims. The hosted viewer
+computes the same projection at read time from the default-branch commits
+that the reader can access. It shows only children that the signed-in reader
+may read.
 
 ## Records
 
@@ -269,7 +300,8 @@ If no supported stable ID exists, flag the gap and ask for the durable original.
 
 `check` is offline by default. Fail missing fields, duplicate IDs, malformed
 locators, unresolved references, future dates, `never`, unknown revisions and
-verification older than 30 days. Warn at 24 days. Detect unsupported external
+verification older than 30 days. Warn at 24 days. An entry with `Pinned`
+set never expires; it fails only when its revision no longer resolves. Detect unsupported external
 asset links in records and route them to BINARY; ordinary PRs and websites
 remain links. A date proves prior access, not current reachability.
 
@@ -293,15 +325,15 @@ response bodies. Repair access or replace the locator; never broaden sharing.
 
 | Command | Result |
 | --- | --- |
-| `horsemen` | In a master folder, initialize or adopt, discover, assign colors, write index and roll-up, print the hosted URL or publication steps. Repeat to refresh. In a product, show the latest handoff and record links. |
-| `horsemen init --workspace [PATH]` | Start an empty master or discover an existing folder. Initialize Git only if absent. `--adopt` explicitly reuses an existing master Git root, preserving history and unrelated files. Never convert a product implicitly. |
+| `horsemen` | In a master folder, run only when the owner asks: discover child repos, ask for the workspace ID, name and owner on the first run, write each missing `product.json` (as an uncommitted change in that child), assign colors, and write the local index and roll-up. Print the hosted workspace URL. Repeat to refresh. In a product, show the latest handoff and record links. |
+| `horsemen init --workspace [PATH]` | Same as `horsemen` in a master folder, for scripts. Never runs `git init` and never creates a GitHub repo. Never converts a product implicitly. |
 | `horsemen init --product [PATH]` | Create only missing child records from templates. Mark unknown facts, ask the owner for mission and evidence. Do not initialize every child during discovery. |
 | `horsemen add PATH [--id ID] [--color HEX]` | Validate a child under this master, add or explicitly reconcile its index entry and regenerate the roll-up. Repeating the same request is a no-op. |
 | `horsemen update [PATH]` | At master, rediscover and refresh shared records and roll-up. At child, reconcile records with evidence. `--verify-assets` requests provider reads. Show proposed edits for facts requiring human judgment. |
-| `horsemen check [PATH] [--online] [--json]` | Check one repo. At master also validate index, discovery coverage, ignore rules and roll-up. `--all` checks each child independently and aggregates results. |
+| `horsemen check [PATH] [--online] [--json]` | Check one repo. At master, also validate membership, discovery coverage and the roll-up. `--all` checks each child independently and aggregates results. |
 | `horsemen migrate [PATH] [--all] [--apply]` | Preview v2 conversions by default. Apply per repository only when requested. `--all` walks indexed children and reports each result. |
 
-An indexed master takes precedence, then an existing product, then a folder
+A folder with a local workspace index takes precedence, then an existing product, then a folder
 with children or an empty non-repo. Ask which scope to use for ambiguous
 roots. All writes support `--dry-run`. The CLI handles deterministic edits;
 the skill drafts prose from evidence. Never invent owner intent or ship code
@@ -337,14 +369,14 @@ if present. Report unresolved gaps. No session log or required hooks.
 `horsemen.forsvn.com` is the primary UI. The Cloudflare Worker uses the
 GitHub App and the signed-in reader's permissions, including for authorized
 Katalon repositories. Resolve default branches to commit IDs per refresh.
-Read the master first, then authorized children independently. Pin links to
+Find the reader's repos for the workspace owner, keep those whose `product.json` names the workspace, and read each one independently. Pin links to
 source commits for evidence. No server-side project database or asset mirror.
 
 | Screen | What the reader sees and can do |
 | --- | --- |
 | Home | Sign in, select GitHub account, open a workspace or a standalone product, see why an installation lacks access. |
 | Workspace | Shared Vision, Anatomy and Binary; product index with colors, roll-up, filters for blockers and missing records, and latest outcomes with proof. Open a product without losing the filter. |
-| Product | Mission, latest day, next action, blocker, Try it and all record links. Show v2 and incomplete products with a migration or setup action. Direct links work without master access. |
+| Product | Mission, latest day, next action, blocker, Try it and all record links. Show v2 and incomplete products with a migration or setup action. Direct links work without opening the workspace. |
 | Diary and releases | Browse by date, open proof and the exact instructions, switch to release history or linked decisions. |
 | Features and design | Search tasks, follow steps and screenshots, trace a surface to its rules, implementation and editable frame. |
 | System and assets | Follow Mermaid connections to tools, account aliases and sources. Search assets by title, kind, store, use or verification age. Open the original with provider access or copy the fetch recipe. |
@@ -353,12 +385,12 @@ Use `/{owner}/{repo}` for either root; `?record=features#export-a-board`
 addresses a section. Preserve v2 `usage` and `structure` routes as aliases.
 Retry partial reads independently. Show local-only, unavailable and rate-limited
 states without exposing private child content, inferred blockers or stale cached
-results. Never treat master access as child or provider access. Fetch private
+results. Never treat access to one child as access to another child or to a provider. Fetch private
 media only on request through the user's provider session.
 
 ## Migration from v2
 
-1. Adopt the master first. Index all children without modifying them. Preview
+1. Run `horsemen` in the master folder first. Index all children without changing their records. Preview
    each conversion with source commit, target files, link rewrites and gaps.
    Skip dirty target files and conflicting existing destinations.
 2. Preserve the owner's VISION verbatim until they supply or approve new
@@ -380,23 +412,24 @@ media only on request through the user's provider session.
    tree and compare before/after evidence targets. Retire USAGE and TASTE
    only when all references resolve. Apply atomically per repo; leave
    unresolved work in preview. Review and commit each repo separately.
-   Rerun with zero diff, then refresh the master. Roll back by reverting that
+   Rerun with zero diff, then refresh the local roll-up. Roll back by reverting that
    repo's migration commit; the viewer still reads v2.
 
 ## Delivery plan
 
 | Phase | Usable result and acceptance gate |
 | --- | --- |
-| 1. Workspace | Run once, publish the master, open a hosted roll-up over existing v2 and empty repos. A second run produces no diff; a denied child reveals no progress. |
+| 1. Workspace | Run once in a master folder, commit `product.json` in each child, and open a hosted roll-up over existing v2 and empty repos. The master folder stays a plain folder. A second run produces no diff; a denied child reveals no progress. |
 | 2. Product | Initialize or migrate one repo, read all eight records online and follow a diary entry to a feature and proof. Verify same-day merges and lossless migration before bulk conversion. |
 | 3. Inventory | Run offline checks in CI. Removing a declared package, account alias, diagram, screenshot or asset reference produces a precise finding. Test nested packages and lock-only transitives. |
 | 4. Originals | Ship provider resolution, manual evidence and hosted asset lookup together. Fetch a sheet, frame, board and media file; distinguish moved, deleted, denied and stale targets. Enable bulk migration with per-repo results. |
 
-## Owner questions
+## Owner decisions
 
-1. Which GitHub repository and audience should own each master index? Even
-   a local-only child name is visible to everyone who can clone the master.
-2. Is 30 days the right verification interval for both working files and
-   archived evidence, or should pinned releases have a longer interval?
-3. Should the hosted reader eventually edit records through pull requests?
-   The first release reads GitHub; authors update records in their repos.
+1. Master projects stay plain folders. Horsemen runs in one only when the
+   owner asks, and never creates a repo for it. FORSVN children belong to
+   `forsvn-labs`; IPSE and Katalon children belong to `hungv47`.
+2. Off-Git asset verification expires after 30 days. Assets pinned to a
+   release revision never expire.
+3. The hosted viewer is read-only at launch. People and agents edit records
+   in the repos.
