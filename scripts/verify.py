@@ -148,6 +148,17 @@ def main():
         # Hosted viewer: reader parity with Python, and the Worker's auth and proxy rules.
         if not shutil.which("node"):
             raise RuntimeError("hosted-tests need Node.js 20 or later")
+        tear = ROOT / "tests/node_modules/.bin/tear"
+        if not shutil.which("bun") or not tear.is_file():
+            raise RuntimeError("Install Bun and run `bun install --frozen-lockfile` in tests/")
+
+        def tear_models():
+            options = dict(cwd=ROOT / "tests", extra={"PYTHON": sys.executable})
+            run("tear-models", [str(tear), "test", "workspace.tear.ts", "migration.tear.ts",
+                                "--seed", "7705", "--runs", "4"], **options)
+            pins = json.loads((ROOT / "tests/tear.pins.json").read_text())
+            for pin in pins["pins"]:
+                run("tear-" + pin["id"], [str(tear), "test", pin["file"], "--replay", pin["token"]], **options)
 
         def run_distribution_tests():
             print("distribution-tests", flush=True)
@@ -186,6 +197,9 @@ def main():
             run_unittest_files(ROOT / "tests", run_one, workers=test_workers, on_complete=finalize)
 
         node_and_skill = (
+            tear_models,
+            lambda: run("tear-properties", ["node", "--test", "tests/core.test.mjs", "tests/viewer.test.mjs"],
+                        extra={"PYTHON": sys.executable}),
             lambda: run("hosted-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("worker/test/*.test.js"))]),
             lambda: run("viewer-rule-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/test*.cjs"))]),
             # The skill's own checker on this repository's records.

@@ -18,7 +18,10 @@ builds a fresh view from the GitHub repositories its reader can access.
 | `pypi:setuptools` | >=78.1.1,<85 | Wheel backend and package data | [Build](pyproject.toml) |
 | `pypi:wheel` | managed | Wheel build support | [Prerequisites](CONTRIBUTING.md#verify) |
 | `runtime:node` | >=20 | Worker and browser-reader unit tests | [Verification](scripts/verify.py) |
-| `manager:bun` | 1 | Install Worker tools and run setup | [Worker](worker/README.md) |
+| `manager:bun` | 1 | Install Worker and test tools | [Worker](worker/README.md) |
+| `runtime:bun` | 1 | Host CLI model tests | [Verification](scripts/verify.py) |
+| `npm:@anomaly/tear` | 0.3.1 | Generate and replay property and process tests | [Test dependencies](tests/package.json) |
+| `action:oven-sh/setup-bun` | 2 | Provision Bun for verification | [Workflow](.github/workflows/verify.yml) |
 | `npm:wrangler` | 4 | Serve, configure and publish the Worker | [Dependencies](worker/package.json) |
 | `cli:open` | managed | Open the optional GitHub App setup page on macOS | [Registration](worker/scripts/create-github-app.mjs) |
 | `cli:agent-browser` | managed | Drive local and hosted browser checks | [Local test](scripts/test_catalog_e2e.py) |
@@ -31,7 +34,7 @@ builds a fresh view from the GitHub repositories its reader can access.
 | `service:cloudflare-assets` | managed | Serve static viewer files through ASSETS | [Binding](worker/wrangler.jsonc) |
 | `service:doop` | managed | Edit design originals and export approved frames | [Frame index](design/v3/05-bauhaus/NOTES.md#doop-frames) |
 
-Lock inventory: [Worker dependencies and overrides](worker/bun.lock).
+Lock inventories: [Worker](worker/bun.lock), [test tools](tests/bun.lock).
 
 ## Map
 
