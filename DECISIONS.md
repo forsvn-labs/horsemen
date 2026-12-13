@@ -2,6 +2,7 @@
 
 Newest first. One line for each decision that a future reader would ask about.
 
+- 2026-12-13 · Horsemen runs the master workspace and is applied to it; the per-repo concept, v2 rendering and the canvas workspace are retired · Why: the owner orchestrates almost all work from the master folder · By: the owner · Discussion: [v3 spec](docs/v3/spec.md#direction)
 - 2026-12-13 · Horsemen v3 uses the Bauhaus design (05) for the viewer and brand · Why: the owner chose it from ten Doop directions; Swiss and Heraldry were runners-up · By: the owner · Discussion: [Doop canvas](https://doop.design/c/MEZiTzxboK?page=OfJ9PpBA36), [design exports](design/v3/05-bauhaus/)
 - 2026-12-13 · Master projects stay plain folders; each child repo declares its workspace in `.horsemen/product.json` · Why: Horsemen is a framework and never owns a master project · By: the owner · Discussion: [v3 spec](docs/v3/spec.md#master-workspace)
 - 2026-12-07 · DESIGN.md includes taste and rationale · Why: operators can find production rules and the owner’s reasons in one record · By: the owner · Discussion: [PR #75](https://github.com/forsvn-labs/horsemen/pull/75), [design template](horsemen/references/design.md)
