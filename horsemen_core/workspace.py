@@ -1,0 +1,539 @@
+"""Local, offline workspace discovery, membership and handoffs."""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tempfile
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path, PureWindowsPath
+from urllib.parse import quote, urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from . import records_v3
+
+
+SKIP = {
+    ".git", ".horsemen", "node_modules", "bower_components", "vendor", "Pods",
+    ".venv", "venv", "__pycache__", ".cache", ".tox", ".nox", ".mypy_cache",
+    ".pytest_cache", ".ruff_cache", ".gradle", ".build", ".next", ".nuxt",
+    ".turbo", ".yarn", ".pnpm-store", ".bun", ".npm", ".cargo", ".swiftpm",
+    "target", "build", "dist", "out", "coverage", "DerivedData",
+}
+OWNER = r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*"
+GITHUB = re.compile(rf"{OWNER}/(?!\.{{1,2}}$)[a-zA-Z0-9_.-]+")
+V3 = tuple(records_v3.REQUIRED)
+LEGACY = {"VISION.md", "ANATOMY.md", "PROGRESS.md", "USAGE.md"}
+SHARED = ("VISION.md", "ANATOMY.md", "BINARY.md")
+START = "<!-- horsemen:start -->"
+END = "<!-- horsemen:end -->"
+GUIDANCE = f"""{START}
+Read `.horsemen/rollup.md` first, then `VISION.md`. Enter the target child repo
+and read its newest `PROGRESS.md` entry. Keep that child's records current.
+Return to the master folder and run `horsemen` to refresh the roll-up.
+{END}"""
+UNKNOWN = "Unknown"
+LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
+SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+COLOR = r"#[a-fA-F0-9]{6}"
+INDEX = ".horsemen/workspace.json"
+ROLLUP = ".horsemen/rollup.md"
+PRODUCT = ".horsemen/product.json"
+
+
+def _finding(root, path, code, message, fix, severity="error"):
+    return dict(repo=root.name, path=path, line=1, code=code, severity=severity,
+                message=message, fix=fix)
+
+
+def _ordered(findings):
+    return sorted(findings, key=lambda f: (f["path"], f["line"], f["code"]))
+
+
+def _relative(path):
+    return (isinstance(path, str) and not PureWindowsPath(path).drive and "\\" not in path
+            and not re.search(r"[\x00-\x1f\x7f\ud800-\udfff]", path)
+            and all(part not in ("", ".", "..") for part in path.split("/")))
+
+
+def _github(url):
+    """Keep only the GitHub identity. Never return or log credentials."""
+    scp = re.fullmatch(r"(?:[^/@]+@)?github\.com:(.+)", url, re.I)
+    if scp:
+        path = scp[1]
+    else:
+        remote = urlsplit(url)
+        if remote.hostname != "github.com" or remote.scheme not in ("https", "http", "ssh", "git"):
+            return None
+        path = remote.path.removeprefix("/")
+    path = re.sub(r"\.git$", "", path.rstrip("/"), flags=re.I)
+    return path if GITHUB.fullmatch(path) else None
+
+
+def _git(root, *args, ok=(0,)):
+    # A caller's GIT_DIR or GIT_WORK_TREE must not redirect a child probe.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    proc = subprocess.run(["git", *args], cwd=root, env=env, timeout=10,
+                          capture_output=True, text=True)
+    if proc.returncode not in ok:
+        raise ValueError("Git inspection failed")
+    return proc.stdout
+
+
+def _walk(root, directory, findings):
+    path = directory.relative_to(root).as_posix()
+    try:
+        entries = sorted(directory.iterdir())
+        names = {entry.name for entry in entries}
+        if {"HEAD", "objects", "refs"} <= names and ".git" not in names:
+            return  # Bare repository or Git administrative directory.
+        if ".git" in names:
+            marker = directory / ".git"
+            if marker.is_symlink():
+                return
+            if not (_relative(path) and (marker.is_file() or marker.is_dir())):
+                raise ValueError
+            top, common = _git(directory, "rev-parse", "--show-toplevel", "--git-common-dir").splitlines()
+            if Path(top).resolve() != directory:
+                raise ValueError
+            config = _git(directory, "config", "--null", "--get-regexp",
+                          r"^remote\..+\.url$", ok=(0, 1))
+            remotes = [item.partition("\n") for item in config.split("\0") if item]
+            origins = [value for key, _, value in remotes if key == "remote.origin.url"]
+            github = _github(origins[0]) if len(origins) == 1 else None
+            if remotes and not github:
+                findings.append(_finding(root, path, "ORIGIN_AMBIGUOUS",
+                                         "Cannot identify one GitHub origin.",
+                                         "Check the origin URL before adding this checkout."))
+                return
+            yield (directory / common).resolve(), path, github
+            return
+    except OSError:
+        if directory == root:
+            raise
+        findings.append(_finding(root, path, "UNREADABLE", "Cannot read directory.",
+                                 "Check access and run discovery again."))
+        return
+    except (ValueError, subprocess.SubprocessError):
+        findings.append(_finding(root, path, "WORKTREE_INVALID", "Cannot verify the Git worktree root.",
+                                 "Check the .git marker and worktree configuration."))
+        return
+    for entry in entries:
+        if entry.name in SKIP or entry.is_symlink():
+            continue
+        if entry.is_dir():
+            yield from _walk(root, entry, findings)
+
+
+def discover(master):
+    """Return distinct checkouts (relative paths, GitHub names, linked paths) and findings."""
+    root = Path(master).resolve(strict=True)
+    findings = []
+    groups = defaultdict(list)
+    for common, path, github in _walk(root, root, findings):
+        groups[common].append((path, github))
+
+    children = []
+    origins = defaultdict(list)
+    for common, members in groups.items():
+        # Prefer the main worktree even if a linked checkout sorts first.
+        path, github = next((m for m in members if root / m[0] / ".git" == common), members[0])
+        children.append(dict(path=path, github=github, worktrees=[p for p, _ in members if p != path]))
+        if github:
+            origins[github.casefold()].append(path)
+    for paths in origins.values():
+        if len(paths) > 1:
+            for path in paths:
+                findings.append(_finding(root, path, "DUPLICATE_REMOTE",
+                                         "Separate clones share this origin.",
+                                         "Choose one checkout for this product."))
+    return dict(children=sorted(children, key=lambda child: child["path"]), findings=_ordered(findings))
+
+
+def _day(text):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            return date.fromisoformat(text).isoformat()
+        except ValueError:
+            pass
+    return ""
+
+
+def _value(text):
+    text = " ".join(text.split())
+    if not text or text.startswith("<") or text.lower().rstrip(".") in ("unknown", "not recorded"):
+        return UNKNOWN
+    return text
+
+
+def _empty(state="missing", names=()):
+    return dict(state=state, records=list(names), day=UNKNOWN, shipped=UNKNOWN,
+                next="`horsemen migrate`" if state == "legacy" else UNKNOWN,
+                blocked=UNKNOWN, proof=UNKNOWN)
+
+
+def handoff(root):
+    """Read current working records, never Git activity, for a product or workspace view."""
+    root = Path(root)
+    names = [name for name in (*V3, "USAGE.md", "DECISIONS.md")
+             if not (root / name).is_symlink() and (root / name).is_file()]
+    if LEGACY <= set(names) and not set(V3) <= set(names):
+        return _empty("legacy", names)
+    text = (root / "PROGRESS.md").read_text(encoding="utf-8") if "PROGRESS.md" in names else ""
+    sections = {title: "\n".join(body)
+                for _, title, body in records_v3.sections(records_v3.visible(text).splitlines())}
+    day = max(filter(None, map(_day, sections)), default="")
+    fields = {}
+    if day:
+        parts = re.split(r"(?im)^(?:[-*] )?\*\*(Shipped|For people|Next|Blocked|Proof):\*\*",
+                         sections[day])
+        fields = {key.lower(): _value(value) for key, value in zip(parts[1::2], parts[2::2])}
+    if set(V3) <= set(names) and len(fields) == 5:
+        state = "v3"
+    elif LEGACY <= set(names):
+        return _empty("legacy", names)
+    else:
+        state = "incomplete" if names else "missing"
+    return dict(state=state, records=names, day=day or UNKNOWN,
+                **{key: fields.get(key, UNKNOWN) for key in ("shipped", "next", "blocked", "proof")})
+
+
+def _safe(root, path):
+    if not _relative(path):
+        raise ValueError("Use a relative POSIX path inside the workspace.")
+    for part in path.split("/"):
+        root = root / part
+        if root.is_symlink():
+            raise ValueError("Remove the symlink or choose a real directory.")
+    return root
+
+
+def _read(root, path):
+    target = _safe(root, path)
+    if target.exists() and not target.is_file():
+        raise ValueError("Use a regular file.")
+    try:
+        return target.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        return None
+
+
+def _write(root, path, text):
+    target = _safe(root, path)
+    target.parent.mkdir(exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(text.encode("utf-8"))
+            stream.close()
+            if target.exists():
+                temp.chmod(target.stat().st_mode & 0o777)
+            temp.replace(target)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def _json(data):
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def _agents(text):
+    if START not in text and END not in text:
+        return text + ("\n\n" if text else "") + GUIDANCE + "\n"
+    if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
+        raise ValueError("Unpaired or duplicate Horsemen markers.")
+    return text[:text.index(START)] + GUIDANCE + text[text.index(END) + len(END):]
+
+
+def _shared(root, mode, writes, findings):
+    for name in SHARED:
+        try:
+            if _read(root, name) is None:
+                if mode == "init":
+                    writes[name] = (records_v3.TEMPLATES / name).read_text(encoding="utf-8")
+                elif mode == "check":
+                    findings.append(_finding(root, name, "SHARED_MISSING", "Missing workspace record.",
+                                             "Run horsemen and complete the shared template."))
+        except (OSError, ValueError):
+            findings.append(_finding(root, name, "SHARED_INVALID", "Cannot read workspace record.",
+                                     "Use a regular UTF-8 file in the master folder."))
+    try:
+        text = _read(root, "AGENTS.md") or ""
+        updated = _agents(text)
+    except (OSError, ValueError):
+        findings.append(_finding(root, "AGENTS.md", "AGENTS_INVALID", "Cannot safely manage instructions.",
+                                 "Check file access and the horsemen:start and horsemen:end pair."))
+        return
+    if text != updated:
+        if mode == "check":
+            findings.append(_finding(root, "AGENTS.md", "AGENTS_STALE", "Missing or old agent instructions.",
+                                     "Run horsemen to update the managed block."))
+        else:
+            writes["AGENTS.md"] = updated
+
+
+def _matches(pattern, text):
+    return isinstance(text, str) and bool(re.fullmatch(pattern, text))
+
+
+def _identity(data):
+    return (isinstance(data, dict) and _matches(SLUG, data.get("id"))
+            and _matches(r"[^\x00-\x1f\ud800-\udfff]+", data.get("name")) and data["name"].strip())
+
+
+def _validate_index(root, index):
+    if not (_identity(index) and index.get("version") == 3 and _matches(OWNER, index.get("owner"))
+            and isinstance(index.get("children"), list) and isinstance(index.get("timezone"), str)):
+        raise ValueError("Check workspace identity, version, timezone and children.")
+    ZoneInfo(index["timezone"])
+    for child in index["children"]:
+        if not (isinstance(child, dict) and _matches(SLUG, child.get("id")) and "github" in child
+                and (child["github"] is None or _matches(GITHUB, child["github"]))):
+            raise ValueError("Check child IDs and GitHub owner/repo names.")
+        _safe(root, child.get("path"))
+    for key in ("path", "id", "github"):
+        values = [c[key].casefold() for c in index["children"] if c[key]]
+        if len(set(values)) != len(values):
+            raise ValueError(f"Reconcile duplicate {key} entries.")
+
+
+def _color(workspace_id, slug, used):
+    key = f"{workspace_id}:{slug}"
+    attempt = 0
+    while True:
+        value = key if not attempt else f"{key}:{attempt}"
+        color = "#" + hashlib.sha256(value.encode()).hexdigest()[:6]
+        if color not in used:
+            return color
+        attempt += 1
+
+
+def read_product(child_path):
+    """Read membership, returning None if missing. Raise ValueError for unsafe or invalid data."""
+    root = Path(child_path)
+    if root.is_symlink():
+        raise ValueError("Use a real checkout directory.")
+    raw = _read(root, PRODUCT)
+    if raw is None:
+        return None
+    data = json.loads(raw)
+    if not (_identity(data) and data.get("version") == 3 and _matches(COLOR, data.get("color"))
+            and _identity(data.get("workspace")) and _matches(OWNER, data["workspace"].get("owner"))):
+        raise ValueError("Invalid product membership.")
+    return data
+
+
+def _members(root, index, scan, refresh, writes):
+    """Retain every old entry; project only verified checkouts. Reserve saved colors first."""
+    findings = scan["findings"]
+    workspace = {key: index[key] for key in ("id", "name", "owner")}
+    old = {c["path"]: c for c in index["children"]}
+    paths = {c["path"] for c in scan["children"]}
+    counts = Counter(path.casefold() for path in paths | old.keys())
+    duplicates = {f["path"] for f in findings if f["code"] == "DUPLICATE_REMOTE"}
+    candidates = {}
+    colors = defaultdict(list)
+    ids = defaultdict(set)
+    origins = {}
+    for path, entry in old.items():
+        ids[entry["id"]].add(path)
+        if entry["github"]:
+            origins[entry["github"].casefold()] = path
+        if path not in paths:
+            findings.append(_finding(root, path, "CHECKOUT_MISSING", "Cannot verify indexed checkout.",
+                                     "Restore this checkout or reconcile its path with horsemen add."))
+
+    for child in scan["children"]:
+        path, github = child["path"], child["github"]
+        origin = (github or "").casefold()
+        previous = old.get(path)
+        if counts[path.casefold()] > 1:
+            findings.append(_finding(root, path, "PATH_CONFLICT", "Paths differ only by case.",
+                                     "Choose unique checkout paths."))
+            continue
+        if github and origin.split("/")[0] != index["owner"].casefold():
+            findings.append(_finding(root, path, "OWNER_MISMATCH", "Origin belongs to a different owner.",
+                                     "Check the GitHub account or use another workspace."))
+            continue
+        if previous and (previous["github"] or "").casefold() != origin:
+            findings.append(_finding(root, path, "ORIGIN_CHANGED", "Origin differs from the index.",
+                                     "Verify the checkout, then reconcile it with horsemen add."))
+            continue
+        if path in duplicates and not previous:
+            continue
+        if origin in origins and origins[origin] != path:
+            findings.append(_finding(root, path, "PATH_CHANGED", "Origin is indexed at a different path.",
+                                     "Reconcile the checkout path with horsemen add."))
+            continue
+        if not previous and not refresh:
+            findings.append(_finding(root, path, "UNINDEXED", "Checkout is absent from the index.",
+                                     "Run horsemen in the workspace to review and add it."))
+        try:
+            product = read_product(_safe(root, path))
+        except (OSError, ValueError):
+            findings.append(_finding(root, f"{path}/{PRODUCT}", "PRODUCT_INVALID",
+                                     "Cannot read valid v3 membership.",
+                                     "Check the regular JSON file, slug, name, workspace and color."))
+            continue
+        if product and product["workspace"] != workspace:
+            findings.append(_finding(root, f"{path}/{PRODUCT}", "WORKSPACE_MISMATCH",
+                                     "Membership names another workspace.",
+                                     "Check the workspace ID, name and owner in both files."))
+            continue
+        if product:
+            slug = product["id"]
+            colors[product["color"].lower()].append(path)
+        elif previous or not refresh:
+            findings.append(_finding(root, f"{path}/{PRODUCT}", "PRODUCT_MISSING", "No membership file.",
+                                     "Restore the membership or explicitly add this checkout."))
+            continue
+        else:
+            slug = re.sub("[^a-z0-9]+", "-", Path(path).name.lower()).strip("-")
+        if not slug or (previous and previous["id"] != slug):
+            findings.append(_finding(root, path, "ID_CONFLICT", "Cannot verify permanent product ID.",
+                                     "Check the product ID or add with an explicit slug."))
+            continue
+        ids[slug].add(path)
+        candidates[path] = (slug, github, product)
+
+    products = {}
+    used = set(colors)
+    for path, (slug, github, product) in candidates.items():
+        if len(ids[slug]) > 1:
+            findings.append(_finding(root, path, "ID_CONFLICT", f"Duplicate product ID: {slug}.",
+                                     "Select a unique product slug."))
+            continue
+        if product and len(colors[product["color"].lower()]) > 1:
+            findings.append(_finding(root, path, "COLOR_CONFLICT", "Duplicate saved product color.",
+                                     "Choose a unique #rrggbb replacement."))
+            continue
+        if path not in old and not refresh:
+            continue
+        if not product:
+            color = _color(index["id"], slug, used)
+            used.add(color)
+            product = dict(version=3, id=slug, name=slug.replace("-", " ").title(),
+                           workspace=workspace, color=color)
+            writes[f"{path}/{PRODUCT}"] = _json(product)
+        products[path] = product
+        if path not in old:
+            index["children"].append(dict(id=slug, path=path, github=github))
+    return products
+
+
+def _cell(text, base):
+    def rebase(match):
+        label, url = match.groups()
+        if url.startswith(("https://", "http://")):
+            return match[0]
+        if url.startswith("#"):
+            url = "PROGRESS.md" + url
+        if ":" in url.split("/")[0] or not _relative(url.removeprefix("./")):
+            return label
+        return f"[{label}]({base}{url.removeprefix('./')})"
+
+    return LINK.sub(rebase, text).replace("|", r"\|").replace("<", "&lt;")
+
+
+def _render(root, index, products, findings):
+    rows = []
+    totals = Counter()
+    for entry in index["children"]:
+        path = entry["path"]
+        product = products.get(path)
+        base = "../" + quote(path) + "/"
+        info = None
+        if product:
+            try:
+                info = handoff(root / path)
+            except (OSError, ValueError):
+                findings.append(_finding(root, path, "RECORD_UNREADABLE", "Cannot read handoff.",
+                                         "Check access and UTF-8 encoding."))
+        if not info:
+            info = _empty()
+        if product:
+            name = product["name"].replace("[", r"\[").replace("]", r"\]")
+            label = f"[{name}]({base}) `{product['color']}`"
+        else:
+            label = entry["id"] + " (unavailable)"
+        links = " · ".join(f"[{name[:-3]}]({base}{name})" for name in info["records"])
+        blocked = info["blocked"].casefold().rstrip(".") not in ("none", "unknown")
+        totals["blocked"] += blocked
+        totals[info["state"]] += 1
+        day = info["day"]
+        rank = -int(day.replace("-", "")) if day != UNKNOWN else 0
+        values = [info[key] for key in ("state", "day", "shipped", "next", "blocked", "proof")]
+        cells = [label.replace("|", r"\|"), *(_cell(value, base) for value in values), links or UNKNOWN]
+        rows.append((not blocked, rank, entry["id"], "| " + " | ".join(cells) + " |"))
+    summary = " · ".join(f"{key}: {totals[key]}" for key in ("v3", "legacy", "incomplete", "missing", "blocked"))
+    lines = [f"# {index['name']}", "", summary, "",
+             "| Product | State | Day | Shipped | Next | Blocked | Proof | Records |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    return "\n".join(lines + [row[-1] for row in sorted(rows)]) + "\n"
+
+
+def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None):
+    root = Path(master).resolve(strict=True)
+    if not root.is_dir() or (root / ".git").exists() or (root / ".git").is_symlink():
+        raise ValueError("Use a plain master directory, not a Git repository.")
+    try:
+        raw = _read(root, INDEX)
+        if raw is None and mode != "init":
+            raise ValueError("Missing workspace index.")
+        index = json.loads(raw) if raw is not None else dict(
+            version=3, id=id, name=name, owner=owner, timezone=timezone or "Asia/Ho_Chi_Minh", children=[])
+        _validate_index(root, index)
+        if any(value is not None and value != index[key]
+               for key, value in dict(id=id, name=name, owner=owner, timezone=timezone).items()):
+            raise ValueError("Workspace identity does not match.")
+    except (OSError, ValueError, ZoneInfoNotFoundError):
+        if mode == "init" and not (root / INDEX).exists() and not all((id, name, owner)):
+            raise ValueError("Supply a workspace ID, name and GitHub owner on the first run.") from None
+        issue = _finding(root, INDEX, "INDEX_INVALID", "Cannot verify the workspace index.",
+                         "Check the identity, timezone, unique IDs, relative paths and origins.")
+        return dict(index=None, url=None, rollup=None, findings=[issue], changes=[])
+
+    scan = discover(root)
+    findings = scan["findings"]
+    writes = {}
+    _shared(root, mode, writes, findings)
+    products = _members(root, index, scan, mode == "init", writes)
+    if mode == "init" and (raw is None or index != json.loads(raw)):
+        index["children"].sort(key=lambda child: child["path"])
+        writes[INDEX] = _json(index)
+    markdown = _render(root, index, products, findings)
+    try:
+        previous = _read(root, ROLLUP)
+    except (OSError, ValueError):
+        findings.append(_finding(root, ROLLUP, "ROLLUP_INVALID", "Cannot read the local roll-up.",
+                                 "Use a regular UTF-8 file in the workspace."))
+    else:
+        if previous != markdown:
+            if mode == "check":
+                findings.append(_finding(root, ROLLUP, "ROLLUP_MISSING" if previous is None else "ROLLUP_STALE",
+                                         "Roll-up is missing or out of date.", "Run horsemen to regenerate it.",
+                                         "warning" if previous is None else "error"))
+            else:
+                writes[ROLLUP] = markdown
+    if not dry_run:
+        for path, text in writes.items():
+            _write(root, path, text)
+    url = f"https://horsemen.forsvn.com/{index['owner']}/~{index['id']}"
+    return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=list(writes))
+
+
+def init_workspace(master, id=None, name=None, owner=None, dry_run=False, timezone=None):
+    """Adopt unambiguous children and refresh local files. Supply identity on the first run."""
+    return _run(master, "init", dry_run, id, name, owner, timezone)
+
+
+def rollup(master, dry_run=False):
+    """Refresh the indexed handoffs and managed master instructions."""
+    return _run(master, "rollup", dry_run)
+
+
+def check_workspace(master):
+    """Report invalid membership, coverage gaps and stale handoffs without writes."""
+    return _run(master, "check", True)["findings"]
