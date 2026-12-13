@@ -15,8 +15,8 @@ python3 scripts/serve_gui.py --workspace /path/to/master
 Open <http://127.0.0.1:8787>. Use `--port 8790` to change ports. Refresh
 after edits. Stop the server with Ctrl+C.
 
-Choose a plain master folder with `.horsemen/workspace.json`. If the index
-is missing, run `horsemen` there to set up the workspace first. The viewer
+Choose a plain or Git master with `.horsemen/workspace.json`. If the index
+is missing, run `horsemen init --workspace .` there first. The viewer
 uses a dry-run roll-up. It never initializes a repository or writes records.
 
 ## Read the workspace

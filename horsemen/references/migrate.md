@@ -5,7 +5,8 @@ A migration preview is not permission to apply.
 
 ## Discover and preview
 
-1. Start in the master folder. Run `horsemen` on the owner's request.
+1. Start in the master folder. On request, run `horsemen init --workspace .`
+   for setup or `horsemen` to refresh.
    Confirm workspace ID, name, GitHub owner and vision. Keep permanent lowercase
    slugs and assigned colors. Membership depends on workspace ID and owner,
    not owner alone. Leave each new `.horsemen/product.json` unstaged in its

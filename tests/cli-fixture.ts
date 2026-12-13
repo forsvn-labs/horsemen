@@ -18,15 +18,17 @@ export function write(path: string, body: string) {
   writeFileSync(path, body);
 }
 export function git(cwd: string, ...args: string[]) {
-  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', ...args], {cwd, env});
+  return execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', ...args],
+    {cwd, env, encoding: 'utf8'});
 }
 
 // Hash names, bytes and symlinks separately. Include empty directories and Git state.
-export function digest(root: string, skipGit = false) {
+export function digest(root: string, skipGit = false, skipMasterIgnore = false) {
   const hash = createHash('sha256');
   function visit(dir: string) {
     for (const entry of readdirSync(join(root, dir), {withFileTypes: true}).sort((a,b) => a.name.localeCompare(b.name))) {
       if (skipGit && entry.name === '.git') continue;
+      if (skipMasterIgnore && !dir && entry.name === '.gitignore') continue;
       const path = join(dir, entry.name), file = join(root, path);
       hash.update(path + '\0');
       if (entry.isDirectory()) { hash.update('d'); visit(path); }

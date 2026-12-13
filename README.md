@@ -18,8 +18,8 @@ python3 -m venv ~/.venvs/horsemen
 ~/.venvs/horsemen/bin/python -m pip install /path/to/horsemen
 export PATH="$HOME/.venvs/horsemen/bin:$PATH"
 cd /path/to/master
-horsemen --dry-run
-horsemen
+horsemen init --workspace . --dry-run
+horsemen init --workspace .
 horsemen serve
 ```
 
@@ -27,7 +27,9 @@ Enter a permanent workspace ID, display name, GitHub owner and one line
 of vision. Review the preview before running the second command. Open
 <http://127.0.0.1:8787> to read the working files.
 
-The master stays a plain folder. Horsemen creates local shared records,
+The master can be a plain folder or [its own Git repository](FEATURES.md#start-a-workspace).
+In a Git master, Horsemen adds child paths to `.gitignore`. Run `horsemen`
+to refresh and `horsemen check` before committing. Horsemen creates shared records,
 agent instructions, an index and a roll-up. It leaves a membership file
 unstaged in each eligible child. Review and commit each child separately.
 For v2 records, [preview migration](FEATURES.md#migrate-a-product) first.

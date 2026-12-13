@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 from collections import Counter, defaultdict
@@ -72,33 +73,40 @@ def _github(url):
     return path if GITHUB.fullmatch(path) else None
 
 
-def _git(root, *args, ok=(0,)):
+def _git(root, *args, ok=(0,), stdin=None):
     # A caller's GIT_DIR or GIT_WORK_TREE must not redirect a child probe.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
     proc = subprocess.run(["git", *args], cwd=root, env=env, timeout=10,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, input=stdin)
     if proc.returncode not in ok:
         raise ValueError("Git inspection failed")
     return proc.stdout
 
 
-def _walk(root, directory, findings):
+def _worktree(directory):
+    top, common = _git(directory, "rev-parse", "--show-toplevel", "--git-common-dir").splitlines()
+    if Path(top).resolve() != directory:
+        raise ValueError("Choose the root of the Git worktree.")
+    return (directory / common).resolve()
+
+
+def _walk(root, directory, findings, checkouts):
     path = directory.relative_to(root).as_posix()
     try:
         entries = sorted(directory.iterdir())
         names = {entry.name for entry in entries}
         if GIT_INTERNALS <= names and ".git" not in names:
             return  # Bare repository or Git administrative directory.
-        if ".git" in names:
+        if directory != root and ".git" in names:
             marker = directory / ".git"
             if marker.is_symlink():
                 return
             if not (_relative(path) and (marker.is_file() or marker.is_dir())):
                 raise ValueError
-            top, common = _git(directory, "rev-parse", "--show-toplevel", "--git-common-dir").splitlines()
-            if Path(top).resolve() != directory:
-                raise ValueError
+            common = _worktree(directory)
+            # Protect every checkout, even when its origin or membership prevents adoption.
+            checkouts.append(path)
             config = _git(directory, "config", "--null", "--get-regexp",
                           r"^remote\..+\.url$", ok=(0, 1))
             remotes = [item.partition("\n") for item in config.split("\0") if item]
@@ -109,7 +117,7 @@ def _walk(root, directory, findings):
                                          "Cannot identify one GitHub origin.",
                                          "Check the origin URL before adding this checkout."))
                 return
-            yield (directory / common).resolve(), path, github
+            yield common, path, github
             return
     except OSError:
         if directory == root:
@@ -125,16 +133,21 @@ def _walk(root, directory, findings):
         if entry.name in SKIP or entry.is_symlink():
             continue
         if entry.is_dir():
-            yield from _walk(root, entry, findings)
+            yield from _walk(root, entry, findings, checkouts)
 
 
 def discover(master):
-    """Return distinct checkouts (relative paths, GitHub names, linked paths) and findings."""
+    """Return grouped children, all checkout paths to protect, and findings."""
     root = Path(master).resolve(strict=True)
-    findings = []
+    marker = root / ".git"
+    if marker.is_symlink():
+        raise ValueError("Use a worktree without a linked .git marker.")
+    master_common = _worktree(root) if marker.exists() else None
+    findings, checkouts = [], []
     groups = defaultdict(list)
-    for common, path, github in _walk(root, root, findings):
-        groups[common].append((path, github))
+    for common, path, github in _walk(root, root, findings, checkouts):
+        if common != master_common:
+            groups[common].append((path, github))
 
     children = []
     origins = defaultdict(list)
@@ -150,7 +163,8 @@ def discover(master):
                 findings.append(_finding(root, path, "DUPLICATE_REMOTE",
                                          "Separate clones share this origin.",
                                          "Choose one checkout for this product."))
-    return dict(children=sorted(children, key=lambda child: child["path"]), findings=_ordered(findings))
+    return dict(children=sorted(children, key=lambda child: child["path"]), findings=_ordered(findings),
+                checkouts=checkouts)
 
 
 def _day(text):
@@ -211,12 +225,12 @@ def _safe(root, path):
     return root
 
 
-def _read(root, path):
+def _read(root, path, *, errors="strict"):
     target = _safe(root, path)
     if target.exists() and not target.is_file():
         raise ValueError("Use a regular file.")
     try:
-        return target.read_bytes().decode("utf-8")
+        return target.read_bytes().decode("utf-8", errors)
     except FileNotFoundError:
         return None
 
@@ -227,7 +241,7 @@ def _write(root, path, text):
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
         temp = Path(stream.name)
         try:
-            stream.write(text.encode("utf-8"))
+            stream.write(text.encode("utf-8", "surrogateescape" if path == ".gitignore" else "strict"))
             stream.close()
             if target.exists():
                 temp.chmod(target.stat().st_mode & 0o777)
@@ -246,6 +260,45 @@ def _agents(text):
     if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
         raise ValueError("Unpaired or duplicate Horsemen markers.")
     return text[:text.index(START)] + GUIDANCE + text[text.index(END) + len(END):]
+
+
+def _child_ignores(text, paths):
+    rules = ["/" + re.sub(r"([*?\[])", r"\\\1", path) + "/" for path in paths]
+    block = "\n".join(["# horsemen:children:start", *rules, "# horsemen:children:end"])
+    markers = list(re.finditer(r"(?m)^# horsemen:children:(start|end)(?=\r?$)", text))
+    if not markers:
+        return text + ("\n" if text and not text.endswith("\n") else "") + block + "\n"
+    if [m[1] for m in markers] != ["start", "end"]:
+        raise ValueError("Unpaired or duplicate child markers.")
+    return text[:markers[0].start()] + block + text[markers[1].end():]
+
+
+def _protect_children(root, paths, mode, writes, findings):
+    if mode != "check":
+        try:
+            text = _read(root, ".gitignore", errors="surrogateescape") or ""
+            updated = _child_ignores(text, paths)
+            if updated != text:
+                writes[".gitignore"] = updated
+        except (OSError, ValueError):
+            findings.append(_finding(root, ".gitignore", "GITIGNORE_INVALID", "Cannot update child rules.",
+                                     "Use a regular file and one horsemen:children:start/end pair."))
+        return
+    if not paths:
+        return
+    # Ask Git about the actual rules, including negations and deeper .gitignore files.
+    output = _git(root, "check-ignore", "--no-index", "-z", "--stdin", ok=(0, 1),
+                  stdin="".join(f"./{path}\0" for path in paths))
+    ignored = {p.removeprefix("./") for p in output.split("\0")}
+    tracked = _git(root, "ls-files", "-z").split("\0")
+    for path in paths:
+        if any(p == path or p.startswith(path + "/") for p in tracked):
+            target = shlex.quote(":(literal)" + path)
+            findings.append(_finding(root, path, "CHILD_TRACKED", "The master tracks this checkout.",
+                                     f"Review staged changes. Run git rm -r --cached -- {target} in the master."))
+        if path not in ignored:
+            findings.append(_finding(root, path, "CHILD_NOT_IGNORED", "The master does not ignore this checkout.",
+                                     "Run horsemen in the master and remove any conflicting .gitignore rule."))
 
 
 def _shared(root, mode, writes, findings, vision):
@@ -515,9 +568,11 @@ def _render(root, index, products, findings):
 
 def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, add=None, vision=None):
     root = Path(master).resolve(strict=True)
-    if (not root.is_dir() or (root / ".git").exists() or (root / ".git").is_symlink()
-            or all((root / entry).exists() for entry in GIT_INTERNALS)):
-        raise ValueError("Use a plain master directory, not a Git repository.")
+    versioned = (root / ".git").exists()
+    if not root.is_dir() or (not versioned and all((root / e).exists() for e in GIT_INTERNALS)):
+        raise ValueError("Choose a master folder, not a bare repository.")
+    if not (root / INDEX).exists() and (root / PRODUCT).exists():
+        raise ValueError("Choose a master folder, not a workspace member.")
     try:
         raw = _read(root, INDEX)
         if raw is None and mode != "init":
@@ -539,6 +594,10 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, a
     findings = scan["findings"]
     writes = {}
     url = f"https://horsemen.forsvn.com/{index['owner']}/~{index['id']}"
+    if versioned:
+        # A broken or missing child .git marker must not expose its files to git add.
+        present = {c["path"] for c in index["children"] if (root / c["path"]).is_dir()}
+        _protect_children(root, sorted(present.union(scan["checkouts"])), mode, writes, findings)
     _shared(root, mode, writes, findings, vision)
     products = _members(root, index, scan, mode == "init", writes, add)
     if add and add["path"] not in products:

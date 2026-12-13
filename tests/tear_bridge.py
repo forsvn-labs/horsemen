@@ -1,12 +1,34 @@
 """Dev-only JSON lines bridge. Reuse one interpreter, never a fixture directory."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from horsemen_core import anatomy_scan, binary, workspace
+
+
+def master_case(root, case):
+    # Compare the same checkouts before and after the owner adds Git.
+    ignore = root / ".gitignore"
+    ignore.write_bytes(case["owner"].encode())
+    for child in case["children"]:
+        subprocess.run(["git", "init", "-q", root / child], check=True)
+
+    def snapshot():
+        result = workspace.init_workspace(root, "farm", "Farm", "example")
+        files = {str(p.relative_to(root)): p.read_bytes().decode() for p in root.rglob("*")
+                 if p.is_file() and ".git" not in p.parts and p != ignore}
+        return dict(files=files, ignore=ignore.read_bytes().decode(), findings=result["findings"], url=result["url"])
+
+    plain = snapshot()
+    subprocess.run(["git", "init", "-q", root], check=True)
+    versioned = snapshot()
+    changes = workspace.init_workspace(root)["changes"]
+    exposed = workspace._git(root, "ls-files", "--cached", "--others", "--exclude-standard", "--", *case["children"])
+    return [plain, versioned, changes, exposed]
 
 
 def probe(case):
@@ -22,6 +44,8 @@ def probe(case):
         return colors
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
+        if "children" in case:
+            return master_case(root, case)
         for path, text in case["files"].items():
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)

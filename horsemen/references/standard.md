@@ -10,6 +10,9 @@ missing required facts; ask for evidence instead of filling in a guess.
 ## Workspace handoff
 
 On first setup ask for the workspace ID, name, GitHub owner and vision.
+Run `horsemen init --workspace .` in a plain folder or existing Git repository.
+In a Git master preserve owner rules outside the managed child block in
+`.gitignore`. Run `horsemen check` and report any tracked or unignored child.
 Use the CLI to discover children, assign colors and generate the index and
 roll-up. Never move or stage children. Review each `.horsemen/product.json`
 for a later commit in that child. Report owner mismatches, duplicate clones

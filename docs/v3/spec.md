@@ -36,8 +36,8 @@ is a folder of child Git repos, such as `~/agents-forsvn/`, the IPSE folder
 or the Katalon folder. The owner runs `horsemen` in a master folder whenever
 they want to. Until then, Horsemen does not touch the folder.
 
-Horsemen never turns a master folder into a Git repo, never creates a GitHub
-repo for it, and never stages, moves or rewrites a child repo. Each child
+The owner can use a separate Git repo for the master or keep a plain folder.
+Horsemen never initializes Git, creates a remote, stages files or moves a child. Each child
 repo owns its own records and states which master project it belongs to, so
 membership travels with the code.
 
@@ -48,7 +48,9 @@ membership travels with the code.
 | Katalon | `hungv47` |
 
 ```text
-agents-forsvn/                    master folder: not a Git repo
+agents-forsvn/                    master folder
+  .git/                           optional, created by the owner
+  .gitignore                      managed child rules only in a Git master
   .horsemen/workspace.json        written only when the owner runs horsemen
   .horsemen/rollup.md             generated
   VISION.md  ANATOMY.md  BINARY.md   shared records, created only on request
@@ -108,12 +110,16 @@ the source of truth: rebuild it at any time from the children's
 }
 ```
 
-- Discovery walks directories in lexical order. It detects `.git`
+- Discovery skips the master's `.git` and walks directories in lexical order. It detects child `.git`
   directories and files, verifies that each one is its own worktree root,
   and stops at that boundary. It skips Git internals, dependency and build
   caches, bare repos and symlinks. It reports unreadable subtrees, groups
   linked worktrees by their common Git directory, and flags separate clones
   of one remote.
+- In a Git master, refresh writes sorted, root-relative child directory rules
+  between `# horsemen:children:start` and `# horsemen:children:end` in `.gitignore`.
+  Keep other bytes intact. Check for tracked children (files or gitlinks) and
+  missing or overridden ignores. Never commit children in the master.
 - `path` is a relative POSIX directory inside the master folder. Reject
   absolute paths, `..`, symlink escapes and case-folded duplicates. `github`
   is `owner/repo` or `null` for a local-only repo. Never store raw remote
@@ -351,9 +357,9 @@ response bodies. Repair access or replace the locator; never broaden sharing.
 | `horsemen check [PATH] [--online] [--json]` | Check one repo. At master, also validate membership, discovery coverage and the roll-up. `--all` checks each child independently and aggregates results. |
 | `horsemen migrate [PATH] [--all] [--apply]` | Preview v2 conversions by default. Apply per repository only when requested. `--all` walks indexed children and reports each result. |
 
-A folder with a local workspace index takes precedence, then an existing product, then a folder
-with children or an empty non-repo. Ask which scope to use for ambiguous
-roots. All writes support `--dry-run`. The CLI handles deterministic edits;
+A local workspace index takes precedence over the Git root. Use `init --workspace`
+for a new Git master. Without an index, `horsemen` in a Git checkout shows
+the product handoff. All writes support `--dry-run`. The CLI handles deterministic edits;
 the skill drafts prose from evidence. Never invent owner intent or ship code
 as a side effect of updating records.
 
@@ -438,14 +444,14 @@ media only on request through the user's provider session.
 
 | Phase | Usable result and acceptance gate |
 | --- | --- |
-| 1. Workspace | Run once in a master folder, commit `product.json` in each child, and open a hosted roll-up over legacy and empty repos. The master folder stays a plain folder. A second run produces no diff; a denied child reveals no progress. |
+| 1. Workspace | Run once in a plain or Git master, commit `product.json` in each child, and open a hosted roll-up over legacy and empty repos. A second run produces no diff; a denied child reveals no progress. |
 | 2. Product | Initialize or migrate one repo, read all eight records online and follow a diary entry to a feature and proof. Verify same-day merges and lossless migration before bulk conversion. |
 | 3. Inventory | Run offline checks in CI. Removing a declared package, account alias, diagram, screenshot or asset reference produces a precise finding. Test nested packages and lock-only transitives. |
 | 4. Originals | Ship provider resolution, manual evidence and hosted asset lookup together. Fetch a sheet, frame, board and media file; distinguish moved, deleted, denied and stale targets. Enable bulk migration with per-repo results. |
 
 ## Owner decisions
 
-1. Master projects stay plain folders. Horsemen runs in one only when the
+1. Master projects can have their own Git repo. Horsemen runs only when the
    owner asks, and never creates a repo for it. FORSVN children belong to
    `forsvn-labs`; IPSE and Katalon children belong to `hungv47`.
 2. Off-Git asset verification expires after 30 days. Assets pinned to a
