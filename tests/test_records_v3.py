@@ -1,7 +1,11 @@
+import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
+from horsemen_core import v3util
 from horsemen_core.records_v3 import check_product, init_product
 
 
@@ -119,6 +123,18 @@ class ProductTests(unittest.TestCase):
         self.image.parent.mkdir(parents=True)
         self.image.write_bytes(b"x" * (250 * 1024))
 
+    def test_shared_clock_and_git_boundaries(self):
+        self.assertIsNone(v3util.git_top(self.root))
+        self.assertIsNone(v3util.git(self.root, "rev-parse", "HEAD"))
+        self.assertIsNotNone(v3util.git(self.root, "init", "-q"))
+        child = self.root / "nested"
+        child.mkdir()
+        self.assertEqual(v3util.git_top(child), self.root.resolve())
+        with patch.dict(os.environ, HORSEMEN_TODAY="2024-02-29"):
+            self.assertEqual(v3util.today(), "2024-02-29")
+            self.assertEqual(v3util.latest_date(), "2024-02-29")
+        self.assertLessEqual(date.fromisoformat(v3util.today()), date.fromisoformat(v3util.latest_date()))
+
     def test_init_is_additive_and_optional_decisions_stay_optional(self):
         docs = Path(__file__).resolve().parents[1] / "docs/v3/templates"
         packaged = docs.parents[2] / "horsemen_core/templates_v3"
@@ -141,13 +157,19 @@ class ProductTests(unittest.TestCase):
         self.assertEqual(check_product(self.root), [])
 
     def test_missing_and_legacy_records(self):
-        for name in ("USAGE.md", "TASTE.md"):
-            (self.root / name).touch()
         findings = check_product(self.root)
         self.assertEqual([f["path"] for f in findings if f["code"] == "RECORD_MISSING"],
                          sorted(set(PRODUCT) - {"DECISIONS.md"}))
-        self.assertEqual([f["path"] for f in findings if f["code"] == "LEGACY_RECORD"
-                          and "horsemen migrate" in f["fix"]], ["TASTE.md", "USAGE.md"])
+        for name in ("USAGE.md", "TASTE.md", "VISION.md", "PROGRESS.md", "ANATOMY.md"):
+            (self.root / name).touch()
+        findings = check_product(self.root)
+        self.assertEqual([f["code"] for f in findings], ["LEGACY_RECORDS"])
+        self.assertIn("horsemen migrate", findings[0]["fix"])
+
+    def test_taste_must_be_folded_into_design(self):
+        self.populate()
+        (self.root / "TASTE.md").write_text("# Taste\n")
+        self.assertEqual([f["code"] for f in check_product(self.root)], ["LEGACY_RECORDS"])
 
     def test_findings(self):
         self.populate()

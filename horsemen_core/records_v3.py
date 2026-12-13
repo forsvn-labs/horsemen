@@ -4,10 +4,11 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import records, yaml_subset
+from . import v3util, yaml_subset
 
 
 TEMPLATES = Path(__file__).with_name("templates_v3")
+POINTER = "<!-- horsemen: compatibility pointer -->"
 REQUIRED = {
     "VISION.md": ("Who we serve", "The future we want", "Our mission", "What we choose"),
     "ANATOMY.md": ("Stack", "Map", "How it connects", "Run", "Accounts", "Sources"),
@@ -89,8 +90,8 @@ def anchors(text):
 
 def valid_date(value):
     try:
-        return (bool(re.fullmatch(records.DATE, value)) and date.fromisoformat(value)
-                <= date.fromisoformat(records.latest_date()))
+        return (bool(re.fullmatch(v3util.DATE, value)) and date.fromisoformat(value)
+                <= date.fromisoformat(v3util.latest_date()))
     except ValueError:
         return False
 
@@ -249,7 +250,7 @@ def _history(name, parts, add):
     for line, heading, body in parts:
         if not decisions and heading == "Unreleased":
             continue
-        match = re.search(records.DATE, heading)
+        match = re.search(v3util.DATE, heading)
         day = match[0] if match else ""
         invalid = not valid_date(day) or (prior and prior < day)
         prior = day
@@ -259,7 +260,7 @@ def _history(name, parts, add):
             links = ["Discussion", "Affects"]
             if fields.get("Status") == "superseded":
                 links.append("Superseded by")
-            if (invalid or not re.fullmatch(records.DATE + r" — .+", heading)
+            if (invalid or not re.fullmatch(v3util.DATE + r" — .+", heading)
                     or fields.get("Status") not in ("open", "decided", "superseded")
                     or _missing(fields, required) or any(not LINK.search(fields.get(k, "")) for k in links)):
                 add(line, "DECISION_INVALID", "Incomplete or out-of-order choice.",
@@ -273,10 +274,17 @@ def check_product(path):
     root = Path(path).resolve()
     existing = {entry.name for entry in root.iterdir()}
     findings, cache = [], {}
-    for name in ("USAGE.md", "TASTE.md", *records.LEGACY):
-        if name in existing:
-            findings.append(finding(root, name, 1, "LEGACY_RECORD", "Legacy record.",
-                                    "Preview with horsemen migrate before applying."))
+    for name in ("USAGE.md", "TASTE.md", *v3util.LEGACY, "PROGRESS.md"):
+        file = root / name
+        if name not in existing or not file.is_file() or file.is_symlink():
+            continue
+        text = file.read_text(encoding="utf-8")
+        if name == "PROGRESS.md" and not re.search(r"(?m)^## Shipped\s*$", visible(text)):
+            continue
+        if text.startswith(POINTER):
+            continue
+        return [finding(root, name, 1, "LEGACY_RECORDS", "This child has legacy records.",
+                        "Run horsemen migrate from the master workspace.")]
     for name in (*REQUIRED, "DECISIONS.md"):
         def add(line, code, message, fix):
             findings.append(finding(root, name, line, code, message, fix))
@@ -310,8 +318,6 @@ def check_product(path):
                 add(line, "PLACEHOLDER", "Unknown fact or template placeholder.", "Replace it with evidence.")
         _links(root, name, lines, add, cache)
         if name == "PROGRESS.md":
-            if "Shipped" in headings:
-                add(1, "LEGACY_RECORD", "Legacy progress queue.", "Run horsemen migrate.")
             _diary(parts, add)
         elif name == "FEATURES.md":
             _features(lines, text.splitlines(), add)
