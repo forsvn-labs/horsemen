@@ -45,11 +45,21 @@ Python 3.10 or later.
 
 ## Working rules
 
-1. List the failure modes, then write failing tests, then write the code.
-2. Run the full verification from CONTRIBUTING.md before you open a PR.
-3. Commit as you go. Push your branch. Open one PR against `v3`, not
-   `main`, with `gh pr create --base v3`. Never force-push.
-4. In the PR body, list what works, how to try it, the exact test command
-   with its result, and the limits.
-5. Keep records current only for facts your change makes true. Do not edit
-   PROGRESS.md or DECISIONS.md; the integrator does that.
+Six workers share one checkout: /Users/hungv47/agents-forsvn/horsemen, on
+branch `v3`. Others edit files at the same time as you.
+
+1. Stay on branch `v3`. Never switch branches, and never run `git stash`,
+   `git reset`, `git checkout -- <path>`, `git restore`, `git clean`,
+   `git rebase`, `git pull` or `git push`. The integrator pushes.
+2. Edit only the files you own. If you need a change in a file that
+   another worker owns, write it in your final report instead.
+3. Commit only your own paths: `git add <your paths>` then
+   `git commit -m "..."`. Never `git add -A` or `git add .`. If
+   `index.lock` exists, wait a few seconds and retry.
+4. List the failure modes, then write failing tests, then write the code.
+5. Run your own tests by module, for example
+   `.venv/bin/python -m unittest tests.test_workspace -v`. Other workers'
+   files may be half written, so the integrator runs the full verification.
+6. In your final report, list what works, how to try it, the exact test
+   command with its result, your commit SHAs, and the limits.
+7. Do not edit PROGRESS.md or DECISIONS.md; the integrator does that.
