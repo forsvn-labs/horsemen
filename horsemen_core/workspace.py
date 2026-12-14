@@ -359,6 +359,14 @@ def _validate_index(root, index):
         values = [c[key].casefold() for c in index["children"] if c[key]]
         if len(set(values)) != len(values):
             raise ValueError(f"Reconcile duplicate {key} entries.")
+    external = index.get("external", [])
+    if not (isinstance(external, list) and all(isinstance(path, str) for path in external)):
+        raise ValueError("List external checkouts as relative paths.")
+    for path in external:
+        _safe(root, path)
+    indexed = {c["path"].casefold() for c in index["children"]}
+    if len({p.casefold() for p in external}) != len(external) or indexed & {p.casefold() for p in external}:
+        raise ValueError("Keep each external checkout once and out of the children.")
 
 
 def _color(workspace_id, slug, used):
@@ -423,8 +431,11 @@ def _members(root, index, scan, refresh, writes, add):
             findings.append(_finding(root, path, "CHECKOUT_MISSING", "Cannot verify indexed checkout.",
                                      "Restore this checkout or reconcile its path with horsemen add."))
 
+    external = {path.casefold() for path in index.get("external", [])}
     for child in scan["children"]:
         path, github = child["path"], child["github"]
+        if path.casefold() in external:
+            continue  # The owner keeps this checkout here on purpose, outside the workspace.
         origin = (github or "").casefold()
         previous = old.get(path)
         selected = add and path == add["path"]
