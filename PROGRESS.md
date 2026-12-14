@@ -6,7 +6,7 @@
 
 **For people:** The owner approved our promise: “Every FORSVN product in one room: what shipped today, what comes next, and where everything lives.”
 
-**Next:** Review the [Git master change](https://github.com/forsvn-labs/horsemen/commit/9369b4512cea71e2adc993466b3ad8d0cda58ccc). After it merges, the integrator runs `git init` in the master, then `horsemen` and `horsemen check` before saving shared changes. Each product keeps its own history.
+**Next:** The master runs as its own repository, [forsvn-labs/forsvn](https://github.com/forsvn-labs/forsvn), after [#78](https://github.com/forsvn-labs/horsemen/pull/78). CI on pull requests takes 49 s after [#79](https://github.com/forsvn-labs/horsemen/pull/79). The owner pastes the Horsemen block that `horsemen check` prints into the linked `dotfiles/AGENTS.md`.
 
 **Blocked:** None
 
