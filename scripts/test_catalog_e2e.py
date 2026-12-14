@@ -101,6 +101,9 @@ Sign in with your seller account.
 
 
 def browser(*args):
+    # A person scrolls to a control before they click it; agent-browser 0.41 refuses clicks outside the viewport.
+    if args[0] == 'click':
+        browser('scrollintoview', args[1])
     return subprocess.check_output(['agent-browser', '--session', f'catalog-{os.getpid()}', *args],
                                    text=True, timeout=55).strip()
 

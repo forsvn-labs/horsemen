@@ -10,7 +10,7 @@
 - `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](FEATURES.md#start-a-workspace)
 - List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](FEATURES.md#start-a-workspace)
 - Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](FEATURES.md#viewer)
-- The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. [Viewer](FEATURES.md#viewer)
+- The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. A first visit reads up to 40 repositories in one GitHub request instead of 3 requests each. [Viewer](FEATURES.md#viewer)
 - The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](DECISIONS.md)
 
 This branch has not been deployed. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
