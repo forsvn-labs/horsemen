@@ -3,7 +3,7 @@
 (function (root) {
   const catalog = typeof module !== 'undefined' ? require('./catalog.js') : root.HorsemenCatalog;
   const MAX_FILE = 512 * 1024;
-  const HEADS_BATCH = 40;
+  const HEADS_BATCH = 5; // GitHub answers 5 repositories in about 1.3 s; one request for 40 takes 3–11 s and can time out.
   class ProviderError extends Error { constructor(message, status = 502) { super(message); this.status = status; } }
   const now = () => new Date().toISOString().slice(0, 19) + '+00:00';
 
@@ -204,7 +204,7 @@
       const saved = repo.pushed_at && this.cache?.get(repo.full_name);
       return saved && saved.pushed_at === repo.pushed_at && saved.branch === repo.default_branch ? saved.result : null;
     }
-    /* heads: optional function that reads up to HEADS_BATCH repositories in one request (the Worker's /gh/heads).
+    /* heads: optional function that reads HEADS_BATCH repositories in one request (the Worker's /gh/heads).
        Start those reads now for every repository without a saved result; scanRepoAll awaits them. */
     prefetch(repos) {
       this.pending = new Map();
