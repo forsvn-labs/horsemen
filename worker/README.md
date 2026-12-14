@@ -21,6 +21,8 @@ index, record cache or asset mirror.
 
 The Worker keeps GitHub tokens in an encrypted, HttpOnly, Secure, SameSite=Lax
 cookie. `/gh/` accepts only allowlisted reads with a session header.
+Script and style links carry the deploy's version ID, so browsers cache them
+until the next deploy. Images and fonts cache for one day.
 `/auth/refresh` rotates expired credentials. Private screenshots load only
 after a click. The page keeps just the workspace filter in session storage.
 

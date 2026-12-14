@@ -106,13 +106,21 @@ async function revoke(env, token) {
 }
 const githubHeaders = token => ({ authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'horsemen-viewer' });
 
+/* ---------------------------------------------------------------- page files
+   Scripts and styles link to this deploy's version, so browsers keep them until the next deploy. */
+const version = env => { const id = env.CF_VERSION_METADATA?.id; return typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : null; };
+function versioned(env, html) {
+  const id = version(env);
+  return id ? html.replace(/((?:src|href)="\/[A-Za-z0-9_-]+\.(?:js|css))"/g, `$1?v=${id}"`) : html;
+}
+
 /* ---------------------------------------------------------------- pages */
-function page(title, body, status = 200, headers = {}) {
+function page(title, body, status = 200, headers = {}, env = {}) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)}</title>
 <link rel="icon" href="/assets/icons/knight.svg" type="image/svg+xml"><link rel="stylesheet" href="/catalog.css"></head>
 <body><header><a class="brand" href="/"><img src="/assets/icons/knight.svg" alt="">Horsemen</a></header>
 <main class="intro signin wall ridge"><div>${body}</div></main></body></html>`;
-  return respond(html, status, { 'content-type': 'text/html; charset=utf-8', ...headers });
+  return respond(versioned(env, html), status, { 'content-type': 'text/html; charset=utf-8', ...headers });
 }
 const signInPage = (env, headers = {}, target = null, next = null) => page('Horsemen · Sign in', `
 <h1>Workspaces</h1>
@@ -120,7 +128,7 @@ ${target ? `<p>Sign in to open <b>${escapeHTML(target)}</b>. You need GitHub acc
 <a class="btn" href="/auth/login${next ? '?next=' + encodeURIComponent(next) : ''}">Sign in with GitHub</a>
 ${next ? '<script src="/signin.js" defer></script>' : ''}
 <p><b>Read-only viewer.</b> Install the GitHub App on the repositories you want to read. Horsemen stores none of your project data.</p>
-<small><a href="https://github.com/forsvn-labs/horsemen">Horsemen on GitHub</a></small>`, 200, headers);
+<small><a href="https://github.com/forsvn-labs/horsemen">Horsemen on GitHub</a></small>`, 200, headers, env);
 const errorPage = (status, message, headers = {}) => page('Horsemen', `<h1>${escapeHTML(message)}</h1><p><a class="btn" href="/auth/login">Sign in again</a></p>`, status, headers);
 
 /* ---------------------------------------------------------------- GitHub proxy */
@@ -269,17 +277,23 @@ async function appPage(env, request, session, mode = 'hosted') {
     .replace('<meta charset="utf-8">', '<meta charset="utf-8">' + meta)
     .replace(/<title>[^<]*<\/title>/, '<title>Horsemen</title>')
     .replace(anchor, '<script src="/hosted-reader.js" defer></script><script src="/hosted-catalog.js" defer></script>' + anchor);
-  return respond(html, 200, { 'content-type': 'text/html; charset=utf-8' });
+  return respond(versioned(env, html), 200, { 'content-type': 'text/html; charset=utf-8' });
 }
 
 const STATIC = /^\/(?:[A-Za-z0-9_-]+\.(?:js|css)|vendor\/[A-Za-z0-9][A-Za-z0-9._-]*\.js|assets\/(?:[A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|png|webp|woff2|txt))$/;
 async function staticFile(env, request, path) {
   if (!STATIC.test(path) || path.includes('..')) return respond('Not found.', 404);
-  const res = await env.ASSETS.fetch(new Request(new URL(path, request.url)));
-  if (!res.ok) return respond('Not found.', 404);
+  // Pass the browser's copy along, so an unchanged file answers 304 instead of its whole body.
+  const conditional = {};
+  for (const h of ['if-none-match', 'if-modified-since']) if (request.headers.get(h)) conditional[h] = request.headers.get(h);
+  const res = await env.ASSETS.fetch(new Request(new URL(path, request.url), { headers: conditional }));
+  if (!res.ok && res.status !== 304) return respond('Not found.', 404);
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);
-  return new Response(res.body, { status: res.status, headers });
+  const v = new URL(request.url).searchParams.get('v');
+  if (v && v === version(env) && /\.(?:js|css)$/.test(path)) headers.set('cache-control', 'public, max-age=31536000, immutable');
+  else if (path.startsWith('/assets/')) headers.set('cache-control', 'public, max-age=86400');
+  return new Response(res.status === 304 ? null : res.body, { status: res.status, headers });
 }
 
 function sameOrigin(request) {

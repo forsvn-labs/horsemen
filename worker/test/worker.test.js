@@ -274,6 +274,39 @@ test('static files exclude Markdown and dotfiles and carry security headers', as
   assert.equal(js.headers.get('x-content-type-options'), 'nosniff'); assert.match(js.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
 
+/* Page files. Failure modes: every visit downloads every file again; a deploy leaves an old script cached
+   beside a new page; a wallpaper or font revalidates on every visit. */
+const versioned = () => env({ CF_VERSION_METADATA: { id: 'v1-fictional' }, ASSETS: { fetch: async req => {
+  const p = new URL(req.url).pathname;
+  if (p === '/' || p === '/index.html') return new Response(indexHTML, { headers: { 'content-type': 'text/html' } });
+  if (req.headers.get('if-none-match') === '"same"') return new Response(null, { status: 304, headers: { etag: '"same"' } });
+  return new Response('x', { headers: { etag: '"same"', 'cache-control': 'public, max-age=0, must-revalidate' } });
+} } });
+
+test('page files revalidate with the browser copy instead of downloading again', async () => {
+  for (const p of ['/viewer.js', '/catalog.css', '/assets/wall/ridge-wide.webp']) {
+    const res = await call(p, { headers: { 'if-none-match': '"same"' } }, versioned());
+    assert.equal(res.status, 304, p);
+    assert.equal(res.headers.get('etag'), '"same"');
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  }
+});
+
+test('the app links scripts and styles to this deploy, and only those links are cached for good', async () => {
+  const e = versioned(), { headers } = await signIn(e);
+  const html = await (await call('/', { headers }, e)).text();
+  for (const f of ['catalog.css', 'markdown.js', 'media.js', 'catalog.js', 'viewer.js', 'hosted-reader.js', 'hosted-catalog.js'])
+    assert.match(html, new RegExp(`(?:src|href)="/${f.replace('.', '\\.')}\\?v=v1-fictional"`), f);
+  assert.match((await (await call('/', {}, e)).text()), /href="\/catalog\.css\?v=v1-fictional"/, 'sign-in page');
+  const forever = await call('/viewer.js?v=v1-fictional', {}, e);
+  assert.equal(forever.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  for (const p of ['/viewer.js', '/viewer.js?v=v0-old'])
+    assert.equal((await call(p, {}, e)).headers.get('cache-control'), 'public, max-age=0, must-revalidate', p);
+  assert.equal((await call('/assets/wall/ridge-wide.webp', {}, e)).headers.get('cache-control'), 'public, max-age=86400');
+  const plain = await (await call('/', { headers: (await signIn()).headers })).text();
+  assert.match(plain, /src="\/viewer\.js"/, 'without version metadata, links stay plain');
+});
+
 /* Share links. Failure modes: a shared path loses its target through sign-in;
    an open redirect through `next`; reserved app paths served as projects. */
 test('a shared project path opens the app, or sign-in that returns to the same link', async () => {
