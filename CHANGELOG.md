@@ -7,6 +7,7 @@
 - Start in a plain folder or a Git repository. Run `horsemen check` to find children the master tracks or fails to ignore. [Workspace commands](FEATURES.md#start-a-workspace)
 - Read the latest day, follow proof to a feature, and find its editable original. [Viewer](FEATURES.md#viewer)
 - Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](FEATURES.md#migrate-a-product)
+- `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](FEATURES.md#start-a-workspace)
 - List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](FEATURES.md#start-a-workspace)
 - The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](DECISIONS.md)
 

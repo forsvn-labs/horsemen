@@ -318,8 +318,13 @@ def _shared(root, mode, writes, findings, vision):
                                      "Use a regular UTF-8 file in the master folder."))
     agents = root / "AGENTS.md"
     if agents.is_symlink():
-        findings.append(_finding(root, "AGENTS.md", "AGENTS_LINKED", "Linked instructions are owner-managed.",
-                                 f"Paste this block into {agents.readlink()}:\n{GUIDANCE}", "warning"))
+        try:
+            linked = agents.read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            linked = ""
+        if GUIDANCE not in linked.replace("\r\n", "\n"):
+            findings.append(_finding(root, "AGENTS.md", "AGENTS_LINKED", "Linked instructions are owner-managed.",
+                                     f"Paste this block into {agents.readlink()}:\n{GUIDANCE}", "warning"))
         return
     try:
         text = _read(root, "AGENTS.md") or ""

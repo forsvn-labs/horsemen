@@ -178,6 +178,15 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue(alias.is_symlink())
         self.assertEqual("Shared instructions\n", real.read_text())
 
+    def test_linked_agent_instructions_with_the_block_need_no_warning(self):
+        real = self.repo("settings") / "AGENTS.md"
+        real.write_text("Shared instructions\n\n" + workspace.GUIDANCE + "\n")
+        before = real.read_text()
+        (self.root / "AGENTS.md").symlink_to(real)
+        result = self.init()
+        self.assertEqual([], [f["code"] for f in result["findings"]])
+        self.assertEqual(before, real.read_text())
+
     def test_reject_bare_repo_as_master_and_preserve_its_files(self):
         self.git(self.root, "init", "-q", "--bare")
         with self.assertRaises(ValueError):
