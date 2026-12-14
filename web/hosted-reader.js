@@ -188,7 +188,9 @@
   }
 
   class Reader {
-    constructor(api, repositories, profileTtl = 30000, knownLogin = null) { this.api = api; this.repositories = repositories; this.profileTtl = profileTtl; this.knownLogin = knownLogin; this.profileCache = null; }
+    /* cache: optional Map-like store of the last result per repository. Each entry holds the
+       repository's pushed_at, default branch, revision, record paths and product file, never record text. */
+    constructor(api, repositories, profileTtl = 30000, knownLogin = null, cache = null) { this.api = api; this.repositories = repositories; this.profileTtl = profileTtl; this.knownLogin = knownLogin; this.profileCache = null; this.cache = cache; }
     async profile() {
       // Hosted pages know the signed-in account; a new sign-in loads a new page.
       if (this.knownLogin) return this.knownLogin;
@@ -196,9 +198,23 @@
       const login = (await this.api('/user')).login; this.profileCache = { login, at: Date.now() }; return login;
     }
     async scanRepo(repo) { return (await this.scanRepoDetailed(repo)).projects; }
-    async scanRepoDetailed(repo) {
+    async scanRepoDetailed(repo, { fresh = false } = {}) {
       const name = repo.full_name, branch = repo.default_branch;
       if (!branch) return { revision: null, projects: [] };
+      // GitHub updates pushed_at on every push, so an unchanged value means unchanged files.
+      const saved = !fresh && repo.pushed_at && this.cache?.get(name);
+      let result = saved && saved.pushed_at === repo.pushed_at && saved.branch === branch ? saved.result : null;
+      if (!result) {
+        result = await this.scanRepoAll(repo);
+        if (repo.pushed_at) this.cache?.set(name, { pushed_at: repo.pushed_at, branch, result });
+      }
+      // Saved results keep every workspace's products; filter for this view only.
+      const projects = result.projects.filter(p => !this.workspace || catalog.membership(p) === this.workspace)
+        .map(p => ({ ...structuredClone(p), private: !!repo.private }));
+      return { revision: result.revision, projects };
+    }
+    async scanRepoAll(repo) {
+      const name = repo.full_name, branch = repo.default_branch;
       const commit = await this.api(`/repos/${name}/commits/${quote(branch, '')}`);
       const revision = commit.sha, treeSha = commit.commit.tree.sha;
       const tree = await this.api(`/repos/${name}/git/trees/${treeSha}?recursive=1`);
@@ -213,7 +229,6 @@
       catch { throw new ProviderError('Cannot read .horsemen/product.json.', 422); }
       const key = catalog.membership({repo:name,product});
       if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
-      if (this.workspace && this.workspace !== key) return { revision, projects:[] };
       const files = {};
       for (const [k,path] of Object.entries(catalog.files)) if (blobs.has(path)) files[k] = blobs.get(path);
       return { revision, projects:[{ id:await sha24(`${repo.id}:`), repo:name, root:'', name:product.name,

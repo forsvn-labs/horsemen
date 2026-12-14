@@ -118,11 +118,12 @@
   // A failed repository can be rescanned without refetching its siblings' pinned diaries.
   const summaries = new Map();
   async function row(p) {
-    if (summaries.has(p.id)) return summaries.get(p.id);
+    const key = p.id + '@' + p.revision;
+    if (summaries.has(key)) return summaries.get(key);
     try {
       const records = await api.load(p,true);
       const result = {p,progress:records.progress,...C.summary(records)};
-      if (!result.error) summaries.set(p.id,result);
+      if (!result.error) summaries.set(key,result);
       return result;
     } catch (e) {
       return {p,state:'unavailable',error:e.message,latest:{},days:[],blocked:null};
@@ -441,7 +442,12 @@
     }
   }
   try {
-    await show(await api.scan());
+    // The saved discovery appears at once; the fresh one replaces it only if it differs.
+    const same = (a,b) => JSON.stringify([a.projects,a.issues]) === JSON.stringify([b.projects,b.issues]);
+    const quick = await api.cached?.().catch(() => null);
+    if (quick) await show(quick);
+    const fresh = await api.scan();
+    if (!quick || !same(quick,fresh)) await show(fresh);
   } catch (e) {
     main.innerHTML = notice(e.message + ' Refresh to retry.');
   }

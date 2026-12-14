@@ -110,3 +110,98 @@ test('only a registered image at the pinned revision can load', async () => {
   state.clear();
   await assert.rejects(state.loadImage('pear', connections[0].id), {status:404});
 });
+
+/* A fake GitHub with fictional repositories. Discovery reuses a saved repository result
+   until GitHub reports a new push or default branch, so reloads make no per-repository calls. */
+function fakeGitHub() {
+  const calls = [];
+  const product = (id, workspace) => Buffer.from(JSON.stringify({ version: 3, id, name: id.toUpperCase(), color: '#1948ce',
+    workspace: { id: workspace, name: 'Example', owner: 'example' } }));
+  const repos = {
+    'example/alpha': { tree: 't1'.padEnd(40, '0'), files: { '.horsemen/product.json': product('alpha', 'one'), 'PROGRESS.md': Buffer.from('# Progress\n') } },
+    'example/beta': { tree: 't2'.padEnd(40, '0'), files: { '.horsemen/product.json': product('beta', 'two') } },
+    'example/plain': { tree: 't3'.padEnd(40, '0'), files: { 'README.md': Buffer.from('# Plain\n') } },
+  };
+  let fail = null;
+  async function api(route) {
+    calls.push(route);
+    if (fail && route.includes(fail)) throw new R.ProviderError('GitHub is busy.', 502);
+    const [, , owner, name, kind, ...rest] = route.split('?')[0].split('/');
+    const repo = repos[`${owner}/${name}`];
+    if (kind === 'commits') return { sha: repo.tree.replace(/^t/, 'c'), commit: { tree: { sha: repo.tree } } };
+    if (kind === 'git') return { truncated: false, tree: Object.entries(repo.files).map(([path, data]) =>
+      ({ path, type: 'blob', mode: '100644', size: data.length, sha: 'f'.repeat(40) })) };
+    if (kind === 'contents') return contents(repo.files[rest.join('/')]);
+    throw new Error('unexpected route ' + route);
+  }
+  const list = (overrides = {}) => Object.keys(repos).map((full_name, i) =>
+    ({ id: i + 1, full_name, default_branch: 'main', pushed_at: '2026-12-01T00:00:00Z', private: true, ...overrides[full_name] }));
+  return { api, calls, list, failOn: route => { fail = route; } };
+}
+async function discover(github, cache, { list = github.list(), workspace = '' } = {}) {
+  const reader = new R.Reader(github.api, async () => list, 0, 'reader', cache);
+  reader.workspace = workspace;
+  const state = new R.ScanState(reader, { concurrency: 3 });
+  await state.scanSync();
+  return state.snapshot();
+}
+
+test('discovery makes no repository calls when nothing was pushed', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  const first = await discover(github, cache);
+  assert.deepEqual(first.projects.map(p => p.repo).sort(), ['example/alpha', 'example/beta']);
+  github.calls.length = 0;
+  const second = await discover(github, cache);
+  assert.deepEqual(github.calls, []);
+  assert.deepEqual(second.projects, first.projects);
+  assert.equal(second.phase, 'ready');
+});
+
+test('a new push or default branch scans that repository again', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  await discover(github, cache);
+  github.calls.length = 0;
+  await discover(github, cache, { list: github.list({ 'example/alpha': { pushed_at: '2026-12-02T00:00:00Z' },
+    'example/plain': { default_branch: 'trunk' } }) });
+  assert.deepEqual([...new Set(github.calls.map(c => c.split('/').slice(2, 4).join('/')))].sort(), ['example/alpha', 'example/plain']);
+  github.calls.length = 0;
+  await discover(github, cache, { list: github.list({ 'example/alpha': { pushed_at: '2026-12-02T00:00:00Z' },
+    'example/plain': { default_branch: 'trunk' } }) });
+  assert.deepEqual(github.calls, []);
+});
+
+test('a saved result keeps products from every workspace', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  const one = await discover(github, cache, { workspace: 'example/one' });
+  assert.deepEqual(one.projects.map(p => p.repo), ['example/alpha']);
+  github.calls.length = 0;
+  const all = await discover(github, cache);
+  assert.deepEqual(github.calls, []);
+  assert.deepEqual(all.projects.map(p => p.repo).sort(), ['example/alpha', 'example/beta']);
+  const two = await discover(github, cache, { workspace: 'example/two' });
+  assert.deepEqual(two.projects.map(p => p.repo), ['example/beta']);
+});
+
+test('failed repositories are not saved and Retry reads GitHub again', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  github.failOn('example/beta');
+  const partial = await discover(github, cache);
+  assert.equal(partial.phase, 'partial');
+  assert.equal(cache.has('example/beta'), false);
+  github.failOn(null);
+  github.calls.length = 0;
+  await discover(github, cache);
+  assert.ok(github.calls.every(c => c.includes('example/beta')) && github.calls.length > 0);
+  const reader = new R.Reader(github.api, null, 0, 'reader', cache);
+  github.calls.length = 0;
+  await reader.scanRepoDetailed(github.list()[0], { fresh: true });
+  assert.ok(github.calls.length > 0);
+});
+
+test('saved results hold paths and revisions, never record text', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  await discover(github, cache);
+  const saved = JSON.stringify([...cache.values()]);
+  assert.ok(!saved.includes('# Progress'));
+  assert.ok(!/"content"/.test(saved));
+});

@@ -21,28 +21,73 @@
     return data;
   }
 
+  /* The last discovery for this account stays on this device: repository names, push times,
+     revisions, record paths and product files. Record text is never saved. */
+  const STORE = 'horsemen:scan:v1:';
+  const storeKey = STORE + login.toLowerCase();
+  function saved() {
+    if (anonymous) return null;
+    try {
+      const value = JSON.parse(localStorage.getItem(storeKey));
+      return value?.version === 1 && Array.isArray(value.list) && value.repos ? value : null;
+    } catch { return null; }
+  }
+  function save(found, cache) {
+    // A page for one owner lists only that owner's repositories; keep the others.
+    const mine = r => r.full_name.split('/')[0].toLowerCase() === owner?.toLowerCase();
+    const list = owner ? [...(saved()?.list || []).filter(r => !mine(r)), ...found] : found;
+    const names = new Set(list.map(r => r.full_name));
+    const repos = Object.fromEntries([...cache].filter(([name]) => names.has(name)));
+    const keep = ({id,full_name,default_branch,pushed_at,private:hidden}) => ({id,full_name,default_branch,pushed_at,private:hidden});
+    try { localStorage.setItem(storeKey, JSON.stringify({version:1, list:list.map(keep), repos})); } catch { /* Storage full or blocked: scan next time. */ }
+  }
+
+  const [owner, target] = location.pathname.split('/').filter(Boolean);
+  const workspace = target?.startsWith('~') ? owner.toLowerCase() + '/' + target.slice(1) : '';
+  const scope = repos => target && !workspace
+    ? repos.filter(r => r.full_name.toLowerCase() === `${owner}/${target}`.toLowerCase()) : repos;
+  const cache = new Map(Object.entries(saved()?.repos || {}));
+  async function discover(repositories) {
+    const reader = new R.Reader(request, repositories, 30000, login, anonymous ? null : cache);
+    reader.workspace = workspace;
+    const next = new R.ScanState(reader, {concurrency:12});
+    await next.scanSync();
+    return next;
+  }
+
   let state;
+  // Show the last discovery at once. It makes no GitHub calls, because every repository is saved.
+  async function cached() {
+    const last = saved();
+    if (!last) return null;
+    state = await discover(async () => scope(last.list.filter(r => owner ? r.full_name.split('/')[0].toLowerCase() === owner.toLowerCase() : true)));
+    return state.snapshot();
+  }
   async function scan() {
-    const [owner, target] = location.pathname.split('/').filter(Boolean);
-    const workspace = target?.startsWith('~') ? owner.toLowerCase() + '/' + target.slice(1) : '';
     const issues = [];
+    let all = null;
     const repositories = async () => {
       if (anonymous) return [await request(`/repos/${owner}/${target}`)];
       const repos = await R.installationRepos(request, owner, error => issues.push({message:error.message}));
       if (!repos.length) issues.push({message:'No accessible repositories. Check your GitHub account and choose repositories for the Horsemen installation.'});
-      if (target && !workspace) return repos.filter(r => r.full_name.toLowerCase() === `${owner}/${target}`.toLowerCase());
-      return repos;
+      if (!issues.length) all = repos;
+      return scope(repos);
     };
-    const reader = new R.Reader(request, repositories, 30000, login);
-    reader.workspace = workspace;
-    state = new R.ScanState(reader, {concurrency:6});
-    await state.scanSync();
-    state.data.issues.push(...issues);
+    const next = await discover(repositories);
+    next.data.issues.push(...issues);
+    // Swap only after the new discovery ends. Records opened from the saved discovery keep
+    // their registered links while their revision is unchanged.
+    for (const [id, project] of next.projects) {
+      const links = state?.links.get(id);
+      if (links && state.projects.get(id)?.revision === project.revision) next.links.set(id, links);
+    }
+    state = next;
+    if (!anonymous && all) save(all, cache);
     return state.snapshot();
   }
   async function retry(repoName) {
     const repo = state.repos.get(repoName);
-    const {revision,projects} = await state.reader.scanRepoDetailed(repo);
+    const {revision,projects} = await state.reader.scanRepoDetailed(repo, {fresh:true});
     state.replaceRepo(repo,revision,projects);
     state.data.issues = state.data.issues.filter(issue => issue.repo !== repoName);
     return state.snapshot();
@@ -71,6 +116,7 @@
     const out = document.createElement('button');
     out.textContent = 'Sign out';
     out.onclick = async () => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith(STORE)) localStorage.removeItem(key);
       await fetch('/auth/logout', {method:'POST',headers});
       location.replace('/');
     };
@@ -78,5 +124,5 @@
     const session = await fetch('/api/session', {headers,cache:'no-store'});
     if (session.ok) add('Choose repositories', (await session.json()).install_url);
   }
-  window.HorsemenHostedCatalog = {scan,retry,load,image,menu,login,anonymous};
+  window.HorsemenHostedCatalog = {cached,scan,retry,load,image,menu,login,anonymous};
 })();

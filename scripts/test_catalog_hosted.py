@@ -49,13 +49,16 @@ class Installation(BaseHTTPRequestHandler):
         if path == '/user/installations':
             return self.reply(dict(installations=[dict(id=7, account=dict(login='orchard'))]))
         if path == '/user/installations/7/repositories':
+            self.server.listings += 1
             return self.reply(dict(repositories=[
-                dict(id=i, full_name=f'orchard/{name}', default_branch='main', private=True)
+                dict(id=i, full_name=f'orchard/{name}', default_branch='main', private=True,
+                     pushed_at=self.server.pushed.get(name, '2026-12-01T00:00:00Z'))
                 for i, name in enumerate(self.server.files, 1)]))
         _, _, owner, name, resource = path.split('/', 4)
         assert owner == 'orchard'
         files = self.server.files[name]
         if resource == 'commits/main':
+            self.server.commits.append(name)
             if name in self.server.fail_once:
                 self.server.fail_once.remove(name)
                 return self.reply({},429)
@@ -82,6 +85,8 @@ def exercise(url, server, output):
     check("document.querySelectorAll('.workspace-row').length === 2")
     assert all(p == '.horsemen/product.json' for _,p in server.reads)
     browser('screenshot',str(output / 'workspaces-1440.png'))
+    # A new push makes discovery read that repository again; GitHub then refuses once.
+    server.pushed['peach'] = '2026-12-02T00:00:00Z'
     server.fail_once.add('peach')
     browser('click', 'a[href="/orchard/~east"]')
     check("document.querySelectorAll('.product-row').length === 1 && document.querySelector('[data-rescan]')")
@@ -105,7 +110,26 @@ def exercise(url, server, output):
     browser('open',url + '/orchard/~west')
     check("document.querySelectorAll('.product-row').length === 1")
     assert 'Plum' in browser('get','text','#catalog') and 'Pear' not in browser('get','text','#catalog')
-    print('Hosted discovery, isolation, pinned evidence and explicit image access passed')
+    reload_without_reads(url, server)
+    print('Hosted discovery, isolation, pinned evidence, explicit image access and saved discovery passed')
+
+
+def reload_without_reads(url, server):
+    """A reload shows the saved discovery and reads only repositories with a new push."""
+    def reload():
+        listings, commits = server.listings, len(server.commits)
+        browser('open', url + '/')
+        check("document.querySelectorAll('.workspace-row').length === 2")
+        for _ in range(100):
+            if server.listings > listings:
+                break
+            time.sleep(.05)
+        time.sleep(.5)
+        return server.commits[commits:]
+    assert reload() == []
+    server.pushed['pear'] = '2026-12-03T00:00:00Z'
+    assert reload() == ['pear']
+    assert reload() == []
 
 
 if __name__ == '__main__':
@@ -123,6 +147,9 @@ if __name__ == '__main__':
                                   if p.is_file() and '.git' not in p.parts} for repo in root.iterdir()}
         server.reads = []
         server.fail_once = set()
+        server.pushed = {}
+        server.commits = []
+        server.listings = 0
         threading.Thread(target=server.serve_forever, daemon=True).start()
         github = f'http://127.0.0.1:{server.server_port}'
         origin = f'http://localhost:{args.port}'
