@@ -102,13 +102,40 @@ main { margin:0 var(--gutter); padding-bottom:56px }
 .intro { padding:40px 0 48px; gap:40px }
 .intro h1 { font-size:clamp(60px,7vw,var(--text-workspace)) }
 .intro p { font-size:24px; max-width:40ch; line-height:1.32; letter-spacing:-.02em; margin-top:12px }
-.poster { width:min(42%,530px); flex:none }
 .shared { margin-top:20px; font-size:16px; font-weight:550 }
 .workspace-row { padding:24px 0; border-top:2px solid; border-bottom:1px solid var(--line) }
 .workspace-row span { margin-left:auto }
 .signin { min-height:75vh }
 .signin .btn,.signin small { margin:24px 0 }
 .signin p:last-of-type { font-size:17px }
+/* Wallpapers. Ridge: sign-in and the first-visit loading screen. Banner: workspace headers.
+   Dark ink falls over the text side, so paper text keeps contrast on every frame. */
+.wall { position:relative; isolation:isolate; overflow:hidden; color:var(--color-paper); background:var(--color-ink); margin-top:24px; padding:clamp(28px,5vw,72px) }
+.wall::before { content:""; position:absolute; inset:0; z-index:-2; background:var(--wall) 70% 50%/cover no-repeat; transform-origin:70% 45%; animation:drift 48s ease-in-out infinite alternate }
+.wall::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgb(21 21 17/.86),rgb(21 21 17/.5) 42%,rgb(21 21 17/0) 68%) }
+.wall.ridge { --wall:url(/assets/wall/ridge-wide.webp) }
+.wall.banner { --wall:url(/assets/wall/banner-wide.webp) }
+.wall a:hover { color:var(--color-yellow) }
+.wall .btn { background:var(--color-paper); color:var(--color-ink); border-color:var(--color-paper) }
+.wall .btn:hover { background:var(--color-yellow); border-color:var(--color-yellow); color:var(--color-ink) }
+.wall small,.wall p:last-of-type { color:rgb(247 245 235/.8) }
+.intro.wall { min-height:clamp(320px,34vw,440px); align-items:end; margin-bottom:32px }
+.intro.wall>div { max-width:min(640px,60%) }
+.signin.wall { min-height:min(780px,calc(100svh - 128px)); align-items:center }
+.wall.loading { display:flex; flex-direction:column; justify-content:end; gap:12px; min-height:min(780px,calc(100svh - 128px)); animation:arrive .6s .15s ease-out both }
+.wall.loading h1 { font-size:clamp(48px,7vw,var(--text-workspace)) }
+.wall.loading p { font-size:20px; color:rgb(247 245 235/.85) }
+@keyframes drift { from { transform:scale(1) } to { transform:scale(1.07) translate(-1.2%,.6%) } }
+@keyframes arrive { from { opacity:0 } to { opacity:1 } }
+@media (max-aspect-ratio:4/5) {
+  .wall.ridge { --wall:url(/assets/wall/ridge-tall.webp) }
+  .wall.banner { --wall:url(/assets/wall/banner-tall.webp) }
+  .wall::before { background-position:50% 30% }
+  .wall::after { background:linear-gradient(0deg,rgb(21 21 17/.9),rgb(21 21 17/.55) 45%,rgb(21 21 17/0) 72%) }
+  .intro.wall,.signin.wall { justify-content:end; align-items:start }
+  .intro.wall>div { max-width:none }
+}
+@media (prefers-reduced-motion: reduce) { .wall::before { animation:none } .wall.loading { animation:none } }
 .columns { display:grid; grid-template-columns:minmax(0,1fr) min(32%,390px); gap:var(--gutter) }
 .columns>* { min-width:0 }
 .heading { padding-bottom:16px }
@@ -231,10 +258,11 @@ th { border-bottom:2px solid var(--ink) }
   #account summary { min-width:24px; font-size:0; padding:16px 0 }
   #account summary::after { width:22px; height:14px; border-width:2px 0; transform:none; margin:0; box-shadow:inset 0 6px var(--ground),inset 0 8px var(--ink) }
   .intro { flex-direction:column; align-items:start; padding:24px 0 32px; gap:24px }
+  .intro.wall { padding:28px 20px; justify-content:end; min-height:400px }
+  .signin.wall,.wall.loading { min-height:calc(100svh - 104px); padding:28px 20px }
   .intro h1 { font-size:clamp(46px,16.4vw,64px) }
   .intro>h1 { font-size:clamp(42px,14vw,64px) }
   .intro p { font-size:17px; margin-top:8px; letter-spacing:normal }
-  .poster { width:100% }
   .title,.tools { flex-wrap:wrap; gap:12px; padding-bottom:24px }
   .tools { padding-bottom:0 }
   .workspace-row { flex-wrap:wrap; gap:12px }

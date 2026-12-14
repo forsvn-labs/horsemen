@@ -22,8 +22,9 @@ for c in json.load(sys.stdin):
             kind,data=decode_image(c['blob'],c['path']);out.append({'type':kind,'size':len(data),'sha':hashlib.sha256(data).hexdigest()})
         except ProviderError as error: out.append({'error':str(error),'status':error.status})
 print(json.dumps(out))`;
+  // A stuck interpreter once held a macOS CI job for its full 15 minutes. Fail in 30 s instead.
   return JSON.parse(execFileSync('python3', ['-B', '-c', code], {
-    input: JSON.stringify(cases), env: { ...process.env, PYTHONPATH: root },
+    input: JSON.stringify(cases), env: { ...process.env, PYTHONPATH: root }, timeout: 30000, killSignal: 'SIGKILL',
   }));
 }
 

@@ -167,7 +167,7 @@ class ScanState:
         return project
 
 ASSET_NAME=re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
-ASSET_TYPES={'.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}
+ASSET_TYPES={'.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}
 
 # Repository images show as blob: URLs. Script stays same-origin only, with no eval.
 PAGE_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: https:; media-src https:; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"

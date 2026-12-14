@@ -472,3 +472,14 @@ test('the public proxy reads commit lists of public repositories but no pull req
   for (const q of ['state=open&per_page=100', 'state=closed&sort=updated&direction=desc&per_page=100'])
     assert.equal((await call('/pub/repos/example/open/pulls?' + q, { headers: h }, e)).status, 404, q);
 });
+
+test('sign-in opens on the ridge wallpaper, and wallpapers load as static images', async () => {
+  const html = await (await call('/')).text();
+  assert.match(html, /<main class="intro signin wall ridge">/);
+  assert.doesNotMatch(html, /catalog\.svg/);
+  const assets = env({ ASSETS: { fetch: async req => new Response('webp', { headers: { 'content-type': 'image/webp' } }) } });
+  for (const name of ['ridge-wide', 'ridge-tall', 'banner-wide', 'banner-tall']) {
+    const res = await call(`/assets/wall/${name}.webp`, {}, assets);
+    assert.equal(res.status, 200, name); assert.equal(res.headers.get('content-type'), 'image/webp');
+  }
+});

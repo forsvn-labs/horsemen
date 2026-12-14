@@ -9,6 +9,7 @@
 - Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](FEATURES.md#migrate-a-product)
 - `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](FEATURES.md#start-a-workspace)
 - List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](FEATURES.md#start-a-workspace)
+- Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](FEATURES.md#viewer)
 - The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. [Viewer](FEATURES.md#viewer)
 - The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](DECISIONS.md)
 

@@ -29,4 +29,4 @@ package-dir = {"horsemen_core.web" = "web"}
 
 [tool.setuptools.package-data]
 horsemen_core = ["templates_v3/*.md"]
-"horsemen_core.web" = ["index.html", "catalog.css", "catalog.js", "viewer.js", "media.js", "markdown.js", "assets/fonts/outfit.woff2", "assets/fonts/Outfit-OFL.txt", "assets/icons/knight.svg", "vendor/mermaid.*"]
+"horsemen_core.web" = ["index.html", "catalog.css", "catalog.js", "viewer.js", "media.js", "markdown.js", "assets/fonts/outfit.woff2", "assets/fonts/Outfit-OFL.txt", "assets/icons/knight.svg", "assets/wall/*.webp", "vendor/mermaid.*"]
