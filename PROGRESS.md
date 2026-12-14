@@ -2,15 +2,15 @@
 
 ## 2026-12-14
 
-**Shipped:** The hosted viewer shows your workspaces in 0.6–0.9 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push: 3 requests instead of 215. A first visit on a new device takes 12.5 s, down from 26.4 s. Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour, and workspace headers show red, blue and yellow light over a dark mesa.
+**Shipped:** The hosted viewer shows your workspaces in about 0.4 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push, and the browser keeps page files until the next deploy. A first visit on a new device takes 4.3–5.1 s for 81 repositories, down from 26.4 s: it reads 5 repositories per request, in parallel. Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour, and workspace headers show red, blue and yellow light over a dark mesa.
 
 **For people:** The owner said the viewer was “too slow” and asked for it to be much faster and more inspiring.
 
-**Next:** Make the first visit faster: it still reads every repository once. Cache the page files so a return visit skips their revalidation.
+**Next:** A first visit still lists each GitHub App installation's repositories one after another (about 2 s) before discovery starts. List them in parallel if first visits matter more.
 
 **Blocked:** None
 
-**Proof:** [PR #83](https://github.com/forsvn-labs/horsemen/pull/83) merged as [94145ae](https://github.com/forsvn-labs/horsemen/commit/94145ae). [PR #85](https://github.com/forsvn-labs/horsemen/pull/85) merged as [b911fbd](https://github.com/forsvn-labs/horsemen/commit/b911fbd). Worker `cffeb19b-6e06-4290-8581-bc7beb0b3b40` passed the [health check](https://horsemen.forsvn.com/healthz). Live timings were measured in a signed-in browser. [Try it](FEATURES.md#viewer)
+**Proof:** [PR #83](https://github.com/forsvn-labs/horsemen/pull/83) merged as [94145ae](https://github.com/forsvn-labs/horsemen/commit/94145ae). [PR #85](https://github.com/forsvn-labs/horsemen/pull/85) merged as [b911fbd](https://github.com/forsvn-labs/horsemen/commit/b911fbd). [PR #87](https://github.com/forsvn-labs/horsemen/pull/87), [#88](https://github.com/forsvn-labs/horsemen/pull/88) and [#89](https://github.com/forsvn-labs/horsemen/pull/89) merged as [f6287f6](https://github.com/forsvn-labs/horsemen/commit/f6287f6). Worker `e10a780f-ede2-4b62-bd2d-b6ef741bdcfd` passed the [health check](https://horsemen.forsvn.com/healthz). Live timings were measured in a signed-in browser. [Try it](FEATURES.md#viewer)
 
 ## 2026-12-13
 
