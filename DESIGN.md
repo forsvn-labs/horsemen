@@ -83,6 +83,7 @@ so a reader can follow the same product across the page. The owner chose
 - Draw Mermaid with strict security and retain View code. On phones, turn horizontal flows vertically.
 - Keep numbered steps beside their real screenshot or example. Ask before loading private GitHub screenshots.
 - Group Binary by store. Show verification, account and fetch instructions before opening the original.
+- Use [wallpapers](web/assets/wall/) only on sign-in, the first-visit loading screen and workspace headers. Ridge covers sign-in and loading; Banner heads each workspace. Keep record pages plain.
 
 ## Do's and Don'ts
 
@@ -114,6 +115,7 @@ Production here identifies the implementation selected for v3. It does not indic
 ## Taste and rationale
 
 - **Identity.** The knight replaces the engraved seals, hatching and [ridge of four riders](web/assets/horsemen-ridge.webp). In the earlier design Vision meant Conquest. On 2026-11-19 the owner kept the kicker, numeral, seal and watermark together. [Earlier theme](https://github.com/forsvn-labs/horsemen/pull/20) · [Finding 9](docs/product/design-audit.md).
+- **Wallpaper.** On 2026-12-14 the owner found the viewer pale and asked for an inspiring background. Ridge brings back four riders at golden hour; Banner puts the brand red, blue and yellow into light over a dark mesa. Paper text sits on an ink fade, and a 48-second drift stops for reduced motion. The images come from ChatGPT image generation, because Google Flow locks a visible Gemini mark on in the owner's region.
 - **Reading order.** Lead with the next action, then the map, then evidence. On 2026-11-19 the owner chose List first on phones because shrinking the map reduced card text to 4px. [Finding 2](docs/product/design-audit.md).
 - **Voice.** Use plain words, present tense and one idea per line. [Writing standard](horsemen/references/standard.md).
 - **Open question.** Would the seal and name alone be enough on each card? [Earlier proposal](docs/product/design-audit.md).

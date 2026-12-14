@@ -16,7 +16,6 @@
     readme:'Set up the product and get started.', changelog:'Check releases and their proof.', decisions:'Review the choices behind the work.'
   };
   const arrow = '<svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 12H21M13 4L21 12 13 20"/></svg>';
-  const poster = '<img class="poster" src="/assets/icons/catalog.svg" alt="">';
   const api = window.HorsemenHostedCatalog || localReader();
   const directory = new Map([['/', 'Workspaces']]);
   const workspaceURL = key => '/' + key.replace('/', '/~');
@@ -107,7 +106,7 @@
   }
 
   function home(groups,shared) {
-    main.innerHTML = `<section class="intro"><h1>Workspaces</h1>${poster}</section>` +
+    main.innerHTML = `<section class="intro wall banner"><div><h1>Workspaces</h1><p>See what shipped, what’s blocked and which product needs you next.</p></div></section>` +
       join([...groups].sort().map(([key,items]) => {
         const w = items[0]?.product.workspace || shared.shared;
         return `<a class="workspace-row" data-workspace href="${esc(workspaceURL(key))}"><h2>${esc(w.name)}</h2>
@@ -155,8 +154,8 @@
     document.title = `${master.name} · Horsemen`;
     const summary = mission(records.vision);
     const links = ['vision','anatomy','binary'].filter(k => records[k]).map(k => recordLink(shared,k));
-    main.innerHTML = `<section class="intro"><div><h1>${esc(master.name)}</h1>
-      <p>${esc(summary || master.owner)}</p><div class="shared">${join(links)}</div></div>${poster}</section>
+    main.innerHTML = `<section class="intro wall banner"><div><h1>${esc(master.name)}</h1>
+      <p>${esc(summary || master.owner)}</p><div class="shared">${join(links)}</div></div></section>
       <div class="columns"><section>${heading('Products','Record coverage')}<div id="rows" aria-live="polite">${notice('Reading diaries…')}</div></section><aside></aside></div>`;
     const rows = [], queue = [...items];
     async function read() { while (queue.length) rows.push(await row(queue.shift())); }

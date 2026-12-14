@@ -111,7 +111,7 @@ function page(title, body, status = 200, headers = {}) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)}</title>
 <link rel="icon" href="/assets/icons/knight.svg" type="image/svg+xml"><link rel="stylesheet" href="/catalog.css"></head>
 <body><header><a class="brand" href="/"><img src="/assets/icons/knight.svg" alt="">Horsemen</a></header>
-<main class="intro signin"><div>${body}</div><img class="poster" src="/assets/icons/catalog.svg" alt=""></main></body></html>`;
+<main class="intro signin wall ridge"><div>${body}</div></main></body></html>`;
   return respond(html, status, { 'content-type': 'text/html; charset=utf-8', ...headers });
 }
 const signInPage = (env, headers = {}, target = null, next = null) => page('Horsemen · Sign in', `

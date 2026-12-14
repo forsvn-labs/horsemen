@@ -34,6 +34,9 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(set(results),{200})
     def test_bundled_assets_only(self):
         r=urlopen(self.base+'/assets/fonts/outfit.woff2');self.assertEqual(r.headers['Content-Type'],'font/woff2');self.assertTrue(r.read(4)==b'wOF2')
+        # Wallpapers for sign-in, loading and workspace headers ship with the local viewer too.
+        for name in ['ridge-wide','ridge-tall','banner-wide','banner-tall']:
+            r=urlopen(self.base+f'/assets/wall/{name}.webp');self.assertEqual(r.headers['Content-Type'],'image/webp',name);self.assertEqual(r.read(12)[8:],b'WEBP',name)
         for path in ['/assets/%2e%2e/app.js','/assets/%2e%2e/%2e%2e/BRAIN.md','/assets/fonts/missing.woff2','/assets/fonts/','/assets/fonts/outfit.woff2/..','/assets//etc/passwd','/assets/..%2f..%2fBRAIN.md']:
             with self.assertRaises(HTTPError) as e:urlopen(self.base+path)
             self.assertEqual(e.exception.code,404,path);e.exception.close()

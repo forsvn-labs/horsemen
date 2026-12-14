@@ -92,3 +92,23 @@ propTest('the Worker rejects arbitrary file reads before contacting GitHub', bud
     }
   // tpbt1_VFBCVAEALyH8KlE5Ca4EAAEAACQAAAIAAAQABQAAAwEAAwIAAgADAQMDAWinmjM
   }).example(['0', 'txt']));
+
+/* Wallpapers: ridge on sign-in and loading, banner on workspace headers. Each art-directed
+   file stays small, and motion stops for people who ask for less. */
+import { statSync } from 'node:fs';
+import nodeTest from 'node:test';
+nodeTest('wallpapers are art-directed, small and still for reduced motion', () => {
+  const css = readFileSync(new URL('../web/catalog.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const viewer = readFileSync(new URL('../web/viewer.js', import.meta.url), 'utf8');
+  assert.match(html, /<main id="catalog"><section class="wall ridge loading">/);
+  assert.match(viewer, /class="intro wall banner"/);
+  for (const name of ['ridge', 'banner']) {
+    for (const shape of ['wide', 'tall']) {
+      const file = new URL(`../web/assets/wall/${name}-${shape}.webp`, import.meta.url);
+      assert.ok(statSync(file).size < 300 * 1024, `${name}-${shape} is under 300 KiB`);
+      assert.ok(css.includes(`/assets/wall/${name}-${shape}.webp`), `${name}-${shape} is used`);
+    }
+  }
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.wall::before\s*\{[^}]*animation:\s*none/);
+});
