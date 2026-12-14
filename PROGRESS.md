@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-14
+
+**Shipped:** The hosted viewer shows your workspaces in 0.6–0.9 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push: 3 requests instead of 215. A first visit on a new device takes 12.5 s, down from 26.4 s.
+
+**For people:** The owner said the viewer was “too slow” and asked for it to be much faster and more inspiring.
+
+**Next:** Choose wallpapers from the Google Flow candidates for the sign-in screen, the first-visit loading screen and the Workspaces header.
+
+**Blocked:** None
+
+**Proof:** [PR #83](https://github.com/forsvn-labs/horsemen/pull/83) merged as [94145ae](https://github.com/forsvn-labs/horsemen/commit/94145ae). Worker `8ad6e42a-c054-4ddc-86b6-4aac1d8385d7` passed the [health check](https://horsemen.forsvn.com/healthz). Live timings were measured in a signed-in browser. [Try it](FEATURES.md#viewer)
+
 ## 2026-12-13
 
 **Shipped:** Horsemen v3 went live at [horsemen.forsvn.com](https://horsemen.forsvn.com). The first FORSVN setup ran in a plain folder. A second run printed `No changes.` Thirteen child repositories merged their v3 migrations.
