@@ -2,15 +2,15 @@
 
 ## 2026-12-14
 
-**Shipped:** The hosted viewer shows your workspaces in 0.6–0.9 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push: 3 requests instead of 215. A first visit on a new device takes 12.5 s, down from 26.4 s.
+**Shipped:** The hosted viewer shows your workspaces in 0.6–0.9 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push: 3 requests instead of 215. A first visit on a new device takes 12.5 s, down from 26.4 s. Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour, and workspace headers show red, blue and yellow light over a dark mesa.
 
 **For people:** The owner said the viewer was “too slow” and asked for it to be much faster and more inspiring.
 
-**Next:** Choose wallpapers from the Google Flow candidates for the sign-in screen, the first-visit loading screen and the Workspaces header.
+**Next:** Make the first visit faster: it still reads every repository once. Cache the page files so a return visit skips their revalidation.
 
 **Blocked:** None
 
-**Proof:** [PR #83](https://github.com/forsvn-labs/horsemen/pull/83) merged as [94145ae](https://github.com/forsvn-labs/horsemen/commit/94145ae). Worker `8ad6e42a-c054-4ddc-86b6-4aac1d8385d7` passed the [health check](https://horsemen.forsvn.com/healthz). Live timings were measured in a signed-in browser. [Try it](FEATURES.md#viewer)
+**Proof:** [PR #83](https://github.com/forsvn-labs/horsemen/pull/83) merged as [94145ae](https://github.com/forsvn-labs/horsemen/commit/94145ae). [PR #85](https://github.com/forsvn-labs/horsemen/pull/85) merged as [b911fbd](https://github.com/forsvn-labs/horsemen/commit/b911fbd). Worker `cffeb19b-6e06-4290-8581-bc7beb0b3b40` passed the [health check](https://horsemen.forsvn.com/healthz). Live timings were measured in a signed-in browser. [Try it](FEATURES.md#viewer)
 
 ## 2026-12-13
 
