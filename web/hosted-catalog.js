@@ -50,7 +50,7 @@
   async function discover(repositories) {
     const reader = new R.Reader(request, repositories, 30000, login, anonymous ? null : cache);
     reader.workspace = workspace;
-    // Signed-in discovery reads up to 40 repositories per request; the public view reads one repository.
+    // Signed-in discovery reads 5 repositories per request, in parallel; the public view reads one repository.
     if (!anonymous) reader.heads = names => request('/heads?' + names.map(n => 'repo=' + encodeURIComponent(n)).join('&'));
     const next = new R.ScanState(reader, {concurrency:12});
     await next.scanSync();

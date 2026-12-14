@@ -245,12 +245,12 @@ test('repositories the batch cannot answer use the full read', async () => {
   assert.equal(fallback.phase, 'ready');
 });
 
-test('batches skip saved repositories and hold at most 40 names; Retry reads GitHub directly', async () => {
+test('batches skip saved repositories and hold at most 5 names; Retry reads GitHub directly', async () => {
   const batches = [];
   const reader = new R.Reader(null, null, 0, 'reader', new Map([['example/r1', { pushed_at: 'x', branch: 'main', result: { revision: null, projects: [] } }]]));
   reader.heads = async names => { batches.push(names); return { repos: {} }; };
-  reader.prefetch(Array.from({ length: 86 }, (_, i) => ({ full_name: 'example/r' + i, default_branch: 'main', pushed_at: 'x' })));
-  assert.deepEqual(batches.map(b => b.length), [40, 40, 5]);
+  reader.prefetch(Array.from({ length: 13 }, (_, i) => ({ full_name: 'example/r' + i, default_branch: 'main', pushed_at: 'x' })));
+  assert.deepEqual(batches.map(b => b.length), [5, 5, 2]);
   assert.ok(!batches.flat().includes('example/r1'));
   const github = fakeGitHub();
   const retry = new R.Reader(github.api, null, 0, 'reader', new Map());
