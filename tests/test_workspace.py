@@ -346,6 +346,29 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual({wrong, bad, self.root / "good/.horsemen/product.json"},
                          set(self.root.rglob("product.json")))
 
+    def test_owner_listed_external_checkouts_are_skipped(self):
+        other = self.repo("other", "https://github.com/other/secret.git")
+        self.records(other)
+        self.repo("good")
+        self.assertIn("OWNER_MISMATCH", {f["code"] for f in self.init()["findings"]})
+        index = json.loads(self.index.read_text())
+        index["external"] = ["other"]
+        self.index.write_text(json.dumps(index))
+        result = self.init()
+        self.assertEqual([], [f["code"] for f in result["findings"]])
+        self.assertEqual(["other"], result["index"]["external"])
+        self.assertEqual(["good"], [c["path"] for c in result["index"]["children"]])
+        self.assertNotIn("OWNER_MISMATCH", {f["code"] for f in workspace.check_workspace(self.root)})
+        self.assertFalse((other / ".horsemen").exists())
+
+    def test_reject_unsafe_or_indexed_external_paths(self):
+        self.repo("good")
+        self.init()
+        base = json.loads(self.index.read_text())
+        for external in (["../outside"], "other", [3], ["good"]):
+            self.index.write_text(json.dumps(dict(base, external=external)))
+            self.assertIn("INDEX_INVALID", {f["code"] for f in workspace.check_workspace(self.root)}, external)
+
     def test_reject_untrusted_paths_and_case_collisions_in_index(self):
         tree = self.repo("apple")
         self.init()

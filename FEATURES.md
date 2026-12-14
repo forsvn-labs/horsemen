@@ -27,7 +27,7 @@ horsemen
 Git prints `pear`. The refresh prints `No changes.` and `https://horsemen.forsvn.com/example/~farm`.
 If you add Git to an existing workspace yourself, run `horsemen` before staging files.
 
-**Tip:** The default clock is Asia/Ho_Chi_Minh. Use `--timezone UTC` at setup to change it. If AGENTS.md is linked, paste the printed block in its target yourself.
+**Tip:** The default clock is Asia/Ho_Chi_Minh. Use `--timezone UTC` at setup to change it. If AGENTS.md is linked, paste the printed block in its target yourself. To keep a personal checkout in the master without an owner error, list its path in `.horsemen/workspace.json`, for example `"external": ["dotfiles"]`. Horsemen then skips it.
 
 **Limits:** Horsemen never initializes Git, creates a remote or stages files. Only a Git master gets a managed child block in `.gitignore`. Keep the local index and roll-up out of commits. Run `horsemen check` before committing: ignore rules cannot remove tracked files or gitlinks. Follow the reported fix in the master. Commit each product separately. Ambiguous origins and other owners are excluded from membership. The hosted site needs committed memberships and a compatible deployment.
 
