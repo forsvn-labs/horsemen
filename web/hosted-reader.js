@@ -3,6 +3,7 @@
 (function (root) {
   const catalog = typeof module !== 'undefined' ? require('./catalog.js') : root.HorsemenCatalog;
   const MAX_FILE = 512 * 1024;
+  const HEADS_BATCH = 40;
   class ProviderError extends Error { constructor(message, status = 502) { super(message); this.status = status; } }
   const now = () => new Date().toISOString().slice(0, 19) + '+00:00';
 
@@ -198,14 +199,29 @@
       const login = (await this.api('/user')).login; this.profileCache = { login, at: Date.now() }; return login;
     }
     async scanRepo(repo) { return (await this.scanRepoDetailed(repo)).projects; }
+    /* The saved result while the repository has no new push. GitHub updates pushed_at on every push. */
+    savedResult(repo) {
+      const saved = repo.pushed_at && this.cache?.get(repo.full_name);
+      return saved && saved.pushed_at === repo.pushed_at && saved.branch === repo.default_branch ? saved.result : null;
+    }
+    /* heads: optional function that reads up to HEADS_BATCH repositories in one request (the Worker's /gh/heads).
+       Start those reads now for every repository without a saved result; scanRepoAll awaits them. */
+    prefetch(repos) {
+      this.pending = new Map();
+      if (!this.heads) return;
+      const stale = repos.filter(r => r.default_branch && !this.savedResult(r));
+      for (let i = 0; i < stale.length; i += HEADS_BATCH) {
+        const names = stale.slice(i, i + HEADS_BATCH).map(r => r.full_name);
+        const batch = this.heads(names).then(answer => answer?.repos || {}, () => ({}));
+        for (const name of names) this.pending.set(name, batch);
+      }
+    }
     async scanRepoDetailed(repo, { fresh = false } = {}) {
       const name = repo.full_name, branch = repo.default_branch;
       if (!branch) return { revision: null, projects: [] };
-      // GitHub updates pushed_at on every push, so an unchanged value means unchanged files.
-      const saved = !fresh && repo.pushed_at && this.cache?.get(name);
-      let result = saved && saved.pushed_at === repo.pushed_at && saved.branch === branch ? saved.result : null;
+      let result = fresh ? null : this.savedResult(repo);
       if (!result) {
-        result = await this.scanRepoAll(repo);
+        result = await this.scanRepoAll(repo, { fresh });
         if (repo.pushed_at) this.cache?.set(name, { pushed_at: repo.pushed_at, branch, result });
       }
       // Saved results keep every workspace's products; filter for this view only.
@@ -213,19 +229,36 @@
         .map(p => ({ ...structuredClone(p), private: !!repo.private }));
       return { revision: result.revision, projects };
     }
-    async scanRepoAll(repo) {
+    async scanRepoAll(repo, { fresh = false } = {}) {
       const name = repo.full_name, branch = repo.default_branch;
+      const batch = this.pending?.get(name);
+      this.pending?.delete(name);
+      const head = !fresh && batch ? (await batch)[name] : null;
+      // The batch answers only what it can read exactly; anything else takes the full read.
+      if (head && head.branch === branch && typeof head.revision === 'string' && head.files && typeof head.files === 'object' &&
+          (head.product === null ? !head.files['.horsemen/product.json'] : typeof head.product === 'string' && !head.product.includes('\uFFFD'))) {
+        const blobs = new Map(Object.entries(head.files).map(([path, f]) => [path, { path, mode: f.mode, type: 'blob', sha: f.sha, size: f.size }]));
+        return this.product(repo, head.revision, blobs, async () => () => head.product.replace(/^\uFEFF/, ''));
+      }
       const commit = await this.api(`/repos/${name}/commits/${quote(branch, '')}`);
       const revision = commit.sha, treeSha = commit.commit.tree.sha;
       const tree = await this.api(`/repos/${name}/git/trees/${treeSha}?recursive=1`);
       if (tree.truncated) throw new ProviderError('Repository tree is too large for a complete scan. Use a smaller repository or a future explicit-root import.', 422);
       const blobs = new Map(tree.tree.filter(e => e.type === 'blob' && ['100644','100755'].includes(e.mode)).map(e => [e.path,e]));
+      return this.product(repo, revision, blobs, async manifest => {
+        const blob = await this.api(`/repos/${name}/contents/${manifest.path}?ref=${revision}`);
+        return () => decodeBlob(blob);
+      });
+    }
+    /* load(manifest) reads the product file and returns its decoder. Read errors pass through; decode errors do not. */
+    async product(repo, revision, blobs, load) {
+      const name = repo.full_name, branch = repo.default_branch;
       const manifest = blobs.get('.horsemen/product.json');
       if (!manifest) return { revision, projects:[] };
       if (manifest.size > MAX_FILE) throw new ProviderError('Product membership exceeds 512 KiB.', 413);
-      const blob = await this.api(`/repos/${name}/contents/${manifest.path}?ref=${revision}`);
+      const decode = await load(manifest);
       let product;
-      try { product = JSON.parse(decodeBlob(blob)); }
+      try { product = JSON.parse(decode()); }
       catch { throw new ProviderError('Cannot read .horsemen/product.json.', 422); }
       const key = catalog.membership({repo:name,product});
       if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
@@ -290,6 +323,7 @@
       try {
         const account = await this.reader.profile(); const repos = await this.reader.repositories();
         if (!live()) return;
+        this.reader.prefetch?.(repos);
         Object.assign(this.data, { account, total: repos.length });
         let next = 0;
         const worker = async () => {

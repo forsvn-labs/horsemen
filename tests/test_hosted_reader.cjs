@@ -137,11 +137,24 @@ function fakeGitHub() {
   }
   const list = (overrides = {}) => Object.keys(repos).map((full_name, i) =>
     ({ id: i + 1, full_name, default_branch: 'main', pushed_at: '2026-12-01T00:00:00Z', private: true, ...overrides[full_name] }));
-  return { api, calls, list, failOn: route => { fail = route; } };
+  /* The Worker's /gh/heads answer (worker/src/index.js headOf). */
+  const batches = [], unanswered = new Set();
+  async function heads(names) {
+    batches.push(names);
+    return { repos: Object.fromEntries(names.map(name => {
+      const repo = repos[name];
+      if (unanswered.has(name)) return [name, null];
+      const files = Object.fromEntries(Object.entries(repo.files).map(([path, data]) => [path, { sha: 'f'.repeat(40), size: data.length, mode: '100644' }]));
+      const product = repo.files['.horsemen/product.json'];
+      return [name, { branch: 'main', revision: repo.tree.replace(/^t/, 'c'), files, product: product ? '\uFEFF' + product.toString() : null }];
+    })) };
+  }
+  return { api, calls, list, heads, batches, unanswered, failOn: route => { fail = route; } };
 }
-async function discover(github, cache, { list = github.list(), workspace = '' } = {}) {
+async function discover(github, cache, { list = github.list(), workspace = '', heads = null } = {}) {
   const reader = new R.Reader(github.api, async () => list, 0, 'reader', cache);
   reader.workspace = workspace;
+  reader.heads = heads;
   const state = new R.ScanState(reader, { concurrency: 3 });
   await state.scanSync();
   return state.snapshot();
@@ -205,4 +218,67 @@ test('saved results hold paths and revisions, never record text', async () => {
   const saved = JSON.stringify([...cache.values()]);
   assert.ok(!saved.includes('# Progress'));
   assert.ok(!/"content"/.test(saved));
+});
+
+test('a first discovery reads every repository in one request and matches the full read', async () => {
+  const slow = fakeGitHub(), slowCache = new Map();
+  const full = await discover(slow, slowCache);
+  const github = fakeGitHub(), cache = new Map();
+  const fast = await discover(github, cache, { heads: github.heads });
+  assert.deepEqual(github.calls, []);
+  assert.deepEqual(github.batches, [['example/alpha', 'example/beta', 'example/plain']]);
+  assert.deepEqual(fast.projects, full.projects);
+  assert.deepEqual([...cache], [...slowCache]);
+  assert.equal(fast.phase, 'ready');
+});
+
+test('repositories the batch cannot answer use the full read', async () => {
+  const github = fakeGitHub(), cache = new Map();
+  github.unanswered.add('example/beta');
+  const list = github.list({ 'example/plain': { default_branch: 'trunk' } });
+  const result = await discover(github, cache, { heads: github.heads, list });
+  assert.deepEqual([...new Set(github.calls.map(c => c.split('/').slice(2, 4).join('/')))].sort(), ['example/beta', 'example/plain']);
+  assert.deepEqual(result.projects.map(p => p.repo).sort(), ['example/alpha', 'example/beta']);
+  const broken = fakeGitHub();
+  const fallback = await discover(broken, new Map(), { heads: async () => { throw new R.ProviderError('GitHub is busy.', 502); } });
+  assert.deepEqual(fallback.projects.map(p => p.repo).sort(), ['example/alpha', 'example/beta']);
+  assert.equal(fallback.phase, 'ready');
+});
+
+test('batches skip saved repositories and hold at most 40 names; Retry reads GitHub directly', async () => {
+  const batches = [];
+  const reader = new R.Reader(null, null, 0, 'reader', new Map([['example/r1', { pushed_at: 'x', branch: 'main', result: { revision: null, projects: [] } }]]));
+  reader.heads = async names => { batches.push(names); return { repos: {} }; };
+  reader.prefetch(Array.from({ length: 86 }, (_, i) => ({ full_name: 'example/r' + i, default_branch: 'main', pushed_at: 'x' })));
+  assert.deepEqual(batches.map(b => b.length), [40, 40, 5]);
+  assert.ok(!batches.flat().includes('example/r1'));
+  const github = fakeGitHub();
+  const retry = new R.Reader(github.api, null, 0, 'reader', new Map());
+  retry.heads = github.heads;
+  retry.prefetch(github.list());
+  await retry.scanRepoDetailed(github.list()[0], { fresh: true });
+  assert.ok(github.calls.some(c => c.includes('example/alpha/commits')));
+});
+
+test('an unreadable product file from the batch reports the same error as the full read', async () => {
+  for (const heads of [null, 'batch']) {
+    const github = fakeGitHub();
+    const bad = github.list()[1];
+    const original = github.heads;
+    const batch = async names => { const out = await original(names); out.repos['example/beta'].product = '{not json'; return out; };
+    const api = github.api;
+    github.api = async route => route.includes('example/beta/contents') ? { encoding: 'base64', content: Buffer.from('{not json').toString('base64') } : api(route);
+    const result = await discover(github, new Map(), { heads: heads && batch });
+    assert.deepEqual(result.issues, [{ repo: bad.full_name, message: 'Cannot read .horsemen/product.json.' }]);
+  }
+});
+
+test('a GitHub error on the product file passes through; a bad encoding reads as unreadable', async () => {
+  const github = fakeGitHub(), api = github.api;
+  github.api = async route => { if (route.includes('example/beta/contents')) throw new R.ProviderError('GitHub denied access or reached a rate limit. Check access, then retry.', 403); return api(route); };
+  const denied = await discover(github, new Map());
+  assert.deepEqual(denied.issues, [{ repo: 'example/beta', message: 'GitHub denied access or reached a rate limit. Check access, then retry.' }]);
+  github.api = async route => route.includes('example/beta/contents') ? { encoding: 'none', content: '' } : api(route);
+  const odd = await discover(github, new Map());
+  assert.deepEqual(odd.issues, [{ repo: 'example/beta', message: 'Cannot read .horsemen/product.json.' }]);
 });

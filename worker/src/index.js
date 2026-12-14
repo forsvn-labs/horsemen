@@ -190,8 +190,63 @@ function allowedTarget(path, search, routes = ROUTES) {
   const qs = query.toString();
   return path + (qs ? '?' + qs : '');
 }
+/* First-visit discovery: one GraphQL read gives the default-branch head, record paths and product file of up to
+   40 repositories. The query text is fixed; repository names travel only as variables. A repository that this
+   read cannot answer exactly comes back as null, and the viewer reads it through the REST routes above. */
+const HEAD_FILES = ['.horsemen/product.json', 'VISION.md', 'PROGRESS.md', 'ANATOMY.md', 'BINARY.md', 'DESIGN.md', 'FEATURES.md', 'README.md', 'CHANGELOG.md', 'DECISIONS.md', 'USAGE.md'];
+const HEADS_MAX = 40;
+const REPO_NAME = new RegExp(`^${NAME}/${NAME}$`);
+const BLOB_MODES = new Set([0o100644, 0o100755]);
+function headsQuery(count) {
+  const vars = Array.from({ length: count }, (_, i) => `$o${i}:String!,$n${i}:String!`).join(',');
+  const files = HEAD_FILES.map((path, j) => `f${j}:file(path:${JSON.stringify(path)}){mode type oid object{...on Blob{byteSize${j ? '' : ' text isBinary isTruncated'}}}}`).join(' ');
+  const repos = Array.from({ length: count }, (_, i) => `r${i}:repository(owner:$o${i},name:$n${i}){defaultBranchRef{name target{oid ...on Commit{${files}}}}}`).join(' ');
+  return `query(${vars}){${repos}}`;
+}
+function headOf(repo) {
+  const ref = repo?.defaultBranchRef, commit = ref?.target;
+  if (typeof ref?.name !== 'string' || !/^[0-9a-f]{40}$/.test(commit?.oid || '')) return null;
+  const files = {};
+  let product = null;
+  for (const [j, path] of HEAD_FILES.entries()) {
+    const entry = commit['f' + j];
+    if (!entry || entry.type !== 'blob' || !BLOB_MODES.has(entry.mode)) continue;
+    const size = entry.object?.byteSize;
+    if (!Number.isInteger(size) || size < 0 || !/^[0-9a-f]{40}$/.test(entry.oid || '')) return null;
+    files[path] = { sha: entry.oid, size, mode: entry.mode.toString(8) };
+    if (j === 0) {
+      const { text, isBinary, isTruncated } = entry.object;
+      if (typeof text !== 'string' || isBinary || isTruncated || size > 512 * 1024) return null;
+      product = text;
+    }
+  }
+  return { branch: ref.name, revision: commit.oid, files, product };
+}
+async function heads(env, session, search) {
+  const names = [...new Set(new URLSearchParams(search).getAll('repo'))];
+  if (!names.length || names.length > HEADS_MAX || !names.every(n => REPO_NAME.test(n) && !n.split('/').some(p => p === '.' || p === '..')))
+    return json({ error: 'Not found.' }, 404);
+  const variables = Object.fromEntries(names.flatMap((n, i) => { const [o, r] = n.split('/'); return [['o' + i, o], ['n' + i, r]]; }));
+  let res;
+  try {
+    res = await fetch(apiBase(env) + '/graphql', { method: 'POST', headers: { ...githubHeaders(session.t), 'content-type': 'application/json' },
+      body: JSON.stringify({ query: headsQuery(names.length), variables }) });
+  } catch { return json({ error: 'GitHub request failed. Retry.' }, 502); }
+  if (!res.ok) {
+    const [status, error] = ERRORS[res.status] || [502, 'GitHub request failed. Retry.'];
+    return json({ error, ...(status === 401 ? { code: 'signin' } : {}) }, status);
+  }
+  const data = (await res.json().catch(() => null))?.data;
+  if (!data || typeof data !== 'object') return json({ error: 'GitHub request failed. Retry.' }, 502);
+  return json({ repos: Object.fromEntries(names.map((n, i) => [n, headOf(data['r' + i])])) });
+}
+
 async function proxy(env, request, session, path) {
   if (request.method !== 'GET') return json({ error: 'Only reads are allowed.' }, 405);
+  if (path === '/heads') {
+    if (session.e && Date.now() >= session.e) return json({ error: 'Your GitHub session needs a refresh.', code: 'expired' }, 401);
+    return heads(env, session, new URL(request.url).search);
+  }
   const target = allowedTarget(path, new URL(request.url).search);
   if (!target) return json({ error: 'Not found.' }, 404);
   if (session.e && Date.now() >= session.e) return json({ error: 'Your GitHub session needs a refresh.', code: 'expired' }, 401);
