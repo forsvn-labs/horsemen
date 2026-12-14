@@ -21,6 +21,8 @@ index, record cache or asset mirror.
 
 The Worker keeps GitHub tokens in an encrypted, HttpOnly, Secure, SameSite=Lax
 cookie. `/gh/` accepts only allowlisted reads with a session header.
+`/gh/heads` reads the record paths and product file of up to 40 repositories
+in one fixed GraphQL query; repository names are its only input.
 `/auth/refresh` rotates expired credentials. Private screenshots load only
 after a click. The page keeps just the workspace filter in session storage.
 

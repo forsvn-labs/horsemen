@@ -5,6 +5,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import signal
@@ -31,8 +32,33 @@ class Installation(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
+        if self.path == '/graphql':
+            return self.graphql()
         assert self.path == '/login/oauth/access_token'
         self.reply(dict(access_token='fictional', expires_in=3600))
+
+    def graphql(self):
+        """The Worker's first-visit discovery read. A repository GitHub refuses comes back as null."""
+        assert self.headers.get('Authorization') == 'Bearer fictional'
+        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        paths = re.findall(r'f(\d+):file\(path:"([^"]+)"\)', body['query'])
+        data = {}
+        self.server.batches.append([])
+        for i in range(len(body['variables']) // 2):
+            name = body['variables'][f'n{i}']
+            self.server.batches[-1].append(name)
+            self.server.scanned.append(name)
+            files = self.server.files[name]
+            if name in self.server.fail_once:
+                data[f'r{i}'] = None
+                continue
+            commit = dict(oid='a'*40)
+            for j, path in paths:
+                blob = files.get(path)
+                commit[f'f{j}'] = None if blob is None else dict(mode=0o100644, type='blob', oid=hashlib.sha1(blob).hexdigest(),
+                    object=dict(byteSize=len(blob), **(dict(text=blob.decode(), isBinary=False, isTruncated=False) if j == '0' else {})))
+            data[f'r{i}'] = dict(defaultBranchRef=dict(name='main', target=commit))
+        self.reply(dict(data=data))
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -59,6 +85,7 @@ class Installation(BaseHTTPRequestHandler):
         files = self.server.files[name]
         if resource == 'commits/main':
             self.server.commits.append(name)
+            self.server.scanned.append(name)
             if name in self.server.fail_once:
                 self.server.fail_once.remove(name)
                 return self.reply({},429)
@@ -83,7 +110,8 @@ def exercise(url, server, output):
     browser('screenshot',str(output / 'signin-1440.png'))
     browser('click', 'a[href="/auth/login"]')
     check("document.querySelectorAll('.workspace-row').length === 2")
-    assert all(p == '.horsemen/product.json' for _,p in server.reads)
+    # A first visit reads every repository in one batch: no per-repository reads.
+    assert server.reads == [] and server.commits == [] and len(server.batches) == 1, (server.reads, server.commits, server.batches)
     browser('screenshot',str(output / 'workspaces-1440.png'))
     # A new push makes discovery read that repository again; GitHub then refuses once.
     server.pushed['peach'] = '2026-12-02T00:00:00Z'
@@ -117,7 +145,7 @@ def exercise(url, server, output):
 def reload_without_reads(url, server):
     """A reload shows the saved discovery and reads only repositories with a new push."""
     def reload():
-        listings, commits = server.listings, len(server.commits)
+        listings, scanned = server.listings, len(server.scanned)
         browser('open', url + '/')
         check("document.querySelectorAll('.workspace-row').length === 2")
         for _ in range(100):
@@ -125,7 +153,7 @@ def reload_without_reads(url, server):
                 break
             time.sleep(.05)
         time.sleep(.5)
-        return server.commits[commits:]
+        return server.scanned[scanned:]
     assert reload() == []
     server.pushed['pear'] = '2026-12-03T00:00:00Z'
     assert reload() == ['pear']
@@ -149,6 +177,8 @@ if __name__ == '__main__':
         server.fail_once = set()
         server.pushed = {}
         server.commits = []
+        server.scanned = []
+        server.batches = []
         server.listings = 0
         threading.Thread(target=server.serve_forever, daemon=True).start()
         github = f'http://127.0.0.1:{server.server_port}'

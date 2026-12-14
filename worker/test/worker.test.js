@@ -483,3 +483,84 @@ test('sign-in opens on the ridge wallpaper, and wallpapers load as static images
     assert.equal(res.status, 200, name); assert.equal(res.headers.get('content-type'), 'image/webp');
   }
 });
+
+/* First-visit discovery (web/hosted-reader.js Reader.prefetch): one GraphQL read answers many repositories.
+   Failure modes: a query built from client text, writes, too many repositories, bad names, symlinks or folders
+   at record paths, unreadable product files, missing or empty repositories, and GitHub errors. */
+const SHA = c => c.repeat(40);
+function graphqlRepo({ product = '{"version":3}', files = {}, branch = 'main' } = {}) {
+  const paths = ['.horsemen/product.json', 'VISION.md', 'PROGRESS.md', 'ANATOMY.md', 'BINARY.md', 'DESIGN.md', 'FEATURES.md', 'README.md', 'CHANGELOG.md', 'DECISIONS.md', 'USAGE.md'];
+  const commit = { oid: SHA('c') };
+  paths.forEach((path, i) => {
+    const entry = i === 0 ? (product === null ? null : { mode: 0o100644, type: 'blob', oid: SHA('f'), object: { byteSize: product.length, text: product, isBinary: false, isTruncated: false } }) : files[path];
+    commit['f' + i] = entry ?? null;
+  });
+  return { defaultBranchRef: { name: branch, target: commit } };
+}
+
+test('one discovery read answers many repositories through a fixed GraphQL query', async () => {
+  const { headers } = await signIn();
+  let body;
+  mockFetch(async req => { body = await req.clone().json(); return json({ data: {
+    r0: graphqlRepo({ files: { 'PROGRESS.md': { mode: 0o100755, type: 'blob', oid: SHA('a'), object: { byteSize: 12 } },
+      'VISION.md': { mode: 0o120000, type: 'blob', oid: SHA('b'), object: { byteSize: 9 } },
+      'DESIGN.md': { mode: 0o040000, type: 'tree', oid: SHA('d'), object: {} } } }),
+    r1: graphqlRepo({ product: null, files: { 'README.md': { mode: 0o100644, type: 'blob', oid: SHA('e'), object: { byteSize: 3 } } } }),
+    r2: null,
+    r3: { defaultBranchRef: null },
+  }, errors: [{ type: 'NOT_FOUND', path: ['r2'], message: 'private detail' }] }); });
+  const res = await call('/gh/heads?repo=example/alpha&repo=example/plain&repo=example/gone&repo=example/empty&repo=example/alpha', { headers });
+  assert.equal(res.status, 200);
+  const forwarded = calls.at(-1);
+  assert.equal(forwarded.url, 'https://api.github.test/graphql');
+  assert.equal(forwarded.method, 'POST');
+  assert.equal(forwarded.headers.get('authorization'), 'Bearer ghu_one');
+  assert.doesNotMatch(body.query, /mutation|example|alpha/, 'names travel only as variables');
+  assert.deepEqual(body.variables, { o0: 'example', n0: 'alpha', o1: 'example', n1: 'plain', o2: 'example', n2: 'gone', o3: 'example', n3: 'empty' });
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await res.json()).repos, {
+    'example/alpha': { branch: 'main', revision: SHA('c'), product: '{"version":3}',
+      files: { '.horsemen/product.json': { sha: SHA('f'), size: 13, mode: '100644' }, 'PROGRESS.md': { sha: SHA('a'), size: 12, mode: '100755' } } },
+    'example/plain': { branch: 'main', revision: SHA('c'), product: null, files: { 'README.md': { sha: SHA('e'), size: 3, mode: '100644' } } },
+    'example/gone': null,
+    'example/empty': null,
+  });
+});
+
+test('a product file GitHub cannot give as text leaves that repository to the full read', async () => {
+  const { headers } = await signIn();
+  const odd = patch => { const repo = graphqlRepo(); Object.assign(repo.defaultBranchRef.target.f0.object, patch); return repo; };
+  mockFetch(async () => json({ data: { r0: odd({ isBinary: true, text: null }), r1: odd({ isTruncated: true }), r2: odd({ byteSize: 512 * 1024 + 1 }), r3: graphqlRepo() } }));
+  const res = await call('/gh/heads?repo=a/b&repo=a/c&repo=a/d&repo=a/e', { headers });
+  const { repos } = await res.json();
+  assert.deepEqual([repos['a/b'], repos['a/c'], repos['a/d']], [null, null, null]);
+  assert.equal(repos['a/e'].product, '{"version":3}');
+});
+
+test('discovery reads reject bad names, too many repositories and writes before GitHub', async () => {
+  const { headers } = await signIn();
+  mockFetch(async () => json({ data: {} }));
+  const many = Array.from({ length: 41 }, (_, i) => 'repo=example/r' + i).join('&');
+  for (const q of ['', 'repo=example', 'repo=../alpha/x', 'repo=example/alpha/x', 'repo=ex%20ample/alpha', many])
+    assert.equal((await call('/gh/heads?' + q, { headers })).status, 404, q.slice(0, 40));
+  assert.equal((await call('/gh/heads?repo=example/alpha', { method: 'POST', headers })).status, 405);
+  assert.equal(calls.length, 0);
+  for (const [status, expected] of [[401, 401], [403, 403], [500, 502]]) {
+    mockFetch(async () => json({ message: 'provider detail' }, status));
+    const res = await call('/gh/heads?repo=example/alpha', { headers });
+    assert.equal(res.status, expected); assert.doesNotMatch((await res.json()).error, /provider/);
+  }
+  mockFetch(async () => json({ errors: [{ message: 'provider detail' }] }));
+  assert.equal((await call('/gh/heads?repo=example/alpha', { headers })).status, 502);
+});
+
+test('discovery reads ask for every record path the viewer opens', async () => {
+  const catalog = (await import('../../web/catalog.js')).default;
+  const { headers } = await signIn();
+  let body;
+  mockFetch(async req => { body = await req.clone().json(); return json({ data: { r0: null } }); });
+  await call('/gh/heads?repo=example/alpha', { headers });
+  const paths = [...body.query.matchAll(/file\(path:"([^"]+)"\)/g)].map(m => m[1]);
+  assert.deepEqual(paths.slice(1).sort(), Object.values(catalog.files).sort());
+  assert.equal(paths[0], '.horsemen/product.json');
+});

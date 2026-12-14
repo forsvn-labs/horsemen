@@ -44,7 +44,7 @@ Lock inventories: [Worker](worker/bun.lock), [test tools](tests/bun.lock).
 - [Templates](horsemen_core/templates_v3/) and [record checks](horsemen_core/records_v3.py) define product records. [Migration](horsemen_core/migrate_v3.py) plans changes before replacing files.
 - [Tool scanner](horsemen_core/anatomy_scan.py) reads manifests. [Asset checks](horsemen_core/binary.py) read BINARY and build provider recipes.
 - [Local reader](horsemen_core/session_reader.py) serves working files through the [loopback API](horsemen_core/gui.py).
-- [Viewer](web/viewer.js) renders the [catalog](web/catalog.js). The [hosted reader](web/hosted-reader.js) uses the [Worker](worker/src/index.js) for GitHub access. The [hosted catalog](web/hosted-catalog.js) saves each repository's last result in the browser, keyed by account and `pushed_at`. It never saves record text and clears on sign-out.
+- [Viewer](web/viewer.js) renders the [catalog](web/catalog.js). The [hosted reader](web/hosted-reader.js) uses the [Worker](worker/src/index.js) for GitHub access. The [hosted catalog](web/hosted-catalog.js) saves each repository's last result in the browser, keyed by account and `pushed_at`. It never saves record text and clears on sign-out. A first visit reads up to 40 repositories per request through the Worker's `/gh/heads`; a repository that read cannot answer exactly takes the REST reads.
 - [Verification](scripts/verify.py) runs [tests](tests/), builds the [skill ZIP](scripts/distribution.py) and tests the wheel. Both use [one version](horsemen_core/__init__.py).
 
 ## How it connects
