@@ -25,6 +25,12 @@ builds a fresh view from the GitHub repositories its reader can access.
 | `npm:wrangler` | 4 | Serve, configure and publish the Worker | [Dependencies](worker/package.json) |
 | `cli:open` | managed | Open the optional GitHub App setup page on macOS | [Registration](worker/scripts/create-github-app.mjs) |
 | `cli:agent-browser` | managed | Drive local and hosted browser checks | [Local test](scripts/test_catalog_e2e.py) |
+| `cli:mkdir` | managed | Create the Press concept's screenshot folder | [Promo capture](concept/v4/promo/capture.sh) |
+| `cli:mv` | managed | Replace Press promo screenshots after a full capture | [Promo capture](concept/v4/promo/capture.sh) |
+| `cli:command` | managed | Detect an image encoder for Press promo screenshots | [Promo capture](concept/v4/promo/capture.sh) |
+| `cli:cwebp` | managed | Encode Press promo screenshots as WebP | [Promo capture](concept/v4/promo/capture.sh) |
+| `cli:sips` | managed | Encode Press promo screenshots on macOS when cwebp is missing | [Promo capture](concept/v4/promo/capture.sh) |
+| `cli:tr` | managed | Build per-issue names in the Press magazine check | [Magazine check](concept/v4/magazine/check.sh) |
 | `npm:mermaid` | 12 | Draw diagrams in strict mode | [Bundled library](web/vendor/mermaid.min.js) |
 | `service:github` | managed | Code, review evidence and reader authorization | [GitHub App](worker/README.md#deploy) |
 | `action:actions/checkout` | 4 | Fetch source | [Workflow](.github/workflows/verify.yml) |
