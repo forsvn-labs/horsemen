@@ -64,7 +64,8 @@
         "rule": "design-system-font",
         "value": "*",
         "files": [
-          "web/press/diary/index.html"
+          "web/press/diary/index.html",
+          "web/press/diary/style.css"
         ],
         "createdAt": "2026-12-16T08:35:07.152Z",
         "reason": "agent: the Press assigns genre fonts per medium; DESIGN.md governs the production viewer only"
