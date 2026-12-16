@@ -101,6 +101,7 @@ Production here identifies the implementation selected for v3. It does not indic
 | 05 Bauhaus | Local workspace | production | [Home, Product, Diary, Anatomy, Binary, Features, mobile](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Browser checks](scripts/test_catalog_e2e.py) |
 | 05 Bauhaus | Hosted viewer | production | [Home through Features](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Worker checks](scripts/test_catalog_hosted.py) |
 | 05 Bauhaus | Sign-in page | production | [Brand and Home](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Sign-in checks](worker/test/worker.test.js) |
+| The Press | The Press | production | No frame. Each medium follows its print genre | [Browser checks](scripts/test_press_e2e.py) |
 | Engraved Bone | Local workspace | retired | No frame | [Earlier release](https://github.com/forsvn-labs/horsemen/pull/20) |
 | Engraved Bone | Hosted viewer | retired | No frame | [Design audit](docs/product/design-audit.md) |
 
@@ -111,6 +112,7 @@ Production here identifies the implementation selected for v3. It does not indic
 | Local workspace | [Working files](horsemen_core/session_reader.py) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
 | Hosted viewer | [GitHub reader](web/hosted-reader.js) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
 | Sign-in page | [Worker](worker/src/index.js) and [stylesheet](web/catalog.css) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| The Press | [Press pages](web/press/) and [shared bar](web/press/shared/chrome.css) | No canvas. Each medium keeps its print genre. The Outfit keyring bar and reduced-motion paths are shared. |
 
 ## Taste and rationale
 

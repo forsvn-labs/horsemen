@@ -4,6 +4,7 @@
 
 ### Horsemen v3 preview
 
+- Read every product as a newsstand with `horsemen press`: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Mark items read to cross them out, and follow **Next unread** until you are current. `--demo` shows a fictional workspace. `--capture` adds live screenshots. [Read the Press](FEATURES.md#read-the-press)
 - Start in a plain folder or a Git repository. Run `horsemen check` to find children the master tracks or fails to ignore. [Workspace commands](FEATURES.md#start-a-workspace)
 - Read the latest day, follow proof to a feature, and find its editable original. [Viewer](FEATURES.md#viewer)
 - Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](FEATURES.md#migrate-a-product)

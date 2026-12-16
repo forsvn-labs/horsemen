@@ -15,3 +15,11 @@ Source: https://fontzz.vercel.app
 Each file states its copyright and the SIL Open Font License 1.1 in its name table.
 The copyright lines and the full licence text are in OFL.txt in this folder.
 These files are unmodified. Keep this notice and OFL.txt with the fonts.
+
+The Press uses Newsreader (promo), Caveat (diary) and UnifrakturMaguntia
+(gazette masthead), Latin subset, from Google Fonts. Each is under the SIL
+Open Font License 1.1, full text in OFL.txt. Copyright lines:
+  Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+  Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+  Copyright (c) 2010 j. 'mach' wust with Reserved Font Name UnifrakturMaguntia.
+  Copyright (c) 2009 Peter Wiegel.

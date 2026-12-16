@@ -27,7 +27,7 @@ tests against it. The output directory holds the logs, `verification.json`,
 and both artifacts. CI runs the same command with `--jobs 2` on Linux and
 macOS with Python 3.10 and 3.14.
 
-Run the [browser checks](ANATOMY.md#run) separately.
+Run the [browser checks](ANATOMY.md#run) separately, including `python3 -B scripts/test_press_e2e.py --output DIR` for the Press.
 
 ### Reproduce a Tear failure
 
@@ -36,7 +36,7 @@ the real Python CLI. The seed fixes the actions, not OS process scheduling.
 
 ```sh
 export PYTHON="$PWD/.venv/bin/python"
-node --test tests/core.test.mjs tests/viewer.test.mjs
+node --test tests/core.test.mjs tests/viewer.test.mjs tests/press.test.mjs
 tests/node_modules/.bin/tear test tests/workspace.tear.ts tests/migration.tear.ts --seed 7705 --runs 4
 ```
 

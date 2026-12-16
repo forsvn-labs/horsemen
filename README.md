@@ -27,6 +27,10 @@ Enter a permanent workspace ID, display name, GitHub owner and one line
 of vision. Review the preview before running the second command. Open
 <http://127.0.0.1:8787> to read the working files.
 
+Run `horsemen press` to read the same records as a newspaper, manifesto,
+diary, blueprint and magazine, and cross out what you have read. Try it
+without a workspace: `horsemen press --demo`. [Read the Press](FEATURES.md#read-the-press)
+
 The master can be a plain folder or [its own Git repository](FEATURES.md#start-a-workspace).
 In a Git master, Horsemen adds child paths to `.gitignore`. Run `horsemen`
 to refresh and `horsemen check` before committing. Horsemen creates shared records,

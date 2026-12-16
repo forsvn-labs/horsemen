@@ -24,7 +24,12 @@ builds a fresh view from the GitHub repositories its reader can access.
 | `action:oven-sh/setup-bun` | 2 | Provision Bun for verification | [Workflow](.github/workflows/verify.yml) |
 | `npm:wrangler` | 4 | Serve, configure and publish the Worker | [Dependencies](worker/package.json) |
 | `cli:open` | managed | Open the optional GitHub App setup page on macOS | [Registration](worker/scripts/create-github-app.mjs) |
-| `cli:agent-browser` | managed | Drive local and hosted browser checks | [Local test](scripts/test_catalog_e2e.py) |
+| `cli:agent-browser` | managed | Drive browser checks and capture Press screenshots | [Press capture](horsemen_core/press_shots.py) |
+| `cli:mkdir` | managed | Create the Press promo screenshot folder | [Promo capture](scripts/press_promo.sh) |
+| `cli:mv` | managed | Replace Press promo screenshots after a full capture | [Promo capture](scripts/press_promo.sh) |
+| `cli:command` | managed | Detect an image encoder for Press promo screenshots | [Promo capture](scripts/press_promo.sh) |
+| `cli:cwebp` | managed | Encode Press promo screenshots as WebP | [Promo capture](scripts/press_promo.sh) |
+| `cli:sips` | managed | Encode Press promo screenshots on macOS when cwebp is missing | [Promo capture](scripts/press_promo.sh) |
 | `npm:mermaid` | 12 | Draw diagrams in strict mode | [Bundled library](web/vendor/mermaid.min.js) |
 | `service:github` | managed | Code, review evidence and reader authorization | [GitHub App](worker/README.md#deploy) |
 | `action:actions/checkout` | 4 | Fetch source | [Workflow](.github/workflows/verify.yml) |
@@ -44,6 +49,7 @@ Lock inventories: [Worker](worker/bun.lock), [test tools](tests/bun.lock).
 - [Templates](horsemen_core/templates_v3/) and [record checks](horsemen_core/records_v3.py) define product records. [Migration](horsemen_core/migrate_v3.py) plans changes before replacing files.
 - [Tool scanner](horsemen_core/anatomy_scan.py) reads manifests. [Asset checks](horsemen_core/binary.py) read BINARY and build provider recipes.
 - [Local reader](horsemen_core/session_reader.py) serves working files through the [loopback API](horsemen_core/gui.py).
+- [The Press](horsemen_core/press.py) builds one data script from indexed children and serves the [Press pages](web/press/) on loopback. Records, image paths and screenshots go only to same-origin requests (`Sec-Fetch-Site`, `Cross-Origin-Resource-Policy`). Images come from an allowlist built with the data. [Capture](horsemen_core/press_shots.py) writes screenshots to `.horsemen/shots/` in the master. Read marks stay in the browser under `horsemen.read.v1`.
 - [Viewer](web/viewer.js) renders the [catalog](web/catalog.js). The [hosted reader](web/hosted-reader.js) uses the [Worker](worker/src/index.js) for GitHub access. The [hosted catalog](web/hosted-catalog.js) saves each repository's last result in the browser, keyed by account and `pushed_at`. It never saves record text and clears on sign-out. A first visit reads 5 repositories per request, in parallel, through the Worker's `/gh/heads`; a repository that read cannot answer exactly takes the REST reads.
 - [Verification](scripts/verify.py) runs [tests](tests/), builds the [skill ZIP](scripts/distribution.py) and tests the wheel. Both use [one version](horsemen_core/__init__.py).
 
@@ -72,6 +78,7 @@ flowchart LR
 
 | Caller | Destination | Data or action | Account |
 | --- | --- | --- | --- |
+| CLI | `cli:agent-browser` | Open and screenshot public pages linked in child records (`horsemen press --capture`) | none |
 | CLI | `cli:git` | Worktree roots, origins, status, manifest paths, tracked children (`ls-files`) and effective ignores (`check-ignore --no-index`) | none |
 | Browser | `service:cloudflare-workers` | Sign in and request repository data | github-reader |
 | Worker | `service:github` | OAuth and private reads as the signed-in reader | github-app |
@@ -85,6 +92,7 @@ flowchart LR
 
 - Start: [install the CLI](README.md#quick-start). Run `horsemen init --workspace . --dry-run` in the master. Review changes and repeat without `--dry-run`. Refresh with `horsemen`.
 - Preview: `horsemen serve` binds to `127.0.0.1:8787`. Stop with Ctrl+C.
+- Press: `horsemen press` binds to `127.0.0.1:8788`. `--demo` shows the fictional Farm. `--capture` needs `agent-browser`. Refresh the promo gallery with `sh scripts/press_promo.sh` while `horsemen press --demo` runs.
 - Check: `horsemen check horsemen` from the master. Use `sh horsemen/scripts/check.sh .` inside this checkout for the basic format check.
 - Online checks: set `HORSEMEN_ASSET_READER` to the absolute path of an authorized read-only program. It receives JSON on stdin with `account`, `store`, `kind`, `locator`, `open` and `plan`. Resolve the alias independently. Use only [provider APIs](horsemen/references/binary.md#fetch-recipes), confirm identity, kind, selector and any Open target, then return the first five fields, `verified: true` and the observed `revision` string as JSON. Exit nonzero on failure. No reader is bundled. Doop uses dated `manual:` revision evidence.
 - Verify: follow [Contributing](CONTRIBUTING.md#verify). Browser checks need `agent-browser`: run `python3 -B scripts/test_catalog_e2e.py --output DIR` and `python3 -B scripts/test_catalog_hosted.py --output DIR`. The latter needs `bun install` in `worker/` and a free port 8797. Both use fictional checkouts.
