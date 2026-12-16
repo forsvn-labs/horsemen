@@ -36,6 +36,7 @@ def _parser():
         ("check", "Check records and workspace coverage without writing"),
         ("migrate", "Preview a v2 conversion, or publish it with --apply"),
         ("serve", "Open the read-only local workspace server"),
+        ("press", "Read the workspace as a newspaper, diary and magazine"),
     ):
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("path", nargs="?", default=".")
@@ -45,8 +46,13 @@ def _parser():
         if name == "update":
             _workspace_flags(cmd)
             cmd.add_argument("--verify-assets", action="store_true", dest="online")
-        elif name == "serve":
-            cmd.add_argument("--port", type=int, default=8787, choices=range(65536), metavar="PORT")
+        elif name in ("serve", "press"):
+            cmd.add_argument("--port", type=int, default=8787 if name == "serve" else 8788,
+                             choices=range(65536), metavar="PORT")
+            if name == "press":
+                cmd.add_argument("--demo", action="store_true", help="Show the fictional Farm workspace")
+                cmd.add_argument("--capture", action="store_true",
+                                 help="Screenshot each product's public pages with agent-browser first")
         elif name == "check":
             cmd.add_argument("--online", action="store_true")
         else:
@@ -153,22 +159,42 @@ def _batch(root, master, args):
     return _report(findings, args.json)
 
 
+def _assets():
+    assets = Path(__file__).with_name("web")
+    return assets if assets.is_dir() else assets.parent.parent / "web"
+
+
 def _serve(root, port):
     from .gui import ScanState, make_server
     from .session_reader import WorkspaceReader
 
     if not (root / workspace.INDEX).is_file():
         raise ValueError("Run horsemen in the master folder first.")
-    assets = Path(__file__).with_name("web")
-    if not assets.is_dir():
-        assets = assets.parent.parent / "web"
-    with make_server(port, ScanState(WorkspaceReader(root)), assets) as server:
+    with make_server(port, ScanState(WorkspaceReader(root)), _assets()) as server:
         print(f"Horsemen local workspace: http://127.0.0.1:{server.server_port}", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+        _forever(server)
     return 0
+
+
+def _press(root, port, demo, capture):
+    from .press import make_server
+
+    if not demo and not (root / workspace.INDEX).is_file():
+        raise ValueError("Run horsemen press in the master folder, or add --demo.")
+    if capture and not demo:
+        from .press_shots import capture as shoot
+        print(f"Captured {shoot(root)} screenshots.", flush=True)
+    with make_server(port, None if demo else root, _assets()) as server:
+        print(f"Horsemen Press: http://127.0.0.1:{server.server_port}/press/home/" + ("?demo" if demo else ""), flush=True)
+        _forever(server)
+    return 0
+
+
+def _forever(server):
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 def _run(args):
@@ -183,6 +209,8 @@ def _run(args):
         top or (root / ".git").exists() or (root / workspace.PRODUCT).exists())
     if args.command == "serve":
         return _serve(root, args.port)
+    if args.command == "press":
+        return _press(root, args.port, args.demo, args.capture)
     if args.command in ("check", "migrate"):
         return _batch(root, master, args)
     if args.command == "init" and args.product:

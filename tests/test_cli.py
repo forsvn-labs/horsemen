@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -150,6 +150,26 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
                         self.assertEqual(response.status, 200)
             finally:
                 process.terminate()
+
+    def test_serves_packaged_press(self):
+        self.cli(*FLAGS)
+        for args in (["press", "--port", "0"], ["press", "--demo", "--port", "0"]):
+            with subprocess.Popen([*CLI, *args], cwd=self.master, stdout=subprocess.PIPE, text=True) as process:
+                try:
+                    url = process.stdout.readline().split()[-1]
+                    origin = url.split("/press/")[0]
+                    for medium in ("home", "gazette", "manifesto", "diary", "blueprint", "magazine", "promo"):
+                        with urlopen(f"{origin}/press/{medium}/", timeout=5) as response:
+                            self.assertEqual(response.status, 200, medium)
+                    for path in ("/press/shared/press.js", "/press/shared/load-sample.js", "/press/sample/workspace.js",
+                                 "/press/promo/shots/home.webp", "/assets/fonts/newsreader.woff2"):
+                        with urlopen(origin + path, timeout=5) as response:
+                            self.assertEqual(response.status, 200, path)
+                    request = Request(origin + "/press/data/workspace.js", headers={"Sec-Fetch-Site": "same-origin"})
+                    with urlopen(request, timeout=5) as response:
+                        self.assertEqual("HORSEMEN_DATA" in response.read().decode(), "--demo" not in args)
+                finally:
+                    process.terminate()
 
 
 if __name__ == "__main__":

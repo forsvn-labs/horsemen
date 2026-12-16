@@ -40,4 +40,5 @@ Preview writes with `--dry-run`.
 - `horsemen init --product PATH`: add missing [records](references/templates.md).
 - `horsemen update [PATH]`: reconcile evidence. `--verify-assets` requests reads.
 - `horsemen migrate [PATH] [--all]`: [preview](references/migrate.md) before `--apply`.
-- `horsemen check [PATH] [--json]`: offline. `--online` checks assets; `--all` checks children. Basic fallback from this skill: `sh scripts/check.sh PATH`.
+- `horsemen check [PATH] [--json]`: offline. `--online` checks assets; `--all` checks children. Fallback: `sh scripts/check.sh PATH`.
+- `horsemen press`: read records as a newspaper and cross items out. `--demo` needs no master.

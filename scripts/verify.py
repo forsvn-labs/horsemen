@@ -198,7 +198,7 @@ def main():
 
         node_and_skill = (
             tear_models,
-            lambda: run("tear-properties", ["node", "--test", "tests/core.test.mjs", "tests/viewer.test.mjs"],
+            lambda: run("tear-properties", ["node", "--test", "tests/core.test.mjs", "tests/viewer.test.mjs", "tests/press.test.mjs"],
                         extra={"PYTHON": sys.executable}),
             lambda: run("hosted-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("worker/test/*.test.js"))]),
             lambda: run("viewer-rule-tests", ["node", "--test", *sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/test*.cjs"))]),

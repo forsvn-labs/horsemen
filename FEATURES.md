@@ -112,6 +112,20 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 **Limits:** Both viewers are read-only. Hosted records come from accessible default branches. Shared master files stay local.
 
+### Read the Press
+
+1. Run `horsemen press` in the master and open <http://127.0.0.1:8788/press/home/>.
+2. Open a closet. Pick a medium: **Gazette** (what shipped), **Manifesto** (vision and decisions), **Diary** (next and blocked), **Blueprint** (stack and sources) or **Magazine** (features).
+3. Select **Mark read** to cross an item out. Select **Next unread** or press `n` until the bar says **You are current**.
+
+**Result:** Every product's records read as one newsstand. Unread counts show on closet doors and media tabs.
+
+**Example:** `horsemen press --demo` opens the fictional Farm workspace without a master. `horsemen press --capture` first screenshots each product's public pages with `agent-browser` into `.horsemen/shots/`.
+
+**Tip:** Press `/` to switch closets, `[` and `]` for the previous or next closet, `1`–`5` for media and `?` for all keys. On a phone, the media sit in a bottom tab bar.
+
+**Limits:** Local only, on loopback. Read marks stay in one browser. Screenshots show only pages linked in records that answer without sign-in. Relative record links open on GitHub.
+
 ### Try a shipped change
 
 1. Open a product’s **Diary** and select **Try it** for the outcome.
