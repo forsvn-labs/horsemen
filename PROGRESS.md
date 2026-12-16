@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-16
+
+**Shipped:** `horsemen press` turns every product's records into a newsstand: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Readers cross items out and follow **Next unread** until they are current. `--demo` shows a fictional workspace; `--capture` adds live screenshots of each product's public pages. All 204 pages of the FORSVN workspace (16 products, 6 media, 2 widths) open without a browser error.
+
+**For people:** The owner asked for records people want to read, with screenshots and an intuitive way around.
+
+**Next:** Sync read marks per GitHub user and offer the Press on the hosted viewer. Today it is local only.
+
+**Blocked:** None
+
+**Proof:** [Try it](FEATURES.md#read-the-press) · [Browser checks](scripts/test_press_e2e.py) · [Server tests](tests/test_press.py) · [Properties](tests/press.test.mjs)
+
 ## 2026-12-14
 
 **Shipped:** The hosted viewer shows your workspaces in about 0.4 s on a return visit, down from 26.4 s. It reads GitHub again only for repositories with a new push, and the browser keeps page files until the next deploy. A first visit on a new device takes 4.3–5.1 s for 81 repositories, down from 26.4 s: it reads 5 repositories per request, in parallel. Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour, and workspace headers show red, blue and yellow light over a dark mesa.
