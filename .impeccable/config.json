@@ -221,6 +221,78 @@
         ],
         "createdAt": "2026-12-16T08:35:07.350Z",
         "reason": "agent: sections have 54-145px block padding (style.css:13,15,87); regex scan cannot see it"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "concept/v4/diary/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.600Z",
+        "reason": "agent: physical material of the medium (notebook ruling, newsprint rules, locker vents, barcode)"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "concept/v4/gazette/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.617Z",
+        "reason": "agent: physical material of the medium (notebook ruling, newsprint rules, locker vents, barcode)"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.632Z",
+        "reason": "agent: physical material of the medium (notebook ruling, newsprint rules, locker vents, barcode)"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "concept/v4/magazine/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.646Z",
+        "reason": "agent: physical material of the medium (notebook ruling, newsprint rules, locker vents, barcode)"
+      },
+      {
+        "rule": "hard-offset-shadow",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.659Z",
+        "reason": "agent: the locker wall's ledge edge, paired with a blurred drop shadow"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "concept/v4/blueprint/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.675Z",
+        "reason": "agent: navy elevation shadow of the drawing sheet on blue, not a glow"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "concept/v4/promo/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.690Z",
+        "reason": "agent: warm elevation shadow under printed covers"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/promo/index.html"
+        ],
+        "createdAt": "2026-12-16T09:02:03.705Z",
+        "reason": "agent: Horsemen brand paper (DESIGN.md paper #F7F5EB) in a print-media page"
       }
     ]
   }

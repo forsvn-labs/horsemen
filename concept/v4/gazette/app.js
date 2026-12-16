@@ -49,12 +49,38 @@ function plate(headline) {
     <g opacity=".25">${rays}</g><circle cx="${x}" cy="106" r="54"/>
     <text x="${x}" y="131" text-anchor="middle" font-size="78" font-weight="bold" fill="var(--paper)">${headline.match(/\p{L}/u)?.[0]||'✦'}</text>${lines}</svg>`;
 }
-function picture({p,i},headline) {
+function picture({p,d,i},headline,stage=0) {
+  const text = [d.shipped,d.proof,d.people].join('\n');
+  const desktop = Press.shotFor(p,text);
+  const phone = Press.shotFor(p,text,'phone');
+  const shot = desktop || phone;
+  if (!stage && shot) {
+    const host = new URL(shot.url).host;
+    const title = escape(shot.title || p.name);
+    const inset = desktop && phone && desktop.url === phone.url && !i;
+    return `<figure class="photo">
+      <button type="button" title="Toggle full color" class="print ${inset?'pair':''}" aria-pressed="false" aria-label="Show full color for ${title}">
+        <img loading="lazy" class="${shot.kind}" src="${escape(shot.src)}" alt="${title} — ${shot.kind} view">
+        ${inset?`<img loading="lazy" class="phone inset" src="${escape(phone.src)}" alt="${title} — phone view">`:''}
+      </button>
+      <figcaption><a href="${escape(shot.url)}" target="_blank" rel="noopener">Photo: ${title} — live at ${escape(host)} ↗</a></figcaption>
+    </figure>`;
+  }
   const images = (p.images || []).filter(path=>!/(icon|favicon|texture|mobile|sprite)/i.test(path));
   const path = images[i % images.length] || p.images?.[0];
-  return `<figure><div class="print">${path ?
-    `<img ${i?'loading="lazy"':''} class="${images.length?'':'symbol'}" src="${escape(Press.image(path))}" alt="${escape(p.name)}" data-title="${headline}">` :
-    plate(headline)}</div><figcaption>${escape(p.name)} &nbsp; / &nbsp; ${path?'From the archive':'Illustration'} &nbsp; № ${i+1}</figcaption></figure>`;
+  const wire = Press.terminal(p);
+  let art,credit;
+  if (stage < 2 && path) {
+    art = `<div class="print"><img loading="lazy" class="${images.length?'':'symbol'}" src="${escape(Press.image(path))}" alt="${escape(p.name)}"></div>`;
+    credit = 'From the archive';
+  } else if (wire) {
+    art = `<div class="wire"><small>✦ &nbsp; From the wire &nbsp; / &nbsp; Terminal</small><pre><code>${escape(wire)}</code></pre></div>`;
+    credit = 'Quick start';
+  } else {
+    art = `<div class="print">${plate(headline)}</div>`;
+    credit = 'Illustration';
+  }
+  return `<figure>${art}<figcaption>${escape(p.name)} &nbsp; / &nbsp; ${credit} &nbsp; № ${i+1}</figcaption></figure>`;
 }
 function story(s,format) {
   const {p,d,id} = s;
@@ -63,27 +89,40 @@ function story(s,format) {
   const body = `<div class="body">${copy(p,d.shipped)}</div>
     ${Press.empty(d.people)?'':`<blockquote><small>For people</small>${copy(p,d.people)}</blockquote>`}
     ${Press.empty(proof)?'':`<div class="proof"><small>Proof</small> ${copy(p,proof)}</div>`}`;
-  const label = `<span class="meta"><a href="${Press.href('gazette',p.id)}">${escape(p.name)}</a> · ${dateLine(d.date)}</span>`;
-  const toggle = `<button data-read="${escape(id)}" aria-pressed="false" aria-label="Read — ${headline}">Read</button>`;
-  const head = `<h3>${headline}</h3>`;
+  const label = `<span class="meta">${paper?escape(p.name):`<a href="${Press.href('gazette',p.id)}">${escape(p.name)}</a>`} · ${dateLine(d.date)}</span>`;
+  const toggle = `<button data-read="${escape(id)}" aria-pressed="false" aria-describedby="title-${escape(id)}">Mark read</button>`;
+  const head = `<h3 id="title-${escape(id)}"><span>${headline}</span></h3>`;
   const art = picture(s,/^Nothing shipped/i.test(headline) ? deck : headline);
-  return `<article class="${format}" style="--color:${p.color}">
+  return `<article id="${escape(id)}" tabindex="-1" class="${format}" style="--color:${p.color}">
     ${format==='row' ? `<details><summary>${label}${head}</summary>${art}${body}</details>${toggle}` :
       `<div class="byline">${label}${toggle}</div>
        <div class="spread"><div>${head}<p class="deck">${deck}</p></div>${art}</div>
        ${format==='lead'?body:`<details><summary>Full story</summary>${body}</details>`}`}
   </article>`;
 }
+function indexLink(s, label) {
+  const [headline] = heading(s.d);
+  return `<a class="entry" href="#${encodeURIComponent(s.id)}" data-story="${escape(s.id)}">
+    <span>${label || dateLine(s.d.date)}<em>${headline}</em></span><b></b></a>`;
+}
 function rail() {
-  if (paper) {
-    const d=desks[0].days[0];
-    return `<aside class="status"><h2>Status</h2><small>${dateLine(d?.date)}</small>
-      <h3>Next</h3>${copy(paper,d?.next || 'Not recorded')}
-      <h3>Blocked</h3>${copy(paper,d?.blocked || 'Not recorded')}
-      <a href="#notices">Release notices ↓</a></aside>`;
-  }
-  return `<aside><h2>In this edition</h2><small>Product <span>Unread</span></small>
-    ${desks.map(({p})=>`<a class="entry" href="#desk-${p.id}" style="--color:${p.color}">${escape(p.name)}<i></i><b data-product="${p.id}"></b></a>`).join('')}</aside>`;
+  const index = desks.map(({p,stories})=>{
+    if (paper) return stories.map(s=>indexLink(s)).join('');
+    const [first,...rest]=stories;
+    return `<div class="desk" style="--color:${p.color}">
+      ${first?indexLink(first,escape(p.name)):`<a href="#desk-${p.id}">${escape(p.name)} · No stories yet</a>`}
+      ${rest.length?`<details><summary>${rest.length} earlier</summary>${rest.map(s=>indexLink(s)).join('')}</details>`:''}
+      <a class="section-link" href="#desk-${p.id}">Section ↓</a>
+    </div>`;
+  }).join('');
+  const d=desks[0]?.days[0];
+  return `<aside><details class="index" ${matchMedia('(min-width:781px)').matches?'open':''}>
+    <summary><h2>In this edition</h2></summary>
+    <nav aria-label="Story index">${index || 'No stories yet.'}</nav></details>
+    ${paper?`<a class="notices-link" href="#notices">Release notices ↓</a>
+      <details class="status"><summary>Status · ${dateLine(d?.date) || 'Undated'}</summary>
+      <h3>Next</h3>${copy(paper,Press.empty(d?.next)?'No next step recorded.':d.next)}
+      <h3>Blocked</h3>${copy(paper,Press.empty(d?.blocked)?'No blockers recorded.':d.blocked)}</details>`:''}</aside>`;
 }
 function section({p,stories}) {
   const list=stories.filter(s=>s!==lead);
@@ -91,50 +130,138 @@ function section({p,stories}) {
   return `<section id="desk-${p.id}" style="--color:${p.color}">
     <header><h2>${paper?'Earlier editions':escape(p.name)}</h2>
     ${paper?'':`<a href="${Press.href('gazette',p.id)}">Open paper →</a>`}</header>
-    ${!stories.length ? copy(p,p.records.PROGRESS || 'No stories yet.') : ''}
+    ${!stories.length ? copy(p,Press.empty(p.records?.PROGRESS)?'No stories yet.':p.records.PROGRESS) : ''}
     ${stories.includes(lead)&&!paper?'<a class="back" href="#front">↑ See the front page</a>':''}
     <div class="grid">${list.slice(0,cut).map(s=>story(s,'feature')).join('')}</div>
     ${list.slice(cut).map(s=>story(s,'row')).join('')}
   </section>`;
 }
 function notices(p) {
-  const md=p.records.CHANGELOG;
+  const md=p.records?.CHANGELOG;
   const releases=Press.changelog(p);
   // Keep wrapped bullets and prose that the shared bullet parser skips.
   const raw=Press.sections(md,2).filter(s=>s.title);
   return `<section id="notices"><header><h2>Classifieds</h2><small>Release notices</small></header>
     <div class="notices">${releases.map((r,i)=>`<details><summary>${escape(Press.plain(r.title))}</summary>
       ${copy(p,raw[i].body || 'No notices recorded.','CHANGELOG')}</details>`).join('') ||
-      copy(p,md || 'No release notices yet.','CHANGELOG')}</div></section>`;
+      copy(p,Press.empty(md)?'No release notices yet.':md,'CHANGELOG')}</div></section>`;
 }
 const dateline=paper?desks[0].days[0]?.date:lead?.d.date;
 app.innerHTML=`<div id="front" class="flag"><small>${escape(Press.DATA.workspace.name)} &nbsp; ✦ &nbsp; The Gazette</small>
-  <h1>${escape(title)}</h1>
-  <div class="band"><span>${paper?`<a href="../gazette/">← Morning Edition</a> № ${desks[0].days.length}`:`${desks.length} products`} · <b data-count></b> unread</span>
-  <time>${dateLine(dateline,true)}</time><button id="all">Mark edition read</button></div></div>
-  <div class="front">${lead?story(lead,'lead'):'<p>No stories yet.</p>'}${rail()}</div>
+  <h1${paper?' data-vt="product-name"':''}>${escape(title)}</h1>
+  <div class="band"><span>${paper?`<a href="${Press.href('gazette')}">← All papers · The Morning Edition</a>`:`${desks.length} products`} <i class="separator">·</i> <b data-count></b> unread</span>
+  <time>${dateLine(dateline,true)}</time><button id="all">Mark all read</button></div></div>
+  <div class="front">${rail()}${lead?story(lead,'lead'):'<p>No stories yet. Check the records below for updates.</p>'}</div>
   ${desks.filter(d=>!paper||d.stories.length!==1).map(section).join('')}
-  ${paper?notices(paper):''}<footer><a href="#front">↑ Back to the front page</a></footer>`;
+  ${paper?notices(paper):''}<footer><h2>Continue reading</h2><div id="continue"></div>
+    <a class="to-medium" href="${Press.href('manifesto',paper?.id)}">${escape(paper?.name || Press.DATA.workspace.name)} · The Manifesto →</a>
+    <a class="back" href="#front">↑ Back to the front page</a></footer>`;
 
 const all=app.querySelector('#all');
+function continuation() {
+  const id=Press.queue('gazette')[0];
+  if (!id) return 'All caught up ✓';
+  const [pid,medium]=id.split(':');
+  const target=document.getElementById(id)?'':Press.href(medium,pid);
+  const name=Press.MEDIA.find(m=>m.id===medium).name;
+  const storyTitle=document.getElementById('title-'+id)?.textContent;
+  return `<a data-next="${escape(id)}" href="${target}#${encodeURIComponent(id)}">Next unread · ${escape(Press.product(pid).name)} — ${escape(storyTitle || name)} →</a>`;
+}
+// Measure the actual lines, including balanced wraps and the short last line.
+function ruleHeadline(head) {
+  const box=head.getBoundingClientRect();
+  const lines=[...head.firstElementChild.getClientRects()];
+  const paths=lines.map((r,i)=>{
+    const x=r.left-box.left, y=r.top-box.top+r.height*.54;
+    const w=r.width, bend=Math.min(3,r.height*.07);
+    return `<path pathLength="1" style="--line:${i};--reverse:${lines.length-i-1}"
+      d="M${x} ${y+bend} q${w*.19} ${-bend*1.6} ${w*.4} ${-bend}
+      t${w*.33} ${-bend*.22} l${w*.12} ${-bend*.65} ${w*.15} ${bend*.35}"/>`;
+  });
+  head.querySelector('.pencil')?.remove();
+  head.insertAdjacentHTML('beforeend',`<svg aria-hidden="true" class="pencil" style="--lines:${lines.length}">${paths.join('')}</svg>`);
+}
+const resize=new ResizeObserver(entries=>entries.forEach(({target})=>ruleHeadline(target)));
+app.querySelectorAll('article h3').forEach(head=>resize.observe(head));
+
 function update() {
   const count=ids.filter(id=>!Press.isRead(id)).length;
   app.querySelector('[data-count]').textContent=count;
   all.disabled=!count;
-  app.querySelectorAll('[data-product]').forEach(b=>b.textContent=Press.unread(Press.product(b.dataset.product),'gazette'));
-  app.querySelectorAll('[data-read]').forEach(b=>{
+  app.querySelector('#continue').innerHTML=continuation();
+  app.querySelectorAll('[data-story]').forEach(a=>{
+    const read=Press.isRead(a.dataset.story);
+    a.dataset.state=read?'Read':'Unread';
+    a.querySelector('b').textContent=read?'✓ Read':'Unread';
+  });
+  const buttons=[...app.querySelectorAll('[data-read]')];
+  const changed=buttons.filter(b=>Press.isRead(b.dataset.read)!==b.closest('article').classList.contains('read'));
+  changed.forEach((b,i)=>{
+    const delay=Press.isRead(b.dataset.read)?Math.min(i*55,200*i/Math.max(1,changed.length-1)):0;
+    b.closest('article').style.setProperty('--wait',delay+'ms');
+  });
+  buttons.forEach(b=>{
     const read=Press.isRead(b.dataset.read);
+    b.textContent=read?'Read':'Mark read';
     b.setAttribute('aria-pressed',String(read));
     b.closest('article').classList.toggle('read',read);
   });
 }
 app.addEventListener('click',e=>{
+  const jump=e.target.closest('a[href^="#"]');
+  // A repeated jump has no hashchange event for the shared highlighter.
+  if(jump && jump.hash===location.hash && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    Press.focusHash();
+  }
   if(e.target===all) Press.markAll(ids);
   if(e.target.matches('[data-read]')) Press.toggleRead(e.target.dataset.read);
+  const photo=e.target.closest('.photo button');
+  if(photo) photo.setAttribute('aria-pressed',String(photo.getAttribute('aria-pressed')!=='true'));
 });
-app.querySelectorAll('img').forEach(img=>{
-  img.onerror=()=>{img.parentElement.innerHTML=plate(img.dataset.title)};
-  if(img.complete && !img.naturalWidth) img.onerror();
+// Keep the printed original accessible. Its color proof shares the image cache.
+app.querySelectorAll('.photo button').forEach(button=>{
+  const proof=document.createElement('span');
+  proof.className='color-proof';
+  proof.setAttribute('aria-hidden','true');
+  for(const img of button.querySelectorAll('img')) {
+    const twin=img.cloneNode();
+    twin.alt='';
+    proof.append(twin);
+  }
+  button.append(proof);
+  function origin(e) {
+    const r=button.getBoundingClientRect();
+    button.style.setProperty('--x',e.clientX-r.left+'px');
+    button.style.setProperty('--y',e.clientY-r.top+'px');
+  }
+  button.addEventListener('pointerenter',origin);
+  button.addEventListener('pointerdown',origin);
+  button.addEventListener('focus',()=>{
+    if(button.matches(':focus-visible')) {
+      button.style.removeProperty('--x');
+      button.style.removeProperty('--y');
+    }
+  });
+});
+const storiesById=new Map(desks.flatMap(({stories})=>stories.map(s=>[s.id,s])));
+function fallback(img) {
+  if(!img.isConnected || img.closest('.color-proof')) return;
+  if(img.matches('.inset')) {
+    img.parentElement.classList.remove('pair');
+    img.parentElement.querySelector('.color-proof .inset')?.remove();
+    img.remove();
+    return;
+  }
+  const story=storiesById.get(img.closest('article').id);
+  const figure=img.closest('figure');
+  figure.outerHTML=picture(story,heading(story.d)[0],figure.matches('.photo')?1:2);
+}
+app.addEventListener('error',e=>{
+  if(e.target.matches('figure img')) fallback(e.target);
+},true);
+app.querySelectorAll('figure img').forEach(img=>{
+  if(img.complete && !img.naturalWidth) fallback(img);
 });
 document.addEventListener('press:read',update);
 update();

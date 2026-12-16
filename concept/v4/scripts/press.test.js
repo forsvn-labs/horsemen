@@ -12,7 +12,13 @@ Object.assign(globalThis, {
       CHANGELOG: '# Changelog\n\n## [1.0.0] - 2026-12-02\n\n### Added\n\n- Listing\n- Search\n',
       DECISIONS: '# Decisions\n\n## 2026-12-01 — Sell only pears\n\n- **Status:** decided\n- **By:** the owner\n',
       VISION: '# Vision\n\n## Who we serve\n\nGrowers.\n\n## Our mission\n\nSell locally.\n',
-    } }] },
+    }, shots: [
+      { url: 'https://pear.example.org/', kind: 'desktop', title: 'Pear', file: 'pear/shots/home.png' },
+      { url: 'https://pear.example.org/sell', kind: 'desktop', title: 'Sell', file: 'pear/shots/sell.png' },
+      { url: 'https://pear.example.org/', kind: 'phone', title: 'Pear', file: 'pear/shots/home-phone.png' } ] },
+    { id: 'hive', name: 'Hive', color: '#c08a1e', images: [], shots: [], records: {
+      PROGRESS: '## 2026-12-03\n\n**Shipped:** Frost alerts.\n\n**Next:** None\n\n**Blocked:** None\n',
+      FEATURES: '### Watch the hive\n\n1. Open it.\n' } }] },
 });
 require('../shared/press.js');
 const P = globalThis.Press, pear = P.product('pear');
@@ -27,6 +33,8 @@ test('diary parses dated days newest first and ignores fenced headings', () => {
 test('empty recognises placeholders', () => {
   for (const t of ['None', 'Not recorded', '', 'none.']) assert.ok(P.empty(t), t);
   assert.ok(!P.empty('Payment account'));
+  assert.ok(P.empty('Nothing shipped to the site today. The owner approved the vision.'));
+  assert.ok(!P.empty('Shipped nothing new, but fixed a bug'));
 });
 test('features, changelog, decisions and vision parse', () => {
   const f = P.features(pear)[0];
@@ -50,4 +58,37 @@ test('gazette items skip days with nothing shipped; read state persists and coun
 });
 test('item ids are stable slugs', () => {
   assert.strictEqual(P.itemId('pear', 'magazine', 'List a pear!'), 'pear:magazine:list-a-pear');
+});
+
+test('shotFor picks the most specific linked page, else the home page; phone shots stay separate', () => {
+  assert.strictEqual(P.shotFor(pear, 'Try it: https://pear.example.org/sell?x=1').file, undefined);
+  assert.strictEqual(P.shotFor(pear, 'Try it: https://pear.example.org/sell?x=1').src, 'pear/shots/sell.png');
+  assert.strictEqual(P.shotFor(pear, 'no link').src, 'pear/shots/home.png');
+  assert.strictEqual(P.shotFor(pear, '', 'phone').src, 'pear/shots/home-phone.png');
+  assert.strictEqual(P.shotFor(P.product('hive'), 'x'), null);
+  assert.strictEqual(P.shots(pear).length, 2);
+});
+test('queue starts with the current product and medium, then other media, then other products by recency', () => {
+  const q = P.queue('magazine');
+  assert.strictEqual(q[0], 'pear:magazine:list-a-pear');
+  assert.ok(q.indexOf('pear:gazette:2026-12-02') < q.indexOf('hive:gazette:2026-12-03'));
+  assert.ok(q.includes('hive:magazine:watch-the-hive'));
+  P.setRead('pear:magazine:list-a-pear', true, true);
+  assert.ok(!P.queue('magazine').includes('pear:magazine:list-a-pear'));
+  P.setRead('pear:magazine:list-a-pear', false, true);
+});
+test('byRecent sorts products by their newest diary day', () => {
+  assert.deepStrictEqual(P.byRecent().map(p => p.id), ['hive', 'pear']);
+});
+
+test('page transition type follows the shelf order and closet changes', () => {
+  const u = (m, q = '') => 'http://h/horsemen/concept/v4/' + m + '/' + q;
+  assert.strictEqual(P.vtType(u('gazette', '?p=pear'), u('diary', '?p=pear')), 'forward');
+  assert.strictEqual(P.vtType(u('magazine', '?p=pear'), u('manifesto', '?p=pear')), 'back');
+  assert.strictEqual(P.vtType(u('home'), u('gazette', '?p=pear')), 'enter');
+  assert.strictEqual(P.vtType(u('diary', '?p=pear'), u('home')), 'leave');
+  assert.strictEqual(P.vtType(u('diary', '?p=pear'), u('diary', '?p=hive')), 'enter');
+  assert.strictEqual(P.vtType(u('diary', '?p=pear'), u('diary')), 'leave');
+  assert.strictEqual(P.vtType(u('diary', '?p=pear'), u('diary', '?p=pear#x')), null);
+  assert.strictEqual(P.vtType(u('diary'), 'http://h/elsewhere/'), null);
 });

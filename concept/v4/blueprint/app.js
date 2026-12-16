@@ -76,7 +76,7 @@ function parse({ANATOMY='',BINARY=''}) {
   return {specs,tools,accounts,parts,nodes,edges};
 }
 
-if (typeof document === 'undefined') module.exports = {parse,stale};
+if (typeof document === 'undefined') module.exports = {parse,stale,photos,continuation,plotTiming};
 else start();
 
 function drawing(plan,view,uid,mini=false) {
@@ -136,19 +136,48 @@ function drawing(plan,view,uid,mini=false) {
     <g class="wires">${wires}</g>${components}</svg>`;
 }
 
+function photos(p) {
+  const shots=[...Press.shots(p,'desktop'),...Press.shots(p,'phone')];
+  const log=Press.terminal(p);
+  if (!shots.length) return log ?
+    `<div class="console"><h2>Console log</h2><pre tabindex="0">${esc(log)}</pre></div>` :
+    '<p>No site photographs on file</p>';
+  return `<h2>Site photographs <span>× ${num(shots.length)}</span></h2>
+    <div class="strip" tabindex="0" role="region" aria-label="Site photographs">${shots.map(({src,url,title,kind},i)=>{
+      const device=kind==='phone'?'Phone':'Desktop';
+      return `<figure class="${kind}">
+        <img src="${esc(src)}" alt="${esc(title||url)} on ${device.toLowerCase()}" loading="lazy">
+        <figcaption><small>PH-${num(i+1)} / ${device}</small>
+          <a href="${esc(url)}" target="_blank" rel="noopener">${esc(title||url)} ↗</a>
+        </figcaption></figure>`;
+    }).join('')}</div>`;
+}
+
+function continuation(p) {
+  const next=Press.queue('blueprint')[0];
+  const [pid,medium]=next?.split(':')||[];
+  const unread=next ?
+    `<a href="${Press.href(medium,pid)}#${encodeURIComponent(next)}">Next unread · ${esc(Press.product(pid).name)} / ${Press.MEDIA.find(m=>m.id===medium).name} →</a>` :
+    '<span>All caught up</span>';
+  return `<h2>Continue reading</h2>${unread}
+    <a href="${Press.href('magazine',p?.id)}">${esc(p?.name||Press.DATA.workspace.name)} / The Magazine →</a>`;
+}
+
 function start() {
   const app=document.querySelector('#app'), products=Press.DATA.products, p=Press.current();
   const key = product=>Press.itemId(product.id,'blueprint','anatomy');
   const sheet = product=>'A–'+num(products.indexOf(product)+1);
   const revised = product=>esc(product.lastCommit?.slice(0,10)||'Undated');
   const readButton = product=>`<button data-read="${esc(key(product))}"></button>`;
-  const heading=(kicker,title,control)=>`<header><div><small>${kicker}</small><h1>${esc(title)}</h1></div>${control}</header>`;
+  const heading=(kicker,title,control)=>`<header><div><small>${kicker}</small><h1${p?' data-vt="product-name"':''}>${esc(title)}</h1></div>${control}</header>`;
   if (!p) {
     app.innerHTML=heading('The Blueprint / '+num(products.length)+' sheets','Plan room','<button id="all">Mark all read</button>')+
       '<div class="drawer">'+products.map((product,i)=>{
         const plan=parse(product.records);
-        return `<article style="--tab:${/^#[0-9a-f]{6}$/i.test(product.color)?product.color:'#123'}">
-          <a href="${Press.href('blueprint',product.id)}"><div class="blue mini" aria-hidden="true">${drawing(plan,plan.edges[0]?.view,i,true)}</div>
+        const shot=Press.shots(product,'desktop')[0] || Press.shots(product,'phone')[0];
+        const src=shot?.src || (product.images?.length && Press.image(product.images[0]));
+        return `<article id="${esc(key(product))}" style="--tab:${/^#[0-9a-f]{6}$/i.test(product.color)?product.color:'#123'}">
+          <a href="${Press.href('blueprint',product.id)}"><div class="blue mini" aria-hidden="true">${src?`<img alt="" loading="lazy" src="${esc(src)}">`:''}${plan.edges.length?drawing(plan,plan.edges[0].view,i,true):sheet(product)}</div>
           <strong>${esc(product.name)}</strong></a>
           <footer><span>${sheet(product)} / ${revised(product)}</span>${readButton(product)}</footer></article>`;
       }).join('')+'</div>'+(products.length?'':'No project records available.');
@@ -160,19 +189,27 @@ function start() {
     const views=[...new Set(plan.edges.map(e=>e.view))];
     const links=(list,limit)=>esc(list.slice(0,limit).join('  /  ')||'Not recorded')+
       (list.length>limit?` <a href="#specs">+${list.length-limit} more</a>`:'');
-    app.innerHTML=heading(`<a href="../blueprint/">← Plan room</a> / ${sheet(p)} / The Blueprint`,p.name,readButton(p))+
-      `<section class="blue plate"><div class="frame">
+    app.innerHTML=heading(`<a href="${Press.href('blueprint')}">← Plan room</a> / ${sheet(p)} / The Blueprint`,p.name,readButton(p))+
+      `<nav class="index" aria-label="Sheet index">
+        <a href="#${esc(key(p))}">Drawing <span></span></a>
+        <a href="#photos">Site photographs</a>
+        <a href="#parts">Bill of materials</a>
+        <a href="#specs">Specifications</a>
+      </nav>
+      <section class="blue plate" id="${esc(key(p))}"><div class="frame">
+        <div class="layout"><div class="draft">
         <div class="toolbar">${views.map(v=>`<button data-view="${v}">${v==='access'?'Accounts':'Fig. '+num(v)}</button>`).join('')}
           <button id="scale" aria-pressed="false">Enlarge +</button></div>
         <div class="pan" tabindex="0" aria-label="Scrollable drawing"></div>
         <div class="trace" aria-live="polite"></div>
+        </div><aside id="photos">${photos(p)}</aside></div>
         <div class="register">
           <div><small>Tools & services</small>${links(tools,8)}</div>
           <div><small>Accounts</small>${links(accounts,6)}</div>
           <div><small>Parts / ${num(parts.length)}</small>${parts.map((part,i)=>`<a class="part" href="#part-${i}" title="${esc(part.title)}">${num(i+1)}</a>`).join('')||'None listed'}</div>
         </div>
         <div class="block"><div class="legend"><small>Legend</small>⟶ Flow　┄► Dotted link　◎ Part</div>
-        <div class="approval"></div><div><small>Drawn by Horsemen</small><b>${esc(p.name)}</b></div>
+        <div class="approval"><strong hidden>APPROVED<small></small></strong></div><div><small>Drawn by Horsemen</small><b>${esc(p.name)}</b></div>
         <div><small>Last commit</small>${revised(p)}</div><div><small>Sheet</small><b>${sheet(p)}</b></div></div>
       </div></section>
       <h2 id="parts">Bill of materials</h2>
@@ -193,25 +230,46 @@ function start() {
     });
     const pan=app.querySelector('.pan'), trace=app.querySelector('.trace');
     const scale=app.querySelector('#scale');
-    scale.onclick=()=>{
+    const calm=matchMedia('(prefers-reduced-motion: reduce)');
+    let roll;
+    scale.onclick=async()=>{
+      roll?.cancel();
+      const closed='inset(0 100% 0 0)', open='inset(0)';
+      if (!calm.matches && pan.animate && pan.classList.contains('zoom')) {
+        roll=pan.animate({clipPath:[open,closed]},{duration:190,easing:getComputedStyle(app).getPropertyValue('--press-ease-in')});
+        try { await roll.finished; } catch { return; }
+      }
       const zoom=pan.classList.toggle('zoom');
+      if (zoom && !calm.matches && pan.animate)
+        roll=pan.animate({clipPath:[closed,open]},{duration:350,easing:getComputedStyle(app).getPropertyValue('--press-ease')});
       const active=pan.querySelector('[aria-pressed=true]');
       if (zoom && active) pan.scrollLeft=active.getBoundingClientRect().left-pan.getBoundingClientRect().left-45;
       scale.setAttribute('aria-pressed',zoom);
+      if (!zoom) pan.scrollTo(0,0);
       scale.textContent=zoom?'Fit sheet −':'Enlarge +';
     };
     function show(view) {
       app.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.view===String(view)));
       pan.innerHTML=drawing(plan,view,'main');
-      pan.scrollLeft=0;
+      pan.scrollTo(0,0);
       scale.hidden=!views.length;
       trace.textContent=views.length?'Select a component to trace its connections.':'';
       const nodes=pan.querySelectorAll('[data-node]');
       for (const node of nodes) {
         node.onclick=()=>{
           const id=node.getAttribute('aria-pressed')==='true'?null:node.dataset.node;
-          nodes.forEach(n=>n.setAttribute('aria-pressed',n.dataset.node===id));
-          pan.querySelectorAll('[data-path]').forEach(w=>w.classList.toggle('dim',!!id&&!w.dataset.path.split(' ').includes(id)));
+          const connected=new Set([id]);
+          for (const wire of pan.querySelectorAll('[data-path]')) {
+            const ends=wire.dataset.path.split(' ');
+            const active=ends.includes(id);
+            if (active) ends.forEach(end=>connected.add(end));
+            wire.classList.toggle('traced',active);
+            wire.classList.toggle('dim',!!id&&!active);
+          }
+          for (const n of nodes) {
+            n.setAttribute('aria-pressed',n.dataset.node===id);
+            n.classList.toggle('dim',!!id&&!connected.has(n.dataset.node));
+          }
           trace.innerHTML=id?`<b>${esc(plan.nodes.get(id).detail)}</b>`+plan.edges.filter(e=>e.from===id||e.to===id).map(e=>
             `<div>${esc(plan.nodes.get(e.from).label)} ${e.both?'↔':'→'} ${esc(plan.nodes.get(e.to).label)}　${esc(e.label)}</div>`).join(''):'Select a component to trace its connections.';
         };
@@ -220,22 +278,141 @@ function start() {
     }
     app.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>show(btn.dataset.view==='access'?'access':+btn.dataset.view));
     show(views[0]);
+    const plate=app.querySelector('.plate');
+    onceInView(plate,()=>plotSheet(plate,calm));
+    const strip=app.querySelector('.strip');
+    onceInView(strip,()=>{
+      if (calm.matches || !strip.animate) return;
+      [...strip.children].forEach((print,i)=>print.animate(
+        {transform:['translateY(105%) rotate(-3deg)','none']},
+        {duration:420,delay:Math.min(i,4)*60,easing:getComputedStyle(app).getPropertyValue('--press-ease'),fill:'backwards'}
+      ));
+    });
   }
+  const footer=document.createElement('footer');
+  footer.className='continue';
+  app.append(footer);
   function refresh() {
+    footer.innerHTML=continuation(p);
     for (const btn of app.querySelectorAll('[data-read]')) {
       const id=btn.dataset.read, read=Press.isRead(id);
+      if (btn.hasAttribute('aria-pressed') && btn.getAttribute('aria-pressed')!==String(read)) {
+        btn.classList.toggle('land',read);
+        btn.classList.toggle('lift',!read);
+      }
       btn.setAttribute('aria-pressed',read);
-      btn.textContent=read?'✓ Mark unread':'Mark read';
+      btn.textContent=read?'✓ Read':'Mark read';
       btn.onclick=()=>Press.toggleRead(id);
       btn.closest('article')?.classList.toggle('done',read);
     }
     if (!p) app.querySelector('#all').disabled=products.every(x=>Press.isRead(key(x)));
     else {
+      app.querySelector('.index span').textContent=Press.isRead(key(p))?'✓ Read':'Unread';
       let time;
       try { time=JSON.parse(localStorage.getItem('horsemen.read.v1'))?.[key(p)]; } catch {}
-      app.querySelector('.approval').innerHTML=Press.isRead(key(p))?`<strong>APPROVED<small>${date(new Date(time||Date.now()))}</small></strong>`:'';
+      const stamp=app.querySelector('.approval strong');
+      const read=Press.isRead(key(p));
+      if (!stamp.hidden) stamp.classList.toggle('land',read);
+      stamp.hidden=false;
+      stamp.setAttribute('aria-hidden',!read);
+      if (read) stamp.querySelector('small').textContent=date(new Date(time||Date.now()));
     }
   }
   document.addEventListener('press:read',refresh);
   refresh();
+}
+
+// Reserve 100 ms for the grid and 160 ms for the title block.
+function plotTiming(lengths) {
+  const total=lengths.reduce((sum,n)=>sum+n,0);
+  const duration=Math.min(1340,Math.max(500,total/10));
+  let distance=0;
+  return lengths.map(length=>{
+    const start=distance/total*duration;
+    distance+=length;
+    return {start,end:distance/total*duration};
+  });
+}
+
+function onceInView(element,run) {
+  if (!element || !window.IntersectionObserver) return;
+  const bounds=element.getBoundingClientRect();
+  if (bounds.top<innerHeight && bounds.bottom>0) return run();
+  const observer=new IntersectionObserver(entries=>{
+    if (entries.some(entry=>entry.isIntersecting)) {
+      observer.disconnect();
+      run();
+    }
+  });
+  observer.observe(element);
+}
+
+function plotSheet(plate,calm) {
+  const plot=plate.querySelector('.plot');
+  if (!plot || !plot.animate) return;
+  if (calm.matches) {
+    plot.animate({opacity:[.5,1]},150);
+    return;
+  }
+  const outlines=[...plot.querySelectorAll('.node rect')];
+  const strokes=outlines.concat([...plot.querySelectorAll('[data-path]')]);
+  const lengths=strokes.map(path=>path.getTotalLength());
+  const steps=plotTiming(lengths);
+  const pen=document.createElementNS(plot.namespaceURI,'circle');
+  pen.setAttribute('class','pen');
+  pen.setAttribute('r',plot.clientWidth<500?8:4);
+  plot.append(pen);
+  const abort=new AbortController();
+  let index=0, frame;
+  function reveal(path) {
+    path.classList.remove('pending','drawing');
+    path.style.removeProperty('stroke-dashoffset');
+    path.style.removeProperty('stroke-dasharray');
+  }
+  function finish() {
+    cancelAnimationFrame(frame);
+    abort.abort();
+    pen.remove();
+    plate.classList.remove('plotting');
+    strokes.forEach(reveal);
+    for (const node of plot.querySelectorAll('.inked')) node.classList.remove('inked');
+  }
+  for (const type of ['pointerdown','focusin','click']) plate.addEventListener(type,finish,{signal:abort.signal});
+  calm.addEventListener('change',finish,{signal:abort.signal});
+  plate.classList.add('plotting');
+  for (const path of strokes) path.classList.add('pending');
+  let start;
+  function tick(now) {
+    try { advance(now); }
+    catch (error) { finish(); throw error; }
+  }
+  function advance(now) {
+    start??=now+100;
+    const elapsed=now-start;
+    while (index<steps.length && elapsed>=steps[index].end) {
+      const path=strokes[index++];
+      reveal(path);
+      if (path.matches('rect')) path.parentNode.classList.add('inked');
+    }
+    if (index===steps.length) {
+      finish();
+      plate.querySelector('.block').animate({clipPath:['inset(0 100% 0 0)','inset(0)']},160);
+      return;
+    }
+    if (elapsed>=0) {
+      const {start,end}=steps[index], path=strokes[index], length=lengths[index];
+      const distance=length*(elapsed-start)/(end-start);
+      const point=path.getPointAtLength(distance);
+      // Component boxes use local coordinates. Wires use the sheet origin.
+      const offset=path.parentNode.transform.baseVal[0]?.matrix;
+      pen.setAttribute('cx',point.x+(offset?.e||0));
+      pen.setAttribute('cy',point.y+(offset?.f||0));
+      pen.style.opacity=1;
+      path.classList.add('drawing');
+      path.style.strokeDasharray=length;
+      path.style.strokeDashoffset=length-distance;
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
 }
