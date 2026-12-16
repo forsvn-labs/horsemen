@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Keyring · Horsemen</title>
+<link rel="stylesheet" href="../shared/chrome.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="app">
+<header>
+<svg class="master" viewBox="0 0 180 180" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x2=".35" y2="1"><stop stop-color="#fff4ad"/><stop offset=".24" stop-color="#ae6a24"/><stop offset=".5" stop-color="#f8d88a"/><stop offset=".8" stop-color="#a86522"/><stop offset="1" stop-color="#ffdf85"/></linearGradient>
+<path id="key" fill-rule="evenodd" d="M66 81a32 32 0 1 0 0 18h10v-3h59v20h9v-10h6v10h13V95h5V85H76v-4zM55 90a19 19 0 1 0-38 0 19 19 0 1 0 38 0"/>
+</defs>
+<g transform="rotate(43 90 90)" stroke="#704012">
+<use href="#key" fill="#75430e" y="3"/>
+<use href="#key" fill="url(#gold)"/>
+<circle cx="36" cy="90" r="26" stroke="#f5dc96" fill="none"/>
+<circle cx="36" cy="90" r="24" fill="none"/>
+<path d="M76 88h89" stroke="#fff1be" stroke-width="2"/>
+<path d="M76 93h89"/>
+<rect x="71" y="79" width="7" height="22" rx="2" fill="url(#gold)"/>
+<rect x="81" y="81" width="4" height="18" rx="2" fill="url(#gold)"/>
+</g>
+<path d="M53 44a20 20 0 1 1 4-24" stroke="#52422c" stroke-width="5" fill="none"/>
+<path d="M53 43a19 19 0 1 1 4-24" stroke="#e3c893" stroke-width="2" fill="none"/>
+</svg>
+<div class="identity"><div class="stamp"></div><h1></h1><p></p></div>
+<div class="edition">
+<output aria-live="polite"></output>
+<a id="morning">The Morning Edition <span>↗</span></a>
+<button id="all" type="button">Mark all read</button>
+</div>
+</header>
+<section aria-labelledby="title">
+<div class="tools"><h2 id="title">Closets <sup></sup></h2>
+<button id="needs" aria-pressed="false">Needs me</button>
+<select aria-label="Sort closets"><option value="count">Most unread</option><option value="name">Alphabetical</option><option value="date">Freshest</option></select>
+</div>
+<div id="wall"></div>
+</section>
+</main>
+<script src="../shared/markdown.js"></script>
+<script src="../data/workspace.js"></script>
+<script src="../shared/press.js"></script>
+<script src="app.js"></script>
+</body></html>

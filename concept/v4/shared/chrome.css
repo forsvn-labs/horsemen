@@ -1,0 +1,15 @@
+/* The keyring bar: the only shared chrome. Every medium below it keeps its own genre style. */
+@font-face { font-family: Outfit; src: url(../../../web/assets/fonts/outfit.woff2) format('woff2'); font-weight: 100 900; }
+.press-bar { position: sticky; top: 0; z-index: 100; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 20px;
+  background: #151511; color: #F7F5EB; font: 550 14px/1 Outfit, system-ui, sans-serif; letter-spacing: 0; }
+.press-bar a { color: inherit; text-decoration: none; }
+.press-key { display: inline-flex; align-items: center; gap: 8px; color: #FFCB19 !important; }
+.press-sep { opacity: .4; }
+.press-closet { display: inline-flex; align-items: center; gap: 8px; }
+.press-closet i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.press-tabs { margin-left: auto; display: flex; gap: 4px; overflow-x: auto; }
+.press-tabs a { padding: 8px 10px; border-bottom: 3px solid transparent; white-space: nowrap; opacity: .8; }
+.press-tabs a:hover { opacity: 1; }
+.press-tabs a[aria-current] { border-color: #F4442B; opacity: 1; }
+.press-count { display: inline-block; min-width: 18px; padding: 2px 5px; border-radius: 9px; background: #F4442B; color: #fff; font-size: 11px; text-align: center; }
+@media (max-width: 640px) { .press-bar { padding: 0 12px; } .press-closet { display: none; } .press-sep { display: none; } }

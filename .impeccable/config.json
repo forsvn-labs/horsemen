@@ -59,6 +59,168 @@
         "value": "mallow",
         "createdAt": "2026-12-04T18:53:33.827Z",
         "reason": "Sanctioned theme font: DESIGN.md Typography says other themes change typefaces; web/assets/fonts/NOTICE.txt maps each to its theme"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/diary/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.152Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/gazette/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.166Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/gazette/style.css"
+        ],
+        "createdAt": "2026-12-16T08:35:07.177Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.189Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/home/style.css"
+        ],
+        "createdAt": "2026-12-16T08:35:07.202Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v4/promo/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.213Z",
+        "reason": "agent: concept/v4 BRIEF.md assigns genre fonts per medium; DESIGN.md governs the production viewer only"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/blueprint/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.225Z",
+        "reason": "agent: paper media (newsprint, parchment, drafting paper) are the subject of the concept, not a default surface"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/gazette/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.236Z",
+        "reason": "agent: paper media (newsprint, parchment, drafting paper) are the subject of the concept, not a default surface"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.247Z",
+        "reason": "agent: paper media (newsprint, parchment, drafting paper) are the subject of the concept, not a default surface"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/magazine/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.260Z",
+        "reason": "agent: paper media (newsprint, parchment, drafting paper) are the subject of the concept, not a default surface"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "concept/v4/manifesto/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.271Z",
+        "reason": "agent: paper media (newsprint, parchment, drafting paper) are the subject of the concept, not a default surface"
+      },
+      {
+        "rule": "organic-clip-path",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.282Z",
+        "reason": "agent: skeuomorphic objects (keyhole shape, shelf lighting, wax seal) drawn on purpose"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.294Z",
+        "reason": "agent: skeuomorphic objects (keyhole shape, shelf lighting, wax seal) drawn on purpose"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "concept/v4/home/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.305Z",
+        "reason": "agent: skeuomorphic objects (keyhole shape, shelf lighting, wax seal) drawn on purpose"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "concept/v4/home/style.css"
+        ],
+        "createdAt": "2026-12-16T08:35:07.316Z",
+        "reason": "agent: shelf-edge and diary-binding illustrations, not card accents"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "concept/v4/home/style.css"
+        ],
+        "createdAt": "2026-12-16T08:35:07.328Z",
+        "reason": "agent: shelf-edge and diary-binding illustrations, not card accents"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "concept/v4/magazine/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.339Z",
+        "reason": "agent: warm elevation shadow under a magazine cover"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "concept/v4/promo/index.html"
+        ],
+        "createdAt": "2026-12-16T08:35:07.350Z",
+        "reason": "agent: sections have 54-145px block padding (style.css:13,15,87); regex scan cannot see it"
       }
     ]
   }
