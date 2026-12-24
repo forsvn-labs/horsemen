@@ -65,8 +65,9 @@
     tmp.innerHTML = (inline ? M.inline : M.render)(text || '',r?.url);
     for (const a of tmp.content.querySelectorAll('a')) {
       const dest = new URL(a.href);
-      const key = Object.keys(titles).find(k => dest.origin === 'https://github.com' &&
-        dest.pathname === `/${p.repo}/blob/${p.revision}/${C.files[k]}`);
+      const root = `/${p.repo}/blob/${p.revision}/`;
+      const at = dest.origin === 'https://github.com' && dest.pathname.startsWith(root) && C.recordAt(dest.pathname.slice(root.length));
+      const key = titles[at] ? at : null;
       if (key) {
         a.href = url(p,key) + dest.hash;
         a.removeAttribute('target');

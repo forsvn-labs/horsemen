@@ -52,11 +52,14 @@ const child = host({
     return {same, applied: result.products[0].applied, codes: result.findings.map(f => f.code)};
   },
   observe({dir, root, master, input}) {
-    const file = (name: string) => existsSync(`${root}/${name}.md`) ? read(`${root}/${name}.md`) : '';
+    // Migration moves each document into the folder. Only the old USAGE.md pointer stays in the root.
+    const file = (name: string) => [`${root}/.horsemen/${name}.md`, `${root}/${name}.md`].filter(existsSync).map(read)[0] ?? '';
     return {
       unchanged: master === (existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null),
       preserved: !input || (file('VISION') === input.vision && read(input.path) === input.guide),
-      pointer: file('USAGE').includes('FEATURES.md#export') && file('FEATURES').includes('### Export\n'),
+      moved: ['VISION', 'ANATOMY', 'PROGRESS', 'FEATURES', 'BINARY', 'DESIGN'].every(name =>
+        existsSync(`${root}/.horsemen/${name}.md`) && !existsSync(`${root}/${name}.md`)),
+      pointer: file('USAGE').includes('.horsemen/FEATURES.md#export') && file('FEATURES').includes('### Export\n'),
       asset: file('BINARY').includes('https://drive.google.com/file/d/pear/view'),
       history: input?.history.every(({date, text, proof}) => {
         const section = file('PROGRESS').split(`## ${date}\n`)[1]?.split('\n## ')[0];
@@ -91,6 +94,7 @@ export default test<Action, {done: string[]}, {child: typeof child}>({
   check({state, snapshots: {child: s}}) {
     assert(s.unchanged && s.preserved, 'master-vision-and-guide-unchanged');
     if (!state.done.includes('apply')) return;
+    assert(s.moved, 'one-folder-holds-every-document');
     assert(s.pointer, 'incoming-guide-resolves');
     assert(s.history, 'dated-history-and-proof-survive');
     assert(s.asset, 'original-asset-survives');

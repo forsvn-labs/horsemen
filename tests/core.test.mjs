@@ -26,7 +26,10 @@ propTest('Git and plain masters refresh identically except for child ignores', {
       const children = names.map((n, i) => i % 2 ? `group one/${n}` : n);
       const owner = `# ${note}\r\n*.tmp${ending}`;
       const [{ignore, ...plain}, {ignore: managed, ...git}, changes, exposed] = await probe({children, owner});
-      assert.deepEqual(git, plain);
+      // Only a Git master needs rules for the local files beside its shared documents.
+      const {'.horsemen/.gitignore': local, ...files} = git.files;
+      assert.match(local, /^\/workspace\.json\n\/rollup\.md\n/m);
+      assert.deepEqual({...git, files}, plain);
       assert.deepEqual(changes, []);
       assert.deepEqual(git.findings, []);
       assert.equal(exposed, '');

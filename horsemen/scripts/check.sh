@@ -16,7 +16,7 @@ check() {
     status=1
     return
   fi
-  awk -v required="$2" '
+  awk -v required="$2" -v name="${1##*/}" '
     function problem(message) {
       print "format   " FILENAME ": " message
       bad = 1
@@ -42,9 +42,9 @@ check() {
     /^## / {
       heading = substr($0, 4)
       seen[heading] = 1
-      if (FILENAME == "PROGRESS.md") {
+      if (name == "PROGRESS.md") {
         if (heading ~ /^(Shipping|Next|Backlog|Shipped)$/) {
-          if (!legacy++) print "legacy   PROGRESS.md: run horsemen migrate"
+          if (!legacy++) print "legacy   " FILENAME ": run horsemen migrate"
           bad = 1
         } else if (!valid(heading)) problem("line " NR ": expected ## YYYY-MM-DD")
         else {
@@ -53,22 +53,40 @@ check() {
           previous = heading
         }
       }
-      if (FILENAME == "DECISIONS.md" && valid($2) && $3 == "—" && NF >= 4) choice = 1
+      if (name == "DECISIONS.md" && valid($2) && $3 == "—" && NF >= 4) choice = 1
     }
     END {
       if (!title) problem("missing # title")
       n = split(required, headings, /[|]/)
       for (i = 1; i <= n; i++)
         if (headings[i] != "" && !(headings[i] in seen)) problem("missing ## " headings[i])
-      if (FILENAME == "PROGRESS.md" && !previous) problem("missing ## YYYY-MM-DD")
-      if (FILENAME == "DECISIONS.md" && !choice) problem("missing ## YYYY-MM-DD — choice")
+      if (name == "PROGRESS.md" && !previous) problem("missing ## YYYY-MM-DD")
+      if (name == "DECISIONS.md" && !choice) problem("missing ## YYYY-MM-DD — choice")
       if (bad) exit 1
     }' "$1" || status=1
 }
 
-check VISION.md "Who we serve|The future we want|Our mission|What we choose"
-check ANATOMY.md "Stack|Map|How it connects|Run|Accounts|Sources"
-check BINARY.md "Assets"
+# Documents live in .horsemen/. A project that has not moved yet keeps them in the root.
+docs="VISION PROGRESS FEATURES ANATOMY BINARY DESIGN DECISIONS"
+moved= rooted=
+for name in $docs; do
+  if [ -f ".horsemen/$name.md" ]; then moved=1; fi
+  if [ -f "$name.md" ]; then rooted="$rooted $name.md"; fi
+done
+in=.horsemen/
+if [ -z "$moved" ] && [ -n "$rooted" ]; then
+  in=
+  echo "move     Documents belong in .horsemen/: run horsemen migrate"
+elif [ -n "$rooted" ]; then
+  for file in $rooted; do
+    echo "move     $file: a copy outside .horsemen/; run horsemen migrate"
+    status=1
+  done
+fi
+
+check "${in}VISION.md" "Who we serve|The future we want|Our mission|What we choose"
+check "${in}ANATOMY.md" "Stack|Map|How it connects|Run|Accounts|Sources"
+check "${in}BINARY.md" "Assets"
 
 # Any surviving workspace marker lets us diagnose missing peers.
 if [ -f .horsemen/workspace.json ] || [ -f .horsemen/rollup.md ] ||
@@ -90,12 +108,12 @@ if [ -f .horsemen/workspace.json ] || [ -f .horsemen/rollup.md ] ||
     status=1
   fi
 else
-  check DESIGN.md "Overview|Colors|Typography|Layout|Components|Do's and Don'ts|Versions|Surface map"
-  check PROGRESS.md ""
-  check FEATURES.md "Start|Features"
+  check "${in}DESIGN.md" "Overview|Colors|Typography|Layout|Components|Do's and Don'ts|Versions|Surface map"
+  check "${in}PROGRESS.md" ""
+  check "${in}FEATURES.md" "Start|Features"
   check README.md "Quick start|Explore|Contributing|License"
   check CHANGELOG.md "Unreleased"
-  if [ -f DECISIONS.md ]; then check DECISIONS.md ""; fi
+  if [ -f "${in}DECISIONS.md" ]; then check "${in}DECISIONS.md" ""; fi
 fi
 
 for file in USAGE.md TASTE.md BRAIN.md STRUCTURE.md TECHSTACK.md STATUS.md; do

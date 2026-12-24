@@ -263,7 +263,7 @@
       const key = catalog.membership({repo:name,product});
       if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
       const files = {};
-      for (const [k,path] of Object.entries(catalog.files)) if (blobs.has(path)) files[k] = blobs.get(path);
+      for (const [k,path] of Object.entries(catalog.paths(path => blobs.has(path)))) if (blobs.has(path)) files[k] = blobs.get(path);
       return { revision, projects:[{ id:await sha24(`${repo.id}:`), repo:name, root:'', name:product.name,
         private:!!repo.private, branch, revision, files, product, records:Object.keys(files) }] };
     }
