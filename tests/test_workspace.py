@@ -469,6 +469,7 @@ class WorkspaceTest(unittest.TestCase):
                 "plum": "\n#### Later\n\n**Blocked by weather.** Rain.\n"}
         for name, text in tail.items():
             self.records(self.repo(name), DIARY + text)
+        self.records(self.repo("fig"), DIARY.replace("**Shipped:** Export", "**Shipped:****Figs:** Export"))
         inside = DIARY.replace("Export fruit | prices.", "Two exports:\n\n- **Apples:** by weight\n- Pears: by box\n\n**Both** are live.")
         self.records(self.repo("berry"), inside.replace("**Next:** Ask", "**Try it:** Open the export.\n\n**Next:** Ask"))
         self.init()
@@ -476,7 +477,8 @@ class WorkspaceTest(unittest.TestCase):
         for name in tail:
             self.assertIn("| [Release](https://example.invalid/release) · [Try it](../%s/FEATURES.md#export) |" % name, rows[name])
         self.assertIn("| Two exports: - **Apples:** by weight - Pears: by box **Both** are live. | Ask the stores for feedback. |", rows["berry"])
-        self.assertIn("v3: 4", self.rollup.read_text())
+        self.assertIn("| **Figs:** Export fruit \\| prices. |", rows["fig"])
+        self.assertIn("v3: 5", self.rollup.read_text())
 
     def test_refresh_keeps_missing_and_changed_origins_without_claims(self):
         tree = self.repo("apple", "git@github.com:fruit/apple.git")
