@@ -2,15 +2,15 @@
 
 ## 2026-12-24
 
-**Shipped:** Nothing is released yet; this is on a branch for review. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server.
+**Shipped:** The hosted viewer is live with the new folder, and 28 projects moved to it. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server.
 
 **For people:** The owner asked for one place per project to catch up, with no GitHub connection and a design worth opening.
 
-**Next:** The owner reviews the pull request and the open question about README, CHANGELOG and the DESIGN.md link. Deploy the hosted viewer before you merge the moves in the other projects, because the live version reads the root only.
+**Next:** The owner decides whether README and CHANGELOG stay in the project root, and whether to install the `horsemen` command and the v3 skill on each computer.
 
 **Blocked:** None
 
-**Proof:** [Try it](FEATURES.md#open-the-library) · [Every page in every theme](../scripts/test_library_e2e.py) · [Folder tests](../tests/test_folder.py) · [Reader and MCP tests](../tests/test_library.py)
+**Proof:** [PR #92](https://github.com/forsvn-labs/horsemen/pull/92) merged as [f0a3361](https://github.com/forsvn-labs/horsemen/commit/f0a3361). Worker `9663351e-a40d-431d-9be6-5c5502507b7f` passed the [health check](https://horsemen.forsvn.com/healthz). [Try it](FEATURES.md#open-the-library) · [Every page in every theme](../scripts/test_library_e2e.py) · [Folder tests](../tests/test_folder.py) · [Reader and MCP tests](../tests/test_library.py)
 
 ## 2026-12-16
 
