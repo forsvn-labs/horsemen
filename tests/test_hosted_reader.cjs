@@ -171,6 +171,12 @@ test('discovery makes no repository calls when nothing was pushed', async () => 
   assert.equal(second.phase, 'ready');
 });
 
+test('projects keep the order of the repository list, whichever answers first', async () => {
+  const github = fakeGitHub(), api = github.api;
+  github.api = async route => { if (route.includes('example/alpha')) await new Promise(r => setTimeout(r, 20)); return api(route); };
+  assert.deepEqual((await discover(github, new Map())).projects.map(p => p.repo), ['example/alpha', 'example/beta']);
+});
+
 test('a new push or default branch scans that repository again', async () => {
   const github = fakeGitHub(), cache = new Map();
   await discover(github, cache);
