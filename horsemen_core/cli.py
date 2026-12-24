@@ -286,13 +286,13 @@ def _convert(target, apply, shared=False):
     report = dict(repo=target.name, source_commit=None, targets=[], rewrites=[], gaps=[], findings=[], applied=False)
     before = {name for name in migrate_v3.NAMES if (target / name).is_file()}
     if not shared:
-        if "USAGE.md" in before and git_top(target) == target:
+        report = migrate_v3.migrate(target, apply=False)
+        if report["targets"] and not report["findings"]:
             # Two steps follow. Find what stops the second one before the first one writes.
             homes = [f"{layout.FOLDER}/{name}" for name in layout.DOCUMENTS]
             report["findings"] = folder.in_git(target, layout.DOCUMENTS, homes)
-            if report["findings"]:
-                return report
-        report = migrate_v3.migrate(target, apply=apply)
+        if report["targets"] and not report["findings"] and apply:
+            report = migrate_v3.migrate(target, apply=True)
         if report["findings"]:
             return report
         if report["targets"] and not apply:
