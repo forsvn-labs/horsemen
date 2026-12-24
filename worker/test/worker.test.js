@@ -450,6 +450,32 @@ test('a signed-in visitor never sends a user token through the public proxy', as
   assert.ok(calls.length && calls.every(r => r.headers.get('authorization') === publicToken), 'the public-read token when set');
 });
 
+test('a public token that GitHub rejects does not make public repositories look private', async () => {
+  publicGitHub(); const github = globalThis.fetch;
+  globalThis.fetch = async (...args) => {
+    const res = await github(...args);
+    return calls.at(-1).headers.get('authorization') === publicToken ? json({ message: 'Bad credentials' }, 401) : res;
+  };
+  const e = env({ GITHUB_PUBLIC_TOKEN: 'github_pat_public_fictional' }), h = { 'sec-fetch-site': 'same-origin' };
+  assert.match(await (await call('/example/open', {}, e)).text(), /<meta name="horsemen-mode" content="public">/);
+  assert.equal((await call('/pub/repos/example/open/contents/VISION.md?ref=' + 'b'.repeat(40), { headers: h }, e)).status, 200);
+  assert.equal((await call('/pub/repos/example/secret', { headers: h }, e)).status, 404);
+  assert.deepEqual([...new Set(calls.map(r => r.headers.get('authorization')))], [publicToken, anonymous], 'the token first, then no credentials');
+});
+
+test('the public proxy says that GitHub refused a read, not that the repository is private', async () => {
+  const h = { 'sec-fetch-site': 'same-origin' }, read = async () => { const res = await call('/pub/repos/example/open', { headers: h }); return [res.status, (await res.json()).error]; };
+  for (const [status, expected] of [[403, [403, /rate limit/]], [429, [403, /rate limit/]], [401, [502, /Retry/]], [500, [502, /Retry/]], [404, [404, /not public/]]]) {
+    mockFetch(async () => json({ message: 'x' }, status));
+    const [got, error] = await read();
+    assert.equal(got, expected[0], String(status)); assert.match(error, expected[1]);
+  }
+  mockFetch(async () => { throw new TypeError('down'); });
+  assert.equal((await read())[0], 502);
+  publicGitHub({ privateRepo: true });
+  assert.equal((await call('/pub/repos/example/secret', { headers: h })).status, 404);
+});
+
 test('public reads recheck access and keep no copies at the edge, with 304 support', async () => {
   publicGitHub(); const cache = memoryCache(); const e = env({ CACHE: cache }); const h = { 'sec-fetch-site': 'same-origin' };
   const blob = '/pub/repos/example/open/contents/VISION.md?ref=' + 'c'.repeat(40);
