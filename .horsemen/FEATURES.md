@@ -35,7 +35,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 1. Run `horsemen open` in the master, or anywhere inside it. Your browser opens <http://127.0.0.1:8788/library/>.
 2. Expand a project in the tree on the left. Select a document.
-3. Press `t` to choose a theme. **Everything** applies it to the workspace, and **This project** keeps it for one project. **Mix** gives each document the theme that suits it.
+3. Press `t` to choose a theme. **All projects** applies it to the workspace, and **Only Pear** keeps it for the project you are in. **Mix** gives each document the theme that suits it.
 
 **Result:** Every document of every project, set as a gazette, a manifesto, a magazine, a diary, a blueprint, a transit map, a cartridge game, teletext, a codex, a star atlas, a case file or a field guide. The facts, links and diagrams are the same in each one.
 
@@ -56,7 +56,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 **Example:** Register the same four reads as MCP tools in your agent's settings:
 
 ```json
-{"mcpServers": {"horsemen": {"command": "horsemen", "args": ["mcp", "/path/to/master"]}}}
+{"mcpServers": {"horsemen": {"command": "horsemen", "args": ["mcp", "--root", "/path/to/master"]}}}
 ```
 
 **Tip:** A project alone works too: run the commands inside it without a master.

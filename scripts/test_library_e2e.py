@@ -78,7 +78,14 @@ def walk(base, width, themes, output, limit, demo):
         return {'pages': 0, 'bad': ['the walk did not finish'], 'errors': []}
     failed = total = 0
     try:
-        browser('set', 'viewport', str(width), str(WIDTHS[width]))
+        for attempt in range(3):  # A busy computer can refuse the first start.
+            try:
+                browser('set', 'viewport', str(width), str(WIDTHS[width]))
+                break
+            except subprocess.SubprocessError:
+                if attempt == 2:
+                    raise
+                time.sleep(5)
         browser('open', f'{base}/library/?{demo}')  # An old first visit makes every newest day show its "New" badge.
         browser('eval', "localStorage.setItem('horsemen.library.v1', JSON.stringify({ since: '2000-01-01' }))")
         for theme in themes:
