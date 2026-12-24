@@ -25,6 +25,7 @@ WALK = r'''(async () => {
   const L = Library, bad = [], errors = []; let pages = 0;
   addEventListener('error', e => errors.push(String(e.message)), true); addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
   document.startViewTransition = undefined;
+  if (!!L.demo !== DEMO) return JSON.stringify({ pages: 0, bad: [], errors: ['the page shows ' + (L.demo ? 'the sample' : 'a workspace') + ', not what was asked for'] });
   const rgb = c => { const m = c.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return c.startsWith('color(') ? [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1] : [m[0], m[1], m[2], m[3] ?? 1]; };
   const light = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
   const over = (a, b) => a.slice(0, 3).map((v, i) => v * a[3] + b[i] * (1 - a[3])).concat(1);
@@ -52,6 +53,7 @@ WALK = r'''(async () => {
     for (const e of document.querySelectorAll('#stage :is(.prose p,.prose li,.lede,dd,.job,.held)')) e.append(Object.assign(document.createElement('code'), { textContent: 'code' }));
     contrast(route);
   }
+  const dress = document.documentElement.dataset.theme; if ((await fetch('themes/' + dress + '.js')).ok && !L.hooks[dress]) bad.push('/ the theme script did not run');
   const kinds = new Map(); for (const b of bad) { const [at, ...what] = b.split(' '), k = what.join(' '); kinds.set(k, [...(kinds.get(k) || []), at]); }
   return JSON.stringify({ pages, bad: [...kinds].slice(0, 30).map(([k, at]) => k + '  on ' + at.length + ', first ' + at[0]), errors });
 })()'''
@@ -67,7 +69,7 @@ def walk(base, width, themes, output, limit, demo):
 
     def read(theme):
         browser('open', f'{base}/library/?theme={theme}{demo}')
-        browser('eval', 'window.walk = null; void ' + WALK.replace('LIMIT', str(limit)) + '.then(r => window.walk = r, e => window.walk = JSON.stringify({ pages: 0, bad: [], errors: [String(e)] }))')
+        browser('eval', 'window.walk = null; void ' + WALK.replace('LIMIT', str(limit)).replace('DEMO', 'true' if demo else 'false') + '.then(r => window.walk = r, e => window.walk = JSON.stringify({ pages: 0, bad: [], errors: [String(e)] }))')
         # One long eval would hit the browser tool's own time limit on a busy computer.
         for _ in range(180):
             if (answer := json.loads(browser('eval', 'window.walk'))):

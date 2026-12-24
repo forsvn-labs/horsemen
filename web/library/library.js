@@ -6,9 +6,11 @@
   const KEY = 'horsemen.library.v1';
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const state = { theme: 'gazette', projects: {}, tree: true, since: new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10), ...saved, open: new Set(saved.open || []) };
+  const only = map => Object.assign(Object.create(null), map);  // A project can have the ID `constructor`.
+  state.projects = only(saved.projects);
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...state, open: [...state.open] })); } catch {} };
   const known = id => id === 'mix' || THEMES.some(t => t.id === id);
-  const asked = new URLSearchParams(location.search).get('theme'); if (known(asked)) state.theme = asked, state.projects = {};
+  const asked = new URLSearchParams(location.search).get('theme'); if (known(asked)) state.theme = asked, state.projects = only();
   if (!known(state.theme)) state.theme = 'gazette';
 
   /* ---------- where the reader is ---------- */
@@ -51,11 +53,12 @@
       '<section class="part" data-part="documents"><h2>Documents</h2>' + docLinks(p) + '</section>' + connections(p) + gallery(p),
     document: ({ p, d }) => cover({ p, d }) + '<div class="sheet">' + contents(p, d) + '<div class="body">' + L.body(p, d) + '</div></div>' + turn(p, d),
   };
+  const failed = '<header class="cover"><h1>No documents</h1><p class="lede">The Library could not read this workspace. Run <code>horsemen check</code> in its folder, then load this page again.</p></header>';
   const connections = p => p.diagrams.length ? '<section class="part" data-part="connections"><h2>How it connects</h2>' + p.diagrams.slice(0, 2).map(L.diagram).join('') + '</section>' : '';
   const gallery = p => p.shots.length ? '<section class="part" data-part="screens"><h2>Screens</h2><ul class="gallery">' + p.shots.slice(0, 6).map((s, i) => '<li>' + shot(p, i) + '<span>' + esc(L.clip(s.title, 60)) + '</span></li>').join('') + '</ul></section>' : '';
   const facts = (p, d) => '<dl class="facts-line">' + [['File', d.path], ['Length', Math.max(1, Math.round(d.words / 230)) + ' min read'], d.key === 'progress' && p.date && ['Newest', L.when(p.date, { month: 'short', day: 'numeric', year: 'numeric' })]].filter(Boolean).map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('') + '</dl>';
   const cover = c => hooks[c.theme || document.documentElement.dataset.theme]?.cover?.(c, L.kit) ?? plainCover(c);
-  const plainCover = ({ p, d }) => d ? '<header class="cover"><h1>' + d.label + '</h1><p class="lede">' + esc(d.lead || d.about) + '</p>' + facts(p, d) + '</header>'
+  const plainCover = ({ p, d }) => d ? '<header class="cover"><h1>' + d.label + '</h1><p class="lede">' + L.lede(p, d) + '</p>' + facts(p, d) + '</header>'
     : '<header class="cover"><h1>' + esc(p.name) + '</h1><p class="lede">' + esc(p.mission) + '</p></header>';
   const contents = (p, d) => { const list = d.outline.filter(s => s.level === 2 || (d.key === 'features' && s.level === 3)).slice(0, 40); return list.length > 2 ? '<nav class="contents" aria-label="In this document"><ol>' + list.map(s =>
     '<li data-level="' + s.level + '"><a href="' + href(p, d, s.slug) + '">' + (/^\d{4}-\d{2}-\d{2}$/.test(s.title) ? L.when(s.title, { month: 'short', day: 'numeric' }) : esc(s.title)) + '</a></li>').join('') + '</ol></nav>' : ''; };
@@ -102,13 +105,13 @@
       stop?.(); stop = null;
       document.documentElement.style.setProperty('--p', w.p?.color || '#888'); document.documentElement.style.setProperty('--on-p', L.onColor(w.p?.color || '#888888'));
       document.body.dataset.view = w.view; document.body.dataset.doc = w.d?.key || '';
-      stage.innerHTML = '<div class="page page-' + w.view + '"' + (w.d ? ' data-doc="' + w.d.key + '"' : '') + '>' + (w.lost ? '<p class="lost">That document is not in this workspace. Choose one from the tree.</p>' : '') + (make ? make(c, L.kit) : pages[w.view](c)) + '</div>';
+      stage.innerHTML = '<div class="page page-' + w.view + '"' + (w.d ? ' data-doc="' + w.d.key + '"' : '') + '>' + (w.lost ? '<p class="lost">That document is not in this workspace. Choose one from the tree.</p>' : '') + (window.HORSEMEN_FAILED ? failed : make ? make(c, L.kit) : pages[w.view](c)) + '</div>';
       L.settle(stage); drawBar(w); drawTree(w);
-      stop = own.mount?.(stage, c, L.kit) || null;
+      stop = !window.HORSEMEN_FAILED && own.mount?.(stage, c, L.kit) || null;
       document.title = [w.d?.label, w.p && !w.p.workspace && w.p.name, L.workspace.name].filter(Boolean).join(' · ');
       if (narrow()) setTree(false);
     };
-    await document.fonts?.ready;
+    await document.fonts?.ready; if (me !== turnNo) return;
     if (document.startViewTransition && !calm() && document.visibilityState === 'visible' && turnNo > 1) {
       document.documentElement.dataset.motion = kind;
       const t = document.startViewTransition(paint); t.ready.catch(() => {}); t.finished.catch(() => {}); await t.updateCallbackDone.catch(() => {});
@@ -191,7 +194,8 @@
     else if (e.key === '?') say('/ find · T themes · , . try themes · [ ] projects · ← → documents · N next new · \\ tree · H home');
   });
   addEventListener('hashchange', () => draw());
-  L.go = go; L.say = say;
+  document.querySelector('.skip').onclick = e => { e.preventDefault(); stage.focus(); stage.scrollIntoView(); };  // The hash is the route.
+  L.go = go; L.say = say; L.hooks = hooks;
   setTree(state.tree && !narrow());
   draw();
 })();

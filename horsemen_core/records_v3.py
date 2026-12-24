@@ -43,6 +43,8 @@ def init_product(path, dry_run=False):
         text = (TEMPLATES / name).read_text(encoding="utf-8")
         if name not in DOCUMENTS:
             text = re.sub(rf"\]\(({'|'.join(DOCUMENTS)})", r"](.horsemen/\1", text)
+        else:
+            text = text.replace("](docs/", "](../docs/")
         texts[place(root, name)] = text
     texts["AGENTS.md"] = GUIDANCE + "\n"
     missing = sorted(name for name in texts if not (root / name).exists() and not (root / name).is_symlink())
@@ -52,7 +54,7 @@ def init_product(path, dry_run=False):
             with (root / name).open("x", encoding="utf-8") as out:
                 out.write(texts[name])
     for name, target in LINKS.items():
-        if target in missing and not (root / name).exists() and not (root / name).is_symlink():
+        if (target in missing or (root / target).is_file()) and not (root / name).exists() and not (root / name).is_symlink():
             missing.append(name)
             if not dry_run:
                 (root / name).symlink_to(target)
@@ -338,7 +340,8 @@ def check_product(path, *, proposed=None, shared=False):
 
         text = content(path)
         if text is None:
-            if name == "DECISIONS.md" and not (root / path).is_symlink():
+            gone = (proposed or {}).get(path, "") is None or not (root / path).exists()
+            if name == "DECISIONS.md" and gone and not (root / path).is_symlink():
                 continue
             add(1, "RECORD_MISSING", f"Missing regular file {name}.", "Run horsemen init --product.")
             continue

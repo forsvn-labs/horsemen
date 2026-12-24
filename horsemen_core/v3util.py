@@ -27,7 +27,7 @@ def run_git(root, args, env=None, stdin=None, **options):
         return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, input=stdin, timeout=LIMIT,
                               env=dict(base, GIT_OPTIONAL_LOCKS="0", **(env or {})), **options)
     except subprocess.TimeoutExpired:
-        raise TimeoutError(f"Git did not answer in {LIMIT} seconds: git {args[0]} in {root}. Try again.") from None
+        raise TimeoutError(f"Git did not answer in {LIMIT} seconds in {root}. Try again.") from None
 
 
 def git(root, *args, ok_codes=(0,)):

@@ -106,6 +106,24 @@ def _openers(root):
     return {name: sorted(lines, key=int) for name, lines in sorted(found.items())}
 
 
+def in_git(root, files, homes, committed=True):
+    """Findings for documents that Git would lose: an ignored new home, or work that is not committed."""
+    found = []
+    ignored = git(root, "check-ignore", "--no-index", "--", *homes, ok_codes=(0, 1))
+    if ignored is None:
+        raise OSError("Cannot check ignore rules")
+    for name in ignored.splitlines():
+        found.append(finding(root, name, 1, "MIGRATE_IGNORED", "Git ignores this path.", "Remove the ignore rule for .horsemen/."))
+    status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignored", "--", *files)
+    if status is None:
+        raise OSError("Cannot determine the status of moved files")
+    for row in status.split("\0"):
+        if row and row[3:] not in homes and (committed or not row.startswith("??")):
+            found.append(finding(root, row[3:], 1, "MIGRATE_DIRTY", "Uncommitted change in a file that the move edits.",
+                                 "Commit or save the change and preview again."))
+    return found
+
+
 def move(path, apply=False, dirty_ok=False, shared=False):
     """Preview or apply the move. Any finding blocks it; gaps need a person."""
     root = Path(path).resolve()
@@ -144,6 +162,9 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     guides = [n for n in ("AGENTS.md",) if not (root / n).exists() and not (root / n).is_symlink()] if not shared else []
     pages = sorted({*filter(None, listed.split("\0")), *names, *(p.name for p in root.glob("*.md"))})
     original = {name: text for name in pages if (text := _read(root, name)) is not None}
+    for name in pages:
+        if not (root / name).is_symlink() and (root / name).is_file() and (root / name).stat().st_size > MAX_FILE:
+            report["gaps"].append(f"{name}: too large to read. Check its links to moved records.")
     pointers = {old: moved.get(new, f"{FOLDER}/{new}") for old, new in POINTERS.items()
                 if original.get(old, "").startswith(POINTER)}
 
@@ -157,7 +178,10 @@ def move(path, apply=False, dirty_ok=False, shared=False):
 
     repo = re.search(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$",
                      (git(root, "remote", "get-url", "origin", ok_codes=(0, 2)) or "").strip()) if versioned else None
-    own = repo and re.compile(rf"(https://github\.com/{re.escape(repo[1])}/(?:blob|raw|edit)/(?:main|master|HEAD)/)((?:{NAMES})\.md)\b", re.I)
+    default = (git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", ok_codes=(0, 1)) or "").strip() if repo else ""
+    branch = "|".join(["main", "master", "HEAD", *filter(None, [re.escape(default.removeprefix("origin/"))])])
+    own = repo and re.compile(rf"(https://(?:github\.com/{re.escape(repo[1])}/(?:blob|raw|edit)|raw\.githubusercontent\.com/{re.escape(repo[1])})"
+                              rf"/(?:refs/heads/)?(?:{branch})/)((?:{NAMES})\.md)\b", re.I)
     files = {}
     for name, text in original.items():
         if name in pointers:
@@ -165,7 +189,9 @@ def move(path, apply=False, dirty_ok=False, shared=False):
             report["rewrites"].append(f"{name}: remove the old pointer")
             continue
         new = moved.get(name, name)
-        if name.endswith(".canvas"):
+        if name.endswith(".canvas") and f"/{FOLDER}/" in name:
+            result = text  # The canvas of a project inside this one. Its paths start there.
+        elif name.endswith(".canvas"):
             result = re.sub(rf'("file"\s*:\s*")((?:{NAMES})\.md")', lambda m: m[1] + FOLDER + "/" + m[2] if m[2][:-1] in moved else m[0], text)
         else:
             result = relink(text, name, new, destination)
@@ -189,18 +215,8 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     report["targets"] = sorted(files)
 
     if versioned:
-        ignored = git(root, "check-ignore", "--no-index", "--", *moved.values(), ok_codes=(0, 1))
-        if ignored is None:
-            raise OSError("Cannot check ignore rules")
-        for name in ignored.splitlines():
-            block(name, "MIGRATE_IGNORED", "Git ignores this path.", "Remove the ignore rule for .horsemen/.")
-        status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *files)
-        if status is None:
-            raise OSError("Cannot determine the status of moved files")
-        for row in status.split("\0"):
-            if row and not dirty_ok and not (row.startswith("??") and not report["source_commit"]):
-                block(row[3:], "MIGRATE_DIRTY", "Uncommitted change in a file that the move edits.",
-                      "Commit or save the change and preview again.")
+        if not dirty_ok:
+            report["findings"] += in_git(root, files, moved.values(), report["source_commit"])
         for place_, lines in _openers(root).items():
             report["gaps"].append(f"{place_}:{','.join(lines)}: may open a moved record. Check the path.")
     before = _broken(check_product(root, shared=shared))

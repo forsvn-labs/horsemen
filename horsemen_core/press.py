@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def data(self):
         if self.server.root is None:
-            return self.send(200, b"/* Demo: the sample loads. */\n", PAGE_TYPES[".js"])
+            return self.send(200, b"window.HORSEMEN_DEMO = true; /* The sample loads. */\n", PAGE_TYPES[".js"])
         data, files = build(self.server.root)
         with self.server.lock:
             self.server.files = files

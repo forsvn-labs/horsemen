@@ -183,7 +183,7 @@
       const box = el.viewBox && el.viewBox.baseVal;
       if (box && box.width) {
         el.removeAttribute('height'); el.setAttribute('width', '100%');
-        el.style.maxWidth = Math.ceil(box.width) + 'px'; el.style.minWidth = Math.ceil(box.width * (parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--diagram-scale')) || MIN_SCALE)) + 'px';
+        el.style.maxWidth = Math.ceil(box.width) + 'px'; el.style.minWidth = Math.ceil(box.width * MIN_SCALE) + 'px';
       }
       el.setAttribute('aria-hidden', 'true'); el.setAttribute('focusable', 'false');
     }

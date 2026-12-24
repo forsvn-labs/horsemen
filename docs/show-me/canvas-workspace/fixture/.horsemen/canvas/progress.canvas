@@ -7,8 +7,8 @@
 {"id":"link-survey","type":"link","x":940,"y":0,"width":400,"height":120,"title":"Guest survey results, October","url":"https://example.com/lantern-walks/guest-survey"},
 {"id":"note-risk","type":"text","x":-380,"y":430,"width":320,"height":140,"color":"1","text":"**Risk:** the old gate closes at 21:00 in winter.\n\nAsk the guides for a second end point."},
 {"id":"ref-start","type":"file","x":0,"y":-180,"width":320,"height":130,"file":"README.md","subpath":"#Get started"},
-{"id":"s-in-progress","type":"file","x":0,"y":400,"width":320,"height":200,"color":"2","file":".horsemen/PROGRESS.md","subpath":"#In progress"},
-{"id":"s-shipped","type":"file","x":0,"y":0,"width":320,"height":220,"color":"4","file":".horsemen/PROGRESS.md","subpath":"#Shipped"},
+{"id":"s-in-progress","type":"file","x":0,"y":400,"width":320,"height":200,"color":"2","file":"PROGRESS.md","subpath":"#In progress"},
+{"id":"s-shipped","type":"file","x":0,"y":0,"width":320,"height":220,"color":"4","file":"PROGRESS.md","subpath":"#Shipped"},
 {"id":"sheet-signups","type":"file","x":860,"y":400,"width":480,"height":250,"file":".horsemen/media/pilot-signups.csv"},
 {"id":"to-launch","type":"file","x":0,"y":660,"width":320,"height":100,"file":".horsemen/canvas/launch-plan.canvas"},
 {"id":"vid-walkthrough","type":"link","x":420,"y":0,"width":480,"height":270,"title":"Booking page walkthrough (3 min)","url":"https://www.youtube.com/watch?v=EXAMPLE0000"}

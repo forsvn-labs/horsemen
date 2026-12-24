@@ -8,7 +8,7 @@ strong,b,h1,h2,h3,h4,th{font-weight:400}strong{color:#0ff}
 a{color:#0ff;text-decoration:none}a:hover{background:#00f;color:#fff}.crumbs a{color:inherit}
 code{color:#0f0;font-size:1em;padding:0}pre{border:0;padding:0}pre code{color:#0f0}
 .page{max-width:66rem;padding-top:.75rem;padding-bottom:7rem}
-.status-row{display:flex;gap:1.5rem;justify-content:space-between;white-space:nowrap;font-size:1.65rem;line-height:1.1;margin-bottom:1rem}.status-row b{color:#fff;background:#00f;padding:0 .6rem}.status-row .clock{color:#ff0}
+.status-row{display:flex;gap:1.5rem;justify-content:space-between;white-space:nowrap;font-size:1.65rem;line-height:1.1;margin-bottom:1rem}.status-row b{color:#fff;background:#00f;padding:0 .6rem;min-width:0;overflow:hidden;text-overflow:ellipsis}.status-row .clock{color:#ff0}
 .mosaic{display:block;width:100%;height:auto;image-rendering:pixelated;margin-block:.25rem 1rem}
 .tall{display:block;transform:scaleY(1.9);transform-origin:0 0;margin-bottom:.95em;line-height:1}
 .cover{margin-bottom:1.75rem;border-bottom:.55rem solid #00f;padding-bottom:1rem}.cover h1{color:#ff0;font-size:clamp(2.6rem,6vw,4rem)}

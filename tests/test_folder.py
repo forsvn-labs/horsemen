@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-from horsemen_core import folder, layout
+from horsemen_core import binary, cli, folder, layout
 from horsemen_core.records_v3 import check_product, init_product
 from support import PRODUCT, git, seed
 
@@ -55,6 +55,20 @@ class Place(unittest.TestCase):
         (self.root / "PROGRESS.md").write_text("# Progress\n")
         with self.assertRaisesRegex(ValueError, "migrate"):
             init_product(self.root)
+
+    def test_init_repairs_the_design_link_and_points_the_example_at_real_files(self):
+        (self.root / ".horsemen").mkdir()
+        (self.root / ".horsemen/DESIGN.md").write_text(PRODUCT["DESIGN.md"])
+        self.assertIn("DESIGN.md", init_product(self.root))
+        self.assertTrue(layout.linked(self.root, "DESIGN.md"))
+        self.assertIn("](../docs/screenshots/", (self.root / ".horsemen/FEATURES.md").read_text())
+
+    def test_an_optional_record_that_is_not_a_file_is_reported(self):
+        seed(self.root, PRODUCT, folder=True)
+        (self.root / ".horsemen/DECISIONS.md").unlink()
+        self.assertEqual(check_product(self.root), [])
+        (self.root / ".horsemen/DECISIONS.md").mkdir()
+        self.assertEqual([f["code"] for f in check_product(self.root)], ["RECORD_MISSING"])
 
     def test_check_reads_the_folder_and_reports_a_second_copy(self):
         seed(self.root, PRODUCT, folder=True)
@@ -172,6 +186,80 @@ class Move(unittest.TestCase):
         self.assertEqual(gaps, ["app/load.ts:1,2: may open a moved record. Check the path.",
                                 "ci.yml:2: may open a moved record. Check the path.",
                                 "ops/product.json:1: may open a moved record. Check the path."])
+
+    def test_raw_urls_and_another_default_branch_follow(self):
+        raw = "https://raw.githubusercontent.com/example/shelf/{}/VISION.md"
+        git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        self.write("docs/a.md", f"[a]({raw.format('main')}) [b](https://github.com/example/shelf/blob/trunk/VISION.md) "
+                                f"[c]({raw.format('0123456')}) [d]({raw.format('refs/heads/main')})\n")
+        self.commit()
+        self.move(apply=True)
+        moved = raw.replace("VISION", ".horsemen/VISION")
+        self.assertEqual(self.read("docs/a.md"),
+                         f"[a]({moved.format('main')}) [b](https://github.com/example/shelf/blob/trunk/.horsemen/VISION.md) "
+                         f"[c]({raw.format('0123456')}) [d]({moved.format('refs/heads/main')})\n")
+
+    def test_a_canvas_of_a_nested_project_keeps_its_own_paths(self):
+        node = '{"nodes":[{"type":"file","file":"PROGRESS.md"}]}'
+        self.write(".horsemen/canvas/plan.canvas", node)
+        self.write("docs/fixture/.horsemen/canvas/plan.canvas", node)
+        self.commit()
+        self.move(apply=True)
+        self.assertIn('".horsemen/PROGRESS.md"', self.read(".horsemen/canvas/plan.canvas"))
+        self.assertEqual(self.read("docs/fixture/.horsemen/canvas/plan.canvas"), node)
+
+    def test_a_page_too_large_to_rewrite_is_named(self):
+        self.write("docs/history.md", "[Vision](../VISION.md)\n" + "x" * folder.MAX_FILE)
+        self.commit()
+        self.assertIn("docs/history.md: too large to read. Check its links to moved records.", self.move()["gaps"])
+
+    def test_an_ignored_record_is_not_in_git_so_it_blocks_the_move(self):
+        self.write(".gitignore", "/VISION.md\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "Seed")
+        self.assertEqual([(f["path"], f["code"]) for f in self.move(apply=True)["findings"]], [("VISION.md", "MIGRATE_DIRTY")])
+        self.assertTrue((self.root / "VISION.md").exists())
+
+    def test_an_older_project_changes_completely_or_not_at_all(self):
+        for name in ("FEATURES.md", "DESIGN.md", "DECISIONS.md", "CHANGELOG.md", "README.md"):
+            (self.root / name).unlink()
+        self.write("USAGE.md", "# Usage\n## Start\nSign in.\n## Features\n### Print\n1. Open it.\n")
+        self.write("PROGRESS.md", "# Progress\n\nNext action: Test.\n\n## Shipped\n- 2024-03-02: Print is live.\n")
+        self.write("ANATOMY.md", "# Anatomy\n## Stack\nPython\n## Map\nOne\n## How it connects\nOne\n## Run\nrun\n")
+        (self.root / "BINARY.md").unlink()
+        self.write(".gitignore", ".horsemen/\n")
+        self.commit()
+        before = git(self.root, "status", "--porcelain")
+        self.assertEqual({f["code"] for f in cli._convert(self.root, True)["findings"]}, {"MIGRATE_IGNORED"})
+        self.assertEqual(git(self.root, "status", "--porcelain"), before)
+        (self.root / ".gitignore").unlink()
+        self.commit()
+        self.write("VISION.md", PRODUCT["VISION.md"] + "Unsaved.\n")
+        self.assertEqual({f["code"] for f in cli._convert(self.root, True)["findings"]}, {"MIGRATE_DIRTY"})
+        self.assertTrue((self.root / "USAGE.md").exists())
+        git(self.root, "checkout", "-q", "VISION.md")
+        self.assertTrue(cli._convert(self.root, True)["applied"])
+        self.assertTrue((self.root / ".horsemen/FEATURES.md").exists())
+
+    def test_a_vault_entry_can_link_through_the_design_link(self):
+        entry = """# Binary
+## Assets
+### stall-photo
+- **Title:** Stall photo
+- **Kind:** image
+- **Store:** drive
+- **Locator:** `{"fileId":"abc123"}`
+- **Open:** https://drive.google.com/file/d/abc123/view
+- **Account:** archive
+- **Purpose:** Print the poster.
+- **Verified:** 2024-03-01
+- **Used by:** [Design](%s#overview)
+"""
+        self.commit()
+        self.move(apply=True)
+        for link in ("DESIGN.md", "../DESIGN.md"):
+            self.write(".horsemen/BINARY.md", entry % link)
+            self.assertNotIn("ASSET_USED_BY", [f["code"] for f in binary.check_binary(self.root)], link)
 
     def test_uncommitted_work_blocks_the_move(self):
         self.commit()

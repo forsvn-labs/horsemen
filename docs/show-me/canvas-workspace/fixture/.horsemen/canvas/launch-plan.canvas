@@ -8,7 +8,7 @@
 {"id":"idea-partners","type":"text","x":360,"y":0,"width":320,"height":140,"color":"3","text":"Ask two harbour cafés to sell tickets.\n\n- Who asks them?\n- What do they earn?"},
 {"id":"idea-press","type":"text","x":0,"y":180,"width":320,"height":140,"color":"3","text":"Invite the local paper to the first autumn walk."},
 {"id":"loom-pitch","type":"link","x":360,"y":180,"width":320,"height":140,"title":"Partner pitch, first take","url":"https://www.loom.com/share/00000000000000000000000000000000"},
-{"id":"ref-next","type":"file","x":820,"y":420,"width":480,"height":120,"file":".horsemen/PROGRESS.md","subpath":"#Up next"},
+{"id":"ref-next","type":"file","x":820,"y":420,"width":480,"height":120,"file":"PROGRESS.md","subpath":"#Up next"},
 {"id":"sheet-budget","type":"link","x":820,"y":150,"width":480,"height":170,"title":"Launch budget","url":"https://docs.google.com/spreadsheets/d/EXAMPLE-FICTIONAL-SHEET/edit"}
 ],
 "edges":[

@@ -2,8 +2,9 @@ Library.wear('transit', (() => {
   const L = Library, { esc, href, DOCS } = L;
   const shade = c => L.onColor(c) === '#111' && /^#(?:[ef][0-9a-f]){3}$/i.test(c) ? '#8a94a3' : c;  // White lines vanish on a white map.
   function map() {
-    const list = L.recent, n = list.length, W = 1100 + Math.max(8, ...list.map(p => p.name.length)) * 9.6, gap = n > 10 ? 47 : 60, top = 118, mid = top + (n - 1) * gap / 2, H = top + (n - 1) * gap + 70, hub = 92, cols = DOCS.filter(d => list.some(p => p.docs.some(x => x.key === d.key)));
-    const reach = (n - 1) * gap / 2, x0 = hub + 46 + reach + 70, step = Math.min(62, (1030 - x0) / (cols.length - 1 || 1)), R = 14;
+    const list = L.recent, n = list.length, gap = n > 10 ? 47 : 60, top = 118, mid = top + (n - 1) * gap / 2, H = top + (n - 1) * gap + 70, hub = 92, cols = DOCS.filter(d => list.some(p => p.docs.some(x => x.key === d.key)));
+    const reach = (n - 1) * gap / 2, x0 = hub + 46 + reach + 70, step = Math.max(24, Math.min(62, (1030 - x0) / (cols.length - 1 || 1))), R = 14;
+    const W = Math.max(1030, x0 + (cols.length - 1) * step) + 70 + Math.max(8, ...list.map(p => p.name.length)) * 9.6;  // Many projects need a wider map, never closer stops.
     const track = i => {  // Straight out of the hub, 45 degrees to its own row, then straight on. The outer lines leave first, so no two cross.
       const y = top + i * gap, far = Math.abs(i - (n - 1) / 2), s = mid + (i - (n - 1) / 2) * 11, dy = y - s, bend = hub + 34 + ((n - 1) / 2 - far) * 7, end = bend + Math.abs(dy), up = Math.sign(dy), last = x0 + (cols.length - 1) * step + 26;
       if (Math.abs(dy) < 2 * R) return 'M' + hub + ' ' + s + 'H' + bend + 'L' + end + ' ' + y + 'H' + last;
@@ -11,7 +12,7 @@ Library.wear('transit', (() => {
       return 'M' + hub + ' ' + s + 'H' + (bend - R) + 'Q' + bend + ' ' + s + ' ' + (bend + k) + ' ' + (s + up * k) + 'L' + (end - k) + ' ' + (y - up * k) + 'Q' + end + ' ' + y + ' ' + (end + R) + ' ' + y + 'H' + last;
     };
     const river = 'M' + (hub + 190) + ' -30V' + (mid - 150) + 'L' + (hub + 330) + ' ' + (mid - 10) + 'V' + (mid + 90) + 'L' + (hub + 250) + ' ' + (mid + 170) + 'V' + (H + 30);
-    return '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Map of every project and its documents"><path class="river" d="' + river + '"/>' +
+    return '<svg class="map" style="min-width:' + Math.round(W * .8) + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Map of every project and its documents"><path class="river" d="' + river + '"/>' +
       cols.map((d, i) => '<text class="col" transform="translate(' + (x0 + i * step - 2) + ' ' + (top - 24) + ') rotate(-38)">' + d.label + '</text>').join('') +
       list.map((p, i) => { const y = top + i * gap, c = shade(p.color), wide = 20 + p.name.length * 9.6;
         return '<g class="line" style="--i:' + i + '"><path class="track" pathLength="1" d="' + track(i) + '" stroke="' + esc(c) + '"/>' + cols.map((d, j) => { const doc = p.docs.find(x => x.key === d.key); return doc ? '<a href="' + href(p, doc) + '" aria-label="' + esc(p.name + ', ' + d.label) + '"><title>' + esc(p.name + ', ' + d.label) + '</title><circle class="stop" cx="' + (x0 + j * step) + '" cy="' + y + '" r="7.5"/></a>' : ''; }).join('') +

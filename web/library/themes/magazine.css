@@ -43,6 +43,6 @@ blockquote{background:none;padding:0;font-style:italic;font-size:1.5em;line-heig
 .standing{grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}.standing h3{font:italic 300 1.7rem/1.1 "Playfair"}
 .docs b{font:300 1.8rem/1.1 "Playfair"}.docs .icon{display:none}.docs a:hover b{font-style:italic;text-decoration:none}
 .diagram{border:0;border-block:1px solid;padding-inline:0}
-@media (max-width:1100px){.sheet{grid-template-columns:minmax(0,1fr)}.sheet>.body,.sheet>.body:only-child,.contents{grid-column:1}.spread{grid-template-columns:1fr}.spread>h2{position:static}}
+@media (max-width:1100px){.issue h1{font-size:clamp(3rem,var(--fit),30rem);white-space:normal;overflow-wrap:anywhere;line-height:.88}.sheet{grid-template-columns:minmax(0,1fr)}.sheet>.body,.sheet>.body:only-child,.contents{grid-column:1}.spread{grid-template-columns:1fr}.spread>h2{position:static}}
 @media (max-width:760px){.issue{grid-template:auto auto auto auto/minmax(0,1fr);gap:1.5rem;padding-bottom:2.5rem}.issue .subject{grid-column:1;grid-row:2;margin:0}.issue .subject img{aspect-ratio:4/3}.lines,.lines:last-of-type{grid-column:1;text-align:left;padding:0;gap:1.25rem}.opener{grid-template-columns:1fr;gap:1.5rem}.day{grid-template-columns:1fr}.toc li{grid-template-columns:3rem minmax(0,1fr);gap:1rem}.toc .pg{font-size:1.9rem}.gallery li,.gallery li:nth-child(3n+1){grid-column:1/-1}}
 .opener{--code-bg:none}

@@ -123,6 +123,22 @@ class Documents(Farm):
         (self.root / ".horsemen/workspace.json").unlink()
         self.assertEqual(library.find_root(deep), self.root / "pear")
 
+    def test_a_linked_document_folder_is_never_read(self):
+        secret = self.root / "outside"
+        secret.mkdir()
+        (secret / "VISION.md").write_text("# Secret\n")
+        project = self.root / "linked"
+        project.mkdir()
+        git(project, "init", "-q")
+        (project / ".horsemen").symlink_to(secret)
+        self.assertNotIn("Secret", json.dumps(library.load(project)))
+
+    def test_a_short_child_path_still_beats_the_workspace(self):
+        data = {"workspace": {"id": "farm", "paths": {"VISION": ".horsemen/VISION.md"}, "records": {"VISION": "# Farm"}},
+                "products": [{"id": "x-ray", "path": "x", "paths": {"VISION": ".horsemen/VISION.md"}, "records": {}}]}
+        self.assertEqual(library.locate(data, "vision", "x/src"), ("x-ray", "vision"))
+        self.assertEqual(library.locate(data, "vision", "other"), ("farm", "vision"))
+
     def test_cli_for_agents(self):
         out = self.cli("ls").stdout
         self.assertIn("pear/.horsemen/VISION.md", out)

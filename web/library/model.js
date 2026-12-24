@@ -119,7 +119,8 @@
   /* Where a link inside a document goes: another document here, a file on GitHub, or nowhere. */
   function resolve(url) {
     if (!url.startsWith(HOST)) return { url };
-    const u = new URL(url), path = decodeURIComponent(u.pathname).slice(1), hash = decodeURIComponent(u.hash.slice(1));
+    const read = s => { try { return decodeURIComponent(s); } catch { return s; } };  // `100%.txt` is a name, not a code.
+    const u = new URL(url), path = read(u.pathname).slice(1), hash = read(u.hash.slice(1));
     const hit = paths.get(path) || paths.get(path.replace(/(^|\/)([A-Z]+\.md)$/, '$1.horsemen/$2'));
     if (hit) return { url: href(hit.p, hit.d, hash), inside: true };
     const owner = projects.filter(p => p.path === '.' || path.startsWith(p.path + '/')).sort((a, b) => b.path.length - a.path.length)[0];

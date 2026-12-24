@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from . import records_v3
-from .layout import place
+from .layout import LINKS, linked, place
 
 
 RECORDS = (records_v3.REQUIRED.keys() - {"BINARY.md"}) | {"DECISIONS.md"}
@@ -337,6 +337,7 @@ def check_binary(repo, today=None):
     records = {name: text for name in RECORDS if (text := _markdown(repo / place(repo, name))) is not None}
     aliases = _accounts(records.get("ANATOMY.md", ""))
     anchors = {place(repo, name): records_v3.anchors(text) for name, text in records.items()}
+    anchors.update({name: anchors[path] for name, path in LINKS.items() if path in anchors and linked(repo, name)})
     home = posixpath.dirname(place(repo, "BINARY.md"))
     ids = {entry["id"] for entry in entries}
     seen = set()

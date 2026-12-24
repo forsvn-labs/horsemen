@@ -145,6 +145,8 @@ def _slug(name):
 def _records(folder, names=RECORDS):
     """Text and folder-relative path of each document that exists."""
     paths = {name: place(folder, name + ".md") for name in names}
+    if (folder / FOLDER).is_symlink():  # It can lead out of the project.
+        paths = {name: path for name, path in paths.items() if not path.startswith(FOLDER + "/")}
     texts = {name: text for name, path in paths.items() if (text := _read(folder / path)) is not None}
     return texts, {name: paths[name] for name in texts}
 
@@ -252,7 +254,7 @@ def locate(data, target, here="."):
     inside = [s for s in _shelves(data) if s["path"] == "." or f"{here}/".startswith(s["path"] + "/")]
     if not inside:
         raise LookupError("Name a project too, such as " + next(s["id"] for s in _shelves(data)) + "/vision.")
-    return max(inside, key=lambda s: len(s["path"]))["id"], parts[-1] if parts else ""
+    return max(inside, key=lambda s: 0 if s["path"] == "." else len(s["path"]))["id"], parts[-1] if parts else ""
 
 
 def _outline(text):

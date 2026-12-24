@@ -23,7 +23,8 @@
   const part = (title, body, d, cls = '') => '<section class="part ' + cls + '" data-part="' + slug(plain(title)) + '">' + (title ? '<h2>' + inline(title, d) + '</h2>' : '') + body + '</section>';
   const parts = (text, d, special = {}) => sections(text, 2).map(s => {
     if (!s.title) return intro(s.body, d);
-    return special[s.title.toLowerCase()]?.(s) ?? part(s.title, '<div class="prose">' + md(s.body, d) + '</div>', d);
+    const own = s.title.toLowerCase();  // A title such as `Constructor` is not a renderer.
+    return (Object.hasOwn(special, own) ? special[own](s) : null) ?? part(s.title, '<div class="prose">' + md(s.body, d) + '</div>', d);
   }).join('');
 
   const FIELD = { shipped: 'Shipped', 'for people': 'For people', next: 'Next', blocked: 'Blocked', proof: 'Proof' };
@@ -73,10 +74,10 @@
   function design(p, d) {
     const { data, body } = L.front(d.text), css = v => /^#[0-9a-f]{3,8}$|^(rgb|hsl|oklch|oklab|lab|lch|color)\([^;{}]*\)$/i.test(v);
     const colors = Object.entries(typeof data.colors === 'object' ? data.colors : {}).filter(([, v]) => typeof v === 'string');
-    const type = Object.entries(typeof data.typography === 'object' ? data.typography : {}).filter(([, v]) => typeof v === 'object' && v.fontFamily);
+    const type = Object.entries(typeof data.typography === 'object' ? data.typography : {}).filter(([, v]) => v && typeof v === 'object');
     const scale = ['rounded', 'spacing'].map(k => [k, Object.entries(typeof data[k] === 'object' ? data[k] : {})]).filter(([, v]) => v.length);
     const swatches = colors.length ? '<ul class="swatches">' + colors.map(([k, v]) => '<li><i' + (css(v) ? ' style="background:' + esc(v) + '"' : '') + '></i><b>' + esc(k) + '</b><code>' + esc(v) + '</code></li>').join('') + '</ul>' : '';
-    const faces = type.length ? '<ul class="faces">' + type.map(([k, v]) => '<li><span class="specimen" style="font-family:' + esc(String(v.fontFamily).replace(/[;{}"]/g, '')) + '">Aa</span><b>' + esc(k) + '</b><span>' + esc(v.fontFamily) + '</span><small>' + esc([v.fontWeight, v.fontSize, v.lineHeight].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>' : '';
+    const faces = type.length ? '<ul class="faces">' + type.map(([k, v]) => '<li>' + (v.fontFamily ? '<span class="specimen" style="font-family:' + esc(String(v.fontFamily).replace(/[;{}"]/g, '')) + '">Aa</span>' : '') + '<b>' + esc(k) + '</b>' + (v.fontFamily ? '<span>' + esc(v.fontFamily) + '</span>' : '') + '<small>' + esc([v.fontWeight, v.fontSize, v.lineHeight].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>' : '';
     const scales = scale.map(([k, list]) => '<dl class="scale"><dt>' + (k === 'rounded' ? 'Corners' : 'Spacing') + '</dt>' + list.map(([n, v]) => '<dd><b>' + esc(n) + '</b> <code>' + esc(v) + '</code></dd>').join('') + '</dl>').join('');
     return (data.description ? '<div class="intro"><p>' + esc(data.description) + '</p></div>' : '') + (swatches + faces + scales ? '<section class="part tokens" data-part="tokens"><h2>Tokens</h2>' + swatches + faces + scales + '</section>' : '') + parts(body, d);
   }
@@ -89,8 +90,8 @@
   function changelog(p, d) {
     return sections(d.text, 2).map(s => !s.title ? parts(s.body, d) : '<article class="release" id="' + esc(slug(plain(s.title))) + '"><h2>' + inline(s.title, d) + '</h2><div class="prose">' + md(s.body, d) + '</div></article>').join('');
   }
-  /* A README often opens with HTML for a logo. Keep its text; drop its tags. */
-  const readme = (p, d) => parts(d.text.replace(/^(?!\s*```).*$/gm, line => line.replace(/<\/?(?:p|div|picture|source|img|a|h[1-6]|br|sub|sup|center|b|i|kbd)\b[^>]*>/gi, '')), d);
+  /* A README often opens with HTML for a logo. Keep its text; drop its tags. An example keeps both. */
+  const readme = (p, d) => parts(d.text.replace(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[^]*?^[ \t]*\1[ \t]*$|^.*$/gm, (line, fence) => fence ? line : line.replace(/<\/?(?:p|div|picture|source|img|a|h[1-6]|br|sub|sup|center|b|i|kbd)\b[^>]*>/gi, '')), d);
   const vision = (p, d) => sections(d.text, 2).map(s => !s.title ? parts(s.body, d) : part(s.title, '<div class="prose">' + md(s.body, d) + '</div>', d, /mission/i.test(s.title) ? 'mission' : /never/i.test(s.title) ? 'never' : '')).join('');
   const RENDER = { vision, progress, features, binary: vault, design, decisions, changelog, readme };
   const body = (p, d) => (RENDER[d.key] || ((_, x) => parts(x.text, x)))(p, d);
