@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-25
+
+**Shipped:** The viewer's Diary shows a day with several outcomes as a list. Before, it joined them into one long heading. The product list, the activity feed and the overview read as sentences, without list marks. When the viewer cannot read a repository, the notice names it.
+
+**For people:** A quarter of the days in the owner's Diaries were hard to read, and the notice did not say which repository to correct.
+
+**Next:** Move the remaining projects when the owner returns to them.
+
+**Blocked:** None
+
+**Proof:** [PR #96](https://github.com/forsvn-labs/horsemen/pull/96) · [Viewer tests](../tests/viewer.test.mjs) · [Browser checks](../scripts/test_catalog_e2e.py) · [Try it](FEATURES.md#viewer)
+
 ## 2026-12-24
 
 **Shipped:** The hosted viewer is live with the new folder, and 28 projects moved to it. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server. The roll-up and the Diary now show a section such as “Open work” apart from the proof.
