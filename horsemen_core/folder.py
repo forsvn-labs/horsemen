@@ -1,0 +1,207 @@
+"""Move a project's documents from its root into `.horsemen/`, and keep every link to them working."""
+import posixpath
+import re
+from collections import Counter
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+from .git_read import git_read as git
+from .layout import DOCUMENTS, FOLDER, in_root, place
+from .migrate_v3 import publish
+from .records_v3 import POINTER, check_product, finding
+from .v3util import git_top
+
+NAMES = "|".join(name[:-3] for name in DOCUMENTS)
+POINTERS = {"USAGE.md": "FEATURES.md", "TASTE.md": "DESIGN.md"}
+TARGETS = re.compile(r"""\]\(\s*<?([^\s<>)]+)|^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^\s<>]+)|\b(?:src|href)=["']([^"'\s]+)""", re.M)
+MENTION = re.compile(rf"(?<![\w/.\-\[(])(?:\./)?((?:{NAMES})\.md)\b")
+GUIDES = ("AGENTS.md", "CLAUDE.md")
+START, END = "<!-- horsemen:docs:start -->", "<!-- horsemen:docs:end -->"
+GUIDANCE = f"""{START}
+This project's documents live in `.horsemen/`: VISION (why), PROGRESS (newest day, next, blocked),
+FEATURES (tasks), ANATOMY (tools, map, diagrams, run steps), BINARY (originals outside Git) and DESIGN.
+Read `.horsemen/PROGRESS.md` first. Update changed facts there. Do not create copies in the root.
+{END}"""
+MAX_FILE = 1024 * 1024
+
+
+def _blank(match):
+    return re.sub(r"[^\n]", " ", match[0])
+
+
+def _mask(text, inline=True):
+    """Blank comments and code without moving any other character."""
+    text = re.sub(r"<!--.*?-->", _blank, text, flags=re.S)
+    text = re.sub(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*\r?$", _blank, text, flags=re.S | re.M)
+    return re.sub(r"`[^`\n]*`", _blank, text) if inline else text
+
+
+def _splice(text, edits):
+    for start, end, value in sorted(edits, reverse=True):
+        text = text[:start] + value + text[end:]
+    return text
+
+
+def relink(text, old, new, destination):
+    """Rewrite local links for a file that moves from `old` to `new`. Paths are root-relative."""
+    edits = []
+    for match in TARGETS.finditer(_mask(text)):
+        group = match.lastindex
+        target = match[group]
+        path, mark, rest = re.fullmatch(r"([^?#]*)([?#]?)(.*)", target, re.S).groups()
+        if not path or re.match(r"[a-z][a-z0-9+.-]*:|//", path, re.I) or "\\" in path:
+            continue
+        clean = unquote(path)
+        was = posixpath.normpath(clean.lstrip("/") if clean.startswith("/") else posixpath.join(posixpath.dirname(old), clean))
+        goal = destination(was)
+        now = posixpath.normpath(posixpath.join(posixpath.dirname(new), clean))
+        if goal == (was if clean.startswith("/") else now):
+            continue
+        value = posixpath.relpath(goal, posixpath.dirname(new) or ".") + ("/" if clean.endswith("/") else "")
+        if "%" in path:
+            value = quote(value, safe="/@:+,=~")
+        edits.append((match.start(group), match.end(group), value + mark + rest))
+    return _splice(text, edits)
+
+
+def _mentions(text):
+    """Agent guides name files in prose. Point those names at the folder."""
+    return _splice(text, [(m.start(), m.end(), f"{FOLDER}/{m[1]}") for m in MENTION.finditer(_mask(text, inline=False))])
+
+
+def guide(text):
+    """Tell agents where the documents are, unless the guide already does."""
+    if FOLDER + "/" in text:
+        return text
+    return text.rstrip("\n") + ("\n\n" if text.strip() else "") + GUIDANCE + "\n"
+
+
+def _read(root, name):
+    file = root / name
+    if file.is_symlink() or not file.is_file() or file.stat().st_size > MAX_FILE:
+        return None
+    try:
+        return file.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _broken(findings):
+    # Line numbers and paths change in a move. The number of broken links must not.
+    return Counter(f["code"] for f in findings if f["code"] in ("LINK_BROKEN", "ANCHOR_MISSING"))
+
+
+def move(path, apply=False, dirty_ok=False, shared=False):
+    """Preview or apply the move. Any finding blocks it; gaps need a person."""
+    root = Path(path).resolve()
+    report = dict(repo=root.name, source_commit=None, targets=[], rewrites=[], gaps=[], findings=[], applied=False)
+
+    def block(name, code, message, fix):
+        report["findings"].append(finding(root, name, 1, code, message, fix))
+
+    names = [n for n in DOCUMENTS if (root / n).exists() or (root / n).is_symlink()]
+    versioned = git_top(root) == root
+    if versioned:
+        report["source_commit"] = (git(root, "rev-parse", "--verify", "-q", "HEAD", ok_codes=(0, 1)) or "").strip() or None
+    elif not shared:
+        block(".", "MIGRATE_CONFLICT", "Expected a Git checkout root.", "Select an indexed Git child.")
+        return report
+    if not names:
+        return report
+    moved = {name: f"{FOLDER}/{name}" for name in names}
+    if (root / FOLDER).is_symlink():
+        block(FOLDER, "MIGRATE_CONFLICT", "The folder is a link.", "Use a real .horsemen folder.")
+        return report
+    for name in names:
+        if (root / name).is_symlink() or not (root / name).is_file():
+            block(name, "MIGRATE_CONFLICT", "Not a regular file.", "Resolve the path before the move.")
+        elif (root / moved[name]).exists():
+            block(name, "MIGRATE_CONFLICT", f"{moved[name]} already exists.", "Merge both copies and delete the root one.")
+        elif _read(root, name) is None:
+            block(name, "MIGRATE_CONFLICT", "Not readable UTF-8 text.", "Check the encoding and size.")
+    if report["findings"]:
+        return report
+
+    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                 ":(icase)*.md", ":(icase)*.mdx", ":(icase)*.markdown", "*.canvas") if versioned else ""
+    if listed is None:
+        raise OSError("Cannot list Markdown files")
+    guides = [n for n in ("AGENTS.md",) if not (root / n).exists() and not (root / n).is_symlink()] if not shared else []
+    pages = sorted({*filter(None, listed.split("\0")), *names, *(p.name for p in root.glob("*.md"))})
+    original = {name: text for name in pages if (text := _read(root, name)) is not None}
+    pointers = {old: moved.get(new, f"{FOLDER}/{new}") for old, new in POINTERS.items()
+                if original.get(old, "").startswith(POINTER)}
+
+    def destination(target):
+        if target in moved or target in pointers:
+            return moved.get(target) or pointers[target]
+        folder, _, name = target.rpartition("/")
+        if shared and name in DOCUMENTS and (root / folder / ".git").exists() and not (root / target).exists():
+            return f"{folder}/{place(root / folder, name)}"
+        return target
+
+    repo = re.search(r"github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$",
+                     (git(root, "remote", "get-url", "origin", ok_codes=(0, 2)) or "").strip()) if versioned else None
+    own = repo and re.compile(rf"(https://github\.com/{re.escape(repo[1])}/(?:blob|raw|edit)/(?:main|master|HEAD)/)((?:{NAMES})\.md)\b", re.I)
+    files = {}
+    for name, text in original.items():
+        if name in pointers:
+            files[name] = None
+            report["rewrites"].append(f"{name}: remove the old pointer")
+            continue
+        new = moved.get(name, name)
+        if name.endswith(".canvas"):
+            result = re.sub(rf'("file"\s*:\s*")((?:{NAMES})\.md")', lambda m: m[1] + FOLDER + "/" + m[2] if m[2][:-1] in moved else m[0], text)
+        else:
+            result = relink(text, name, new, destination)
+            if own:
+                result = own.sub(lambda m: m[1] + FOLDER + "/" + m[2] if m[2] in moved else m[0], result)
+            if name in GUIDES:
+                result = _mentions(result)
+                if name == "AGENTS.md" and not shared:
+                    result = guide(result)
+        if new != name:
+            files[name], files[new] = None, result
+            report["rewrites"].append(f"{name} → {new}")
+        elif result != text:
+            files[name] = result
+            report["rewrites"].append(f"{name}: links follow")
+    for name in guides:
+        files[name] = GUIDANCE + "\n"
+        report["rewrites"].append(f"{name}: point agents at {FOLDER}/")
+    report["targets"] = sorted(files)
+
+    if versioned:
+        ignored = git(root, "check-ignore", "--no-index", "--", *moved.values(), ok_codes=(0, 1))
+        if ignored is None:
+            raise OSError("Cannot check ignore rules")
+        for name in ignored.splitlines():
+            block(name, "MIGRATE_IGNORED", "Git ignores this path.", "Remove the ignore rule for .horsemen/.")
+        status = git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", *files)
+        if status is None:
+            raise OSError("Cannot determine the status of moved files")
+        for row in status.split("\0"):
+            if row and not dirty_ok and not (row.startswith("??") and not report["source_commit"]):
+                block(row[3:], "MIGRATE_DIRTY", "Uncommitted change in a file that the move edits.",
+                      "Commit or save the change and preview again.")
+        code = git(root, "grep", "-nIE", "--untracked", rf"(^|[^A-Za-z0-9_/.-])({NAMES})\.md|/(main|master|HEAD)/({NAMES})\.md",
+                   "--", ".", ":(exclude,icase)*.md", ":(exclude,icase)*.mdx", ":(exclude,icase)*.markdown",
+                   ":(exclude)*.canvas", ok_codes=(0, 1)) or ""
+        for row in code.splitlines():
+            place_, _, rest = row.partition(":")
+            line, _, sample = rest.partition(":")
+            report["gaps"].append(f"{place_}:{line}: names a moved record: {' '.join(sample.split())[:90]}")
+    before = _broken(check_product(root, shared=shared))
+    after = _broken(check_product(root, proposed=files, shared=shared))
+    if after - before:
+        for item in check_product(root, proposed=files, shared=shared):
+            if item["code"] in after - before:
+                report["findings"].append(dict(item, code="MIGRATE_LINK"))
+    report["findings"].sort(key=lambda f: (f["path"], f["line"], f["code"]))
+    if apply and not report["findings"]:
+        publish(root, files, original)
+        report["applied"] = True
+    return report
+
+
+__all__ = ["move", "relink", "guide", "in_root", "GUIDANCE"]

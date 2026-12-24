@@ -1,6 +1,7 @@
 """Check the v3 asset directory offline or ask an operator-supplied reader for evidence."""
 import json
 import os
+import posixpath
 import re
 import subprocess
 from datetime import date, datetime, timezone
@@ -8,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from . import records_v3
+from .layout import place
 
 
 RECORDS = (records_v3.REQUIRED.keys() - {"BINARY.md"}) | {"DECISIONS.md"}
@@ -146,9 +148,9 @@ def _links(text):
     return [target for image, _, target in records_v3.LINK.findall(prose) if not image]
 
 
-def _record_link(link, anchors):
+def _record_link(link, anchors, home=""):
     path, _, anchor = unquote(link).partition("#")
-    path = path.removeprefix("./")
+    path = posixpath.normpath(posixpath.join(home, path)) if path else ""
     return path in anchors and (not anchor or anchor.lower() in anchors[path])
 
 
@@ -268,7 +270,7 @@ def _freshness(entry, today, report):
                f"Verified {age} days ago.", fix, "error" if age > 30 else "warning")
 
 
-def _check_entry(entry, ids, seen, aliases, anchors, today, add):
+def _check_entry(entry, ids, seen, aliases, anchors, today, add, home=""):
     asset = entry["id"]
     alias = entry.get("account") or "no account"
 
@@ -301,7 +303,7 @@ def _check_entry(entry, ids, seen, aliases, anchors, today, add):
         report("account", "ASSET_ACCOUNT", "Unresolved alias.", "Use an alias from ANATOMY.md#accounts.")
     if entry.get("used_by"):
         links = _links(entry["used_by"])
-        if not links or not all(_record_link(link, anchors) for link in links):
+        if not links or not all(_record_link(link, anchors, home) for link in links):
             report("used_by", "ASSET_USED_BY", "Unresolved Used by.", "Link an existing record or feature heading.")
     if "derived_from" in entry:
         links = _links(entry["derived_from"])
@@ -325,20 +327,21 @@ def check_binary(repo, today=None):
     findings = []
 
     def add(path, line, code, message, fix, severity="error"):
-        findings.append(dict(repo=repo.name, path=path, line=line, code=code,
+        findings.append(dict(repo=repo.name, path=place(repo, path), line=line, code=code,
                              severity=severity, message=message, fix=fix))
 
-    entries, section, empty = _inventory(_markdown(repo / "BINARY.md") or "")
+    entries, section, empty = _inventory(_markdown(repo / place(repo, "BINARY.md")) or "")
     if section is None or bool(entries) == empty:
         add("BINARY.md", section or 1, "ASSET_INVENTORY", "Missing or ambiguous inventory.",
             "Use ## Assets with ### entries or None for an empty inventory.")
-    records = {name: text for name in RECORDS if (text := _markdown(repo / name)) is not None}
+    records = {name: text for name in RECORDS if (text := _markdown(repo / place(repo, name))) is not None}
     aliases = _accounts(records.get("ANATOMY.md", ""))
-    anchors = {name: records_v3.anchors(text) for name, text in records.items()}
+    anchors = {place(repo, name): records_v3.anchors(text) for name, text in records.items()}
+    home = posixpath.dirname(place(repo, "BINARY.md"))
     ids = {entry["id"] for entry in entries}
     seen = set()
     for entry in entries:
-        _check_entry(entry, ids, seen, aliases, anchors, today, add)
+        _check_entry(entry, ids, seen, aliases, anchors, today, add, home)
     _check_external(records, entries, add)
     return sorted(findings, key=lambda item: (item["path"], item["line"], item["code"]))
 
@@ -352,7 +355,8 @@ def verify_assets(repo):
     root = Path(repo)
     reader = os.environ.get("HORSEMEN_ASSET_READER", "")
     findings = []
-    for entry in parse_binary(root / "BINARY.md"):
+    record = place(root, "BINARY.md")
+    for entry in parse_binary(root / record):
         identity = {k: entry.get(k) for k in ("account", "store", "locator", "kind")}
         label = f"{entry['id']} ({identity['account']})"
         if identity["store"] == "doop" and entry.get("revision", "").startswith("manual:"):
@@ -373,14 +377,14 @@ def verify_assets(repo):
                     or not _known(observation["revision"])):
                 raise ValueError
         except (OSError, ValueError, subprocess.SubprocessError):
-            findings.append(records_v3.finding(root, "BINARY.md", entry["line"], "ASSET_UNVERIFIED",
+            findings.append(records_v3.finding(root, record, entry["line"], "ASSET_UNVERIFIED",
                             f"{label}: access or identity unverified.",
                             "Check the account and HORSEMEN_ASSET_READER, or confirm the original manually."))
             continue
         revision = observation["revision"]
         if revision != entry.get("pinned", entry.get("revision")):
             pinned = "pinned" in entry
-            issue = records_v3.finding(root, "BINARY.md", entry["line"],
+            issue = records_v3.finding(root, record, entry["line"],
                                       "ASSET_PIN_CHANGED" if pinned else "ASSET_CHANGED",
                                       f"{label}: revision changed to {revision}.",
                                       "Restore the pinned original." if pinned else "Review before updating BINARY.md.")

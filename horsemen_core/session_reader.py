@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from urllib.parse import quote
 
-from . import gui
+from . import gui, layout
 
 
 def inside(root, path):
@@ -108,7 +108,7 @@ class WorkspaceReader:
             names = handoff['records']
         else:
             project.update(shared=master, name=master['name'])
-            names = workspace.SHARED
+            names = [layout.place(root, name) for name in workspace.SHARED]
         for name in names:
             path = root / name
             if path.is_file() and not path.is_symlink():

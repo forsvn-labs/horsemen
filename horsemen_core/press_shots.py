@@ -12,7 +12,7 @@ import subprocess
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from .press import SHOTS, build
+from .library import SHOTS, build
 
 SKIP_HOST = re.compile(r"github|githubusercontent|google|figma|vercel\.com|npmjs|shields\.io|anthropic|openai|apple\.com|"
                        r"railway\.com|stripe\.com|example\.|youtube|youtu\.be|tauri\.app|cloudflare\.com|convex\.dev|"

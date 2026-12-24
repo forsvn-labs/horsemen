@@ -379,7 +379,7 @@ def _convert(root, original, report):
     return files
 
 
-def _publish(root, changes, original):
+def publish(root, changes, original):
     """Prepare all replacements first; restore originals in reverse order on write failure."""
     with tempfile.TemporaryDirectory(prefix=".horsemen-migration-", dir=root) as temp:
         stage = Path(temp)
@@ -400,6 +400,7 @@ def _publish(root, changes, original):
                     os.link(target, backup)
                 elif target.exists() or target.is_symlink():
                     raise FileExistsError(target)
+                target.parent.mkdir(exist_ok=True)
                 if text is None:
                     target.unlink()
                 else:
@@ -473,6 +474,6 @@ def migrate(path, apply=False):
                 block(name, "MIGRATE_LINK", f"Unresolved link to {target}.", "Check the destination and heading.")
     report["findings"].sort(key=lambda f: (f["path"], f["line"], f["code"]))
     if apply and not report["findings"]:
-        _publish(root, changes, original)
+        publish(root, changes, original)
         report["applied"] = True
     return report

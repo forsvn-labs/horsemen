@@ -1,0 +1,213 @@
+"""Records in `.horsemen/`: where they are found, how they move there, and what must never break.
+
+Failure modes covered here:
+- a link that pointed at a moved record, or out of one, resolves somewhere else after the move
+- a move that half-finishes, overwrites a newer copy, or takes uncommitted work with it
+- an ignored `.horsemen/` that would silently drop the records from Git
+- two copies of one record that disagree
+- code samples, external URLs and unrelated files that share a record's name get rewritten
+"""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from horsemen_core import folder, layout
+from horsemen_core.records_v3 import check_product, init_product
+from tests_support import PRODUCT, git, seed
+
+
+class Place(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def test_new_projects_use_the_folder_and_old_ones_stay_until_moved(self):
+        self.assertEqual(layout.place(self.root, "VISION.md"), ".horsemen/VISION.md")
+        self.assertEqual(layout.place(self.root, "README.md"), "README.md")
+        (self.root / "PROGRESS.md").write_text("# Progress\n")
+        self.assertEqual(layout.place(self.root, "VISION.md"), "VISION.md")
+        (self.root / ".horsemen").mkdir()
+        (self.root / ".horsemen/VISION.md").write_text("# Vision\n")
+        self.assertEqual(layout.place(self.root, "PROGRESS.md"), ".horsemen/PROGRESS.md")
+
+    def test_a_linked_folder_is_never_a_record_home(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "VISION.md").write_text("# Secret\n")
+        project = self.root / "project"
+        project.mkdir()
+        (project / ".horsemen").symlink_to(outside)
+        self.assertFalse(layout.in_folder(project))
+
+    def test_init_creates_the_folder_and_keeps_public_files_in_the_root(self):
+        created = init_product(self.root)
+        self.assertIn(".horsemen/VISION.md", created)
+        self.assertIn("README.md", created)
+        self.assertFalse((self.root / "VISION.md").exists())
+        self.assertIn(".horsemen/", (self.root / "AGENTS.md").read_text())
+        self.assertEqual(init_product(self.root), [])
+
+    def test_init_asks_for_the_move_first(self):
+        (self.root / "PROGRESS.md").write_text("# Progress\n")
+        with self.assertRaisesRegex(ValueError, "migrate"):
+            init_product(self.root)
+
+    def test_check_reads_the_folder_and_reports_a_second_copy(self):
+        seed(self.root, PRODUCT, folder=True)
+        self.assertEqual(check_product(self.root), [])
+        (self.root / "PROGRESS.md").write_text(PRODUCT["PROGRESS.md"])
+        found = [(f["path"], f["code"]) for f in check_product(self.root)]
+        self.assertEqual(found, [("PROGRESS.md", "RECORD_DUPLICATE")])
+
+
+class Move(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "shelf"
+        self.root.mkdir()
+        git(self.root, "init", "-q", "-b", "main")
+        git(self.root, "remote", "add", "origin", "https://github.com/example/shelf.git")
+        seed(self.root, PRODUCT)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def read(self, name):
+        return (self.root / name).read_text()
+
+    def commit(self):
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "Seed")
+
+    def move(self, **options):
+        return folder.move(self.root, **options)
+
+    def test_preview_writes_nothing_then_apply_keeps_every_check_clean(self):
+        self.commit()
+        report = self.move()
+        self.assertEqual(report["findings"], [])
+        self.assertFalse(report["applied"])
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+        report = self.move(apply=True)
+        self.assertTrue(report["applied"])
+        self.assertEqual(sorted(p.name for p in (self.root / ".horsemen").glob("*.md")),
+                         ["ANATOMY.md", "BINARY.md", "DECISIONS.md", "DESIGN.md", "FEATURES.md", "PROGRESS.md", "VISION.md"])
+        self.assertEqual(sorted(p.name for p in self.root.glob("*.md")), ["AGENTS.md", "CHANGELOG.md", "README.md"])
+        self.assertEqual(check_product(self.root), [])
+        self.commit()
+        again = self.move(apply=True)
+        self.assertEqual((again["targets"], again["applied"]), ([], False))
+
+    def test_links_follow_in_both_directions(self):
+        self.write("docs/guide.md", "[Plan](../PROGRESS.md#2024-03-02) [Local](notes.md)\n\n[task]: ../FEATURES.md#print\n")
+        self.write("docs/notes.md", '<a href="/VISION.md">Why</a> <img src="../docs/shot.png">\n')
+        self.write("ANATOMY.md", PRODUCT["ANATOMY.md"].replace(
+            "## Map\n", "## Map\n- [`src/`](src/) [Run](./run.py) [Readme](README.md#quick-start) [Vision](VISION.md)\n"
+                        "- [Guide](docs/guide.md?plain=1) ![Shot](docs/a%20b.png) [Web](https://example.org/VISION.md)\n"))
+        self.commit()
+        self.move(apply=True)
+        self.assertEqual(self.read("docs/guide.md"),
+                         "[Plan](../.horsemen/PROGRESS.md#2024-03-02) [Local](notes.md)\n\n[task]: ../.horsemen/FEATURES.md#print\n")
+        self.assertIn('href="../.horsemen/VISION.md"', self.read("docs/notes.md"))
+        anatomy = self.read(".horsemen/ANATOMY.md")
+        for link in ("(../src/)", "(../run.py)", "(../README.md#quick-start)", "[Vision](VISION.md)",
+                     "(../docs/guide.md?plain=1)", "(../docs/a%20b.png)", "(https://example.org/VISION.md)"):
+            self.assertIn(link, anatomy)
+        self.assertIn("(.horsemen/FEATURES.md#export-a-list)", self.read("README.md"))
+
+    def test_samples_and_other_files_with_the_same_name_stay(self):
+        text = ("Run `cat PROGRESS.md`.\n\n```md\n[Plan](PROGRESS.md)\n```\n\n"
+                "<!-- [Plan](PROGRESS.md) -->\n[Theirs](brand/DESIGN.md) [Ours](DESIGN.md)\n")
+        self.write("CONTRIBUTING.md", text)
+        self.write("brand/DESIGN.md", "[Up](../DESIGN.md) [Here](DESIGN.md)\n")
+        self.commit()
+        self.move(apply=True)
+        self.assertEqual(self.read("CONTRIBUTING.md"), text.replace("[Ours](DESIGN.md)", "[Ours](.horsemen/DESIGN.md)"))
+        self.assertEqual(self.read("brand/DESIGN.md"), "[Up](../.horsemen/DESIGN.md) [Here](DESIGN.md)\n")
+
+    def test_agent_instructions_name_the_new_place(self):
+        self.write("AGENTS.md", "Read `PROGRESS.md`, VISION.md and [the map](ANATOMY.md). Imports: @FEATURES.md\nKeep brand/DESIGN.md.\n")
+        (self.root / "CLAUDE.md").symlink_to("AGENTS.md")
+        self.commit()
+        self.move(apply=True)
+        self.assertEqual(self.read("AGENTS.md"),
+                         "Read `.horsemen/PROGRESS.md`, .horsemen/VISION.md and [the map](.horsemen/ANATOMY.md). "
+                         "Imports: @.horsemen/FEATURES.md\nKeep brand/DESIGN.md.\n")
+        self.assertTrue((self.root / "CLAUDE.md").is_symlink())
+
+    def test_own_branch_urls_follow_but_pinned_and_foreign_urls_stay(self):
+        keep = ("https://github.com/example/shelf/blob/0123456789012345678901234567890123456789/PROGRESS.md "
+                "https://github.com/other/shelf/blob/main/PROGRESS.md")
+        self.write("docs/site.mdx", f"[Now](https://github.com/example/shelf/blob/main/PROGRESS.md#today) {keep}\n")
+        self.write("src/link.ts", 'export const url = "https://github.com/example/shelf/blob/main/PROGRESS.md";\n')
+        self.commit()
+        report = self.move(apply=True)
+        self.assertEqual(self.read("docs/site.mdx"),
+                         f"[Now](https://github.com/example/shelf/blob/main/.horsemen/PROGRESS.md#today) {keep}\n")
+        self.assertTrue(any("src/link.ts:1" in gap for gap in report["gaps"]))
+
+    def test_old_pointers_go_and_their_readers_reach_the_record(self):
+        self.write("TASTE.md", "<!-- horsemen: compatibility pointer -->\n\n# Moved to [DESIGN.md](DESIGN.md)\n")
+        self.write("docs/a.md", "[Taste](../TASTE.md)\n")
+        self.commit()
+        self.move(apply=True)
+        self.assertFalse((self.root / "TASTE.md").exists())
+        self.assertEqual(self.read("docs/a.md"), "[Taste](../.horsemen/DESIGN.md)\n")
+
+    def test_uncommitted_work_blocks_the_move(self):
+        self.commit()
+        self.write("PROGRESS.md", PRODUCT["PROGRESS.md"] + "\nUnsaved.\n")
+        report = self.move(apply=True)
+        self.assertEqual({f["code"] for f in report["findings"]}, {"MIGRATE_DIRTY"})
+        self.assertTrue((self.root / "PROGRESS.md").exists())
+        self.assertFalse(report["applied"])
+
+    def test_an_existing_folder_copy_blocks_the_move(self):
+        self.write(".horsemen/VISION.md", "# Newer\n")
+        self.commit()
+        report = self.move(apply=True)
+        self.assertEqual({f["code"] for f in report["findings"]}, {"MIGRATE_CONFLICT"})
+        self.assertEqual(self.read(".horsemen/VISION.md"), "# Newer\n")
+        self.assertTrue((self.root / "PROGRESS.md").exists())
+
+    def test_an_ignored_folder_blocks_the_move(self):
+        self.write(".gitignore", ".horsemen/\n")
+        self.commit()
+        report = self.move(apply=True)
+        self.assertEqual({f["code"] for f in report["findings"]}, {"MIGRATE_IGNORED"})
+        self.assertTrue((self.root / "VISION.md").exists())
+
+    def test_a_failed_write_restores_every_file(self):
+        self.commit()
+        real, calls = os.replace, []
+
+        def fail(source, target):
+            calls.append(target)
+            if len(calls) == 4:
+                raise OSError("disk full")
+            return real(source, target)
+
+        os.replace = fail
+        try:
+            with self.assertRaises(OSError):
+                self.move(apply=True)
+        finally:
+            os.replace = real
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+
+    def test_linked_records_are_refused(self):
+        (self.root / "VISION.md").rename(self.root / "why.md")
+        (self.root / "VISION.md").symlink_to("why.md")
+        self.commit()
+        report = self.move(apply=True)
+        self.assertEqual({f["code"] for f in report["findings"]}, {"MIGRATE_CONFLICT"})
+
+
+if __name__ == "__main__":
+    unittest.main()

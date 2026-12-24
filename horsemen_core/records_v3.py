@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import v3util, yaml_subset
+from .layout import DOCUMENTS, base, in_folder, in_root, place
 
 
 TEMPLATES = Path(__file__).with_name("templates_v3")
@@ -29,15 +30,27 @@ FRONT = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.S)
 
 
 def init_product(path, dry_run=False):
-    """Return the sorted names created (or planned); never replace a directory entry."""
+    """Return the sorted paths created (or planned); never replace a directory entry."""
+    from .folder import GUIDANCE
+
     root = Path(path)
-    existing = {entry.name for entry in root.iterdir()}
-    missing = sorted(REQUIRED.keys() - existing)
+    if in_root(root):
+        raise ValueError("Records are in the repository root. Run horsemen migrate first.")
+    if (root / ".horsemen").is_symlink():
+        raise ValueError("Use a real .horsemen folder.")
+    texts = {}
+    for name in REQUIRED:
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        if name not in DOCUMENTS:
+            text = re.sub(rf"\]\(({'|'.join(DOCUMENTS)})", r"](.horsemen/\1", text)
+        texts[place(root, name)] = text
+    texts["AGENTS.md"] = GUIDANCE + "\n"
+    missing = sorted(name for name in texts if not (root / name).exists() and not (root / name).is_symlink())
     if not dry_run:
+        (root / ".horsemen").mkdir(exist_ok=True)
         for name in missing:
-            data = (TEMPLATES / name).read_bytes()
-            with (root / name).open("xb") as out:
-                out.write(data)
+            with (root / name).open("x", encoding="utf-8") as out:
+                out.write(texts[name])
     return missing
 
 
@@ -113,20 +126,21 @@ def _missing(values, required):
     return [key for key in required if not values.get(key) or GAP.fullmatch(values[key])]
 
 
-def _links(root, name, lines, add, cache, proposed):
+def _links(root, path, lines, add, cache, proposed):
+    name, home = base(path), root / Path(path).parent
     for number, line in enumerate(lines, 1):
         for image, label, target in LINK.findall(re.sub(r"`[^`\n]*`", "code", line)):
             if image and name == "FEATURES.md":
                 if not label.strip():
                     add(number, "SCREENSHOT_ALT", "Image has no alt text.", "Describe what to look for.")
-                if not re.fullmatch(r"docs/screenshots/[a-z0-9]+(?:-[a-z0-9]+)*\.webp", target):
+                if not re.fullmatch(r"(?:\.\./)?docs/screenshots/[a-z0-9]+(?:-[a-z0-9]+)*\.webp", target):
                     add(number, "SCREENSHOT_PATH", "Unexpected screenshot path.",
                         "Use docs/screenshots/<feature-slug>.webp or link an asset in BINARY.md.")
             try:
                 url = urlsplit(target)
                 if url.scheme or url.netloc:
                     continue
-                dest = (root / (unquote(url.path) or name)).resolve()
+                dest = (home / (unquote(url.path) or name)).resolve()
                 if not target or not dest.is_relative_to(root):
                     raise ValueError
                 relative = dest.relative_to(root).as_posix()
@@ -281,37 +295,48 @@ def _history(name, parts, add):
 def check_product(path, *, proposed=None, shared=False):
     """Validate records, optionally overlaying a migration plan without writing it."""
     root = Path(path).resolve()
-    existing = {entry.name for entry in root.iterdir()}
+    if not root.is_dir():
+        raise NotADirectoryError(root)
     proposed = proposed or {}
-    for name, content in proposed.items():
-        if content is None:
-            existing.discard(name)
-        else:
-            existing.add(name)
+
+    def content(path):
+        """Text of a regular record, "" for a listed non-file, or None if it is absent."""
+        if path in proposed:
+            return proposed[path]
+        file = root / path
+        return None if file.is_symlink() or not file.is_file() else file.read_text(encoding="utf-8")
+
     findings, cache = [], {}
     for name in (() if shared else ("USAGE.md", "TASTE.md", *v3util.LEGACY, "PROGRESS.md")):
-        file = root / name
-        if name not in existing or not file.is_file() or file.is_symlink():
+        path = place(root, name, proposed) if name == "PROGRESS.md" else name
+        text = content(path)
+        if text is None:
             continue
-        text = proposed[name] if name in proposed else file.read_text(encoding="utf-8")
         if name == "PROGRESS.md" and not re.search(r"(?m)^## Shipped\s*$", visible(text)):
             continue
         if text.startswith(POINTER):
             continue
-        return [finding(root, name, 1, "LEGACY_RECORDS", "This child has legacy records.",
+        return [finding(root, path, 1, "LEGACY_RECORDS", "This child has legacy records.",
                         "Run horsemen migrate from the master workspace.")]
     names = ("VISION.md", "ANATOMY.md", "BINARY.md") if shared else (*REQUIRED, "DECISIONS.md")
+    if in_folder(root, proposed):
+        for name in DOCUMENTS:
+            text = content(name)
+            if text is not None and not text.startswith(POINTER):
+                findings.append(finding(root, name, 1, "RECORD_DUPLICATE", f"A second copy of .horsemen/{name}.",
+                                        "Merge it into .horsemen/ and delete the root copy."))
     for name in names:
-        def add(line, code, message, fix):
-            findings.append(finding(root, name, line, code, message, fix))
+        path = place(root, name, proposed)
 
-        if name == "DECISIONS.md" and name not in existing:
-            continue
-        file = root / name
-        if name not in existing or (name not in proposed and (file.is_symlink() or not file.is_file())):
+        def add(line, code, message, fix):
+            findings.append(finding(root, path, line, code, message, fix))
+
+        text = content(path)
+        if text is None:
+            if name == "DECISIONS.md" and not (root / path).is_symlink():
+                continue
             add(1, "RECORD_MISSING", f"Missing regular file {name}.", "Run horsemen init --product.")
             continue
-        text = proposed[name] if name in proposed else file.read_text(encoding="utf-8")
         lines = visible(text).splitlines()
         parts = list(sections(lines))
         headings = {title for _, title, _ in parts}
@@ -321,7 +346,7 @@ def check_product(path, *, proposed=None, shared=False):
             if heading not in headings:
                 add(1, "HEADING_MISSING", f"Missing ## {heading}.", f"Add ## {heading}.")
         if name in ("ANATOMY.md", "BINARY.md"):
-            _links(root, name, lines, add, cache, proposed)
+            _links(root, path, lines, add, cache, proposed)
             continue
         for line, title, body in parts:
             if title in REQUIRED.get(name, ()) and not any(s.strip() for s in body):
@@ -333,7 +358,7 @@ def check_product(path, *, proposed=None, shared=False):
                     item == "YYYY-MM-DD" or item in template
                     for item in PLACEHOLDER.findall(value)):
                 add(line, "PLACEHOLDER", "Unknown fact or template placeholder.", "Replace it with evidence.")
-        _links(root, name, lines, add, cache, proposed)
+        _links(root, path, lines, add, cache, proposed)
         if name == "PROGRESS.md":
             _diary(parts, add)
         elif name == "FEATURES.md":
