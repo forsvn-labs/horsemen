@@ -32,7 +32,7 @@
     value ? new Date(value).toLocaleDateString('en-GB',{...options,timeZone:'UTC'}) : 'Unknown';
   const heading = (title,extra = '') => `<div class="heading"><h2>${title}</h2><small>${extra}</small></div>`;
   const join = items => items.filter(Boolean).join('');
-  const plain = value => String(value || '').replace(/!?\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*`]/g,'').replace(/\s+/g,' ').trim();
+  const {plain,hasList} = C;
   const mission = r => plain(C.section(r?.content,'our-mission') || r?.content?.replace(/^#[^\n]*\n/,'').trim().split('\n\n')[0]);
   const notice = msg => `<p role="status">${esc(msg)}</p>`;
   const unavailable = () => notice('Workspace or product unavailable. Check membership and access, then refresh.');
@@ -77,6 +77,17 @@
     }
     for (const h of tmp.content.querySelectorAll('h2,h3,h4,h5,h6')) h.id = C.slug(h.textContent);
     return tmp.innerHTML;
+  }
+  // A field is one line of text in `tag`, or a list with its own layout.
+  function field(p,r,text,tag = '') {
+    if (hasList(text)) return `<div class="prose">${markup(p,r,text)}</div>`;
+    const line = markup(p,r,text || (tag ? 'Unknown' : ''),true);
+    return tag ? `<${tag}>${line}</${tag}>` : line;
+  }
+  function later(p,r,{next,blocked}) {
+    const part = (name,text) => `${name}:` + (hasList(text) ? `\n\n${text}\n\n` : ` ${text || 'Unknown'}\n`);
+    const html = markup(p,r,part('Next',next) + part('Blocked',blocked));
+    return hasList(next) || hasList(blocked) ? `<div class="prose">${html}</div>` : html;
   }
   const inks = [
     '<path d="M10 90A80 80 0 0 1 53 19L53 5 90 42 77 55 60 48 60 60 90 90Z"/><circle cx="62" cy="31" r="4.4" fill="var(--color-paper)"/><path d="M10 90 42 58V90Z" fill="var(--color-paper)"/>',
@@ -147,7 +158,7 @@
     return heading('Activity',entries.length ? date(entries[0].day.date,{month:'long',year:'numeric'}) : '') +
       (join(entries.map(({p,progress,day}) => `<article class="activity">${mark(p)}<div>
         <a href="${esc(url(p,'progress',day.date))}"><b>${esc(p.name)}</b><time>${date(day.date,{day:'numeric',month:'short'})}</time></a>
-        <p>${esc(plain(day.shipped) || 'Unknown')}</p>${markup(p,progress,day.proof,true)}</div></article>`)) || notice('No diary entries yet.'));
+        <p>${esc(plain(day.shipped) || 'Unknown')}</p>${field(p,progress,day.proof)}</div></article>`)) || notice('No diary entries yet.'));
   }
   async function workspacePage(items,shared,missing) {
     const master = shared?.shared || items[0].product.workspace;
@@ -202,7 +213,7 @@
       <p>${esc(mission(records.vision))}</p>${records.vision ? recordLink(p,'vision','Read the vision' + arrow,'btn') : ''}</div>${mark(p)}</section>
       ${state === 'incomplete' || state === 'missing' ? notice(`${state === 'missing' ? 'Missing records' : 'Incomplete records'}. Run horsemen init --product with the child path in your workspace.`) : ''}
       <div class="handoff"><section><h3>${recordLink(p,'progress',latest.date ? date(latest.date) : 'Diary')}</h3>
-      <p>${esc(plain(latest.shipped) || 'Unknown')}</p>${markup(p,records.progress,latest.proof,true)}</section>
+      <p>${esc(plain(latest.shipped) || 'Unknown')}</p>${field(p,records.progress,latest.proof)}</section>
       <section><h3>Up next</h3><p>${esc(plain(latest.next) || 'Unknown')}</p></section>
       <section><h3>${summary.blocked ? '<span class="flag">Blocked</span>' : 'Blocked'}</h3><p>${esc(plain(latest.blocked) || 'Unknown')}</p></section></div>
       ${heading('Records',`${coverage === null ? 'Unavailable' : coverage + ' / 8'}${p.local_only ? ' · Local only' : ''}`)}
@@ -218,12 +229,13 @@
     const months = [...new Set(days.map(d => d.date.slice(0,7)))];
     return `<div class="diary columns"><section><label>Browse months <select id="months">${join(months.map(m =>
       `<option value="${m}">${date(m+'-01',{month:'long',year:'numeric'})}</option>`))}</select></label>
-      ${join(days.map(d => `<article class="day" id="${d.date}"><time datetime="${d.date}"><b>${d.date.slice(-2)}</b>${date(d.date,{weekday:'long'})}</time>
-        <div><h2>${markup(p,r,d.shipped || 'Unknown',true)}</h2><p>${markup(p,r,d['for people'],true)}</p>
-        ${d !== latest ? `<p>Next: ${markup(p,r,d.next || 'Unknown',true)}<br>Blocked: ${markup(p,r,d.blocked || 'Unknown',true)}</p>` : ''}
-        ${markup(p,r,d.proof,true)}${d.more ? `<div class="prose">${markup(p,r,d.more)}</div>` : ''}</div></article>`))}</section>
-      <aside><section><h2>Up next</h2><p>${markup(p,r,latest.next || 'Unknown',true)}</p></section>
-      <h2>Waiting on</h2><p>${markup(p,r,latest.blocked || 'Unknown',true)}</p></aside></div>`;
+      ${join(days.map(d => `<article class="day" id="${d.date}" data-label="${esc(plain(d.shipped))}"><time datetime="${d.date}"><b>${d.date.slice(-2)}</b>${date(d.date,{weekday:'long'})}</time>
+        <div>${hasList(d.shipped) ? `<h2>Shipped</h2><div class="outcomes">${field(p,r,d.shipped)}</div>` : field(p,r,d.shipped,'h2')}
+        ${d['for people'] ? field(p,r,d['for people'],'p') : ''}
+        ${d !== latest ? later(p,r,d) : ''}
+        ${field(p,r,d.proof)}${d.more ? `<div class="prose">${markup(p,r,d.more)}</div>` : ''}</div></article>`))}</section>
+      <aside><section><h2>Up next</h2>${field(p,r,latest.next,'p')}</section>
+      <h2>Waiting on</h2>${field(p,r,latest.blocked,'p')}</aside></div>`;
   }
   function features(p,r) {
     const tasks = C.tasks(r.content);
@@ -365,7 +377,7 @@
         $('#no-tasks').hidden = tasks.some(t => !t.hidden);
       };
     }
-    for (const h of main.querySelectorAll('article [id], article[id]')) directory.set(url(p,key,h.id),h.querySelector('h2')?.textContent || h.textContent.slice(0,100));
+    for (const h of main.querySelectorAll('article [id], article[id]')) directory.set(url(p,key,h.id),h.dataset.label || h.querySelector('h2')?.textContent || h.textContent.slice(0,100));
     const loadImage = link => api.image(p,link);
     if (p.private && !p.working_copy) {
       for (const span of main.querySelectorAll('.md-image')) {
@@ -427,14 +439,15 @@
     for (const issue of issues) {
       const panel = document.createElement('div');
       panel.className = 'error-row';
-      panel.innerHTML = `<span role="status">${esc(issue.message)}</span> <button data-rescan>Retry</button>`;
+      const named = message => (issue.repo ? issue.repo + ': ' : '') + message;
+      panel.innerHTML = `<span role="status">${esc(named(issue.message))}</span> <button data-rescan>Retry</button>`;
       const button = panel.querySelector('button');
       button.onclick = async () => {
         if (!api.retry || !issue.repo) return location.reload();
         button.disabled = true;
         try { await show(await api.retry(issue.repo)); }
         catch (e) {
-          panel.querySelector('span').textContent = e.message;
+          panel.querySelector('span').textContent = named(e.message);
           button.disabled = false;
         }
       };

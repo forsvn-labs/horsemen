@@ -64,18 +64,24 @@
   const section = (text, id) => sections(text).find(s => s.id === id)?.body || '';
   const tasks = text => sections(section(text, 'features'), 3);
   const compact = text => text?.trim().replace(/\s+/g, ' ') || '';
+  // One line for an excerpt. Each list item becomes a sentence, or a part after a dot.
+  const plain = text => compact(String(text || '').replace(/^\s*[-*+]\s+/, '')
+    .replace(/([.!?:]?)\s*\n\s*[-*+]\s+/g, (_, end) => end ? end + ' ' : ' · ')
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*`]/g, ''));
+  // A wrapped sentence is one line. A list in a day's field keeps its lines, so that it stays a list.
+  const hasList = text => /^\s*(?:[-*+]|1[.)])\s+\S/m.test(text || '');
   function fields(body, list = false) {
-    const result = Object.create(null);
+    const result = Object.create(null), gap = list ? ' ' : '\n';
     let field;
     for (const line of body.split('\n')) {
       const m = line.match(/^([-*] )?\*\*([a-z ]+):\*\*\s*(.*)$/i);
       if (m && (!list || m[1])) {
         field = m[2].toLowerCase();
         const value = m[3].trim().replace(/^`(.*)`$/, '$1');
-        result[field] = result[field] ? `${result[field]} ${value}` : value;
-      } else if (field && (!list || /^\s+/.test(line))) result[field] += ' ' + line.trim();
+        result[field] = result[field] ? result[field] + gap + value : value;
+      } else if (field && (!list || /^\s+/.test(line))) result[field] += gap + (list ? line.trim() : line.trimEnd());
     }
-    for (const k of Object.keys(result)) result[k] = result[k].trim();
+    for (const k of Object.keys(result)) result[k] = list || hasList(result[k]) ? result[k].trim() : compact(result[k]);
     return result;
   }
   function validDate(day) {
@@ -185,7 +191,7 @@
     if (!validLocator(a) || !a.account) return 'Check the account and locator in BINARY.md before fetching.';
     return `Use ${a.account} from ANATOMY.md with read-only access. Confirm ${a.kind || 'file'} identity, selector and ${a.pinned ? 'pinned ' : ''}revision ${a.pinned || a.revision || 'unknown'} before downloading. ${fetchSteps(a)}`;
   }
-  const api = {paths, recordAt, recordPaths,  membership, groups, keys, files, slug, section, sections, tasks, summary, assets, freshness, original, recipe };
+  const api = {paths, recordAt, recordPaths, membership, groups, keys, files, slug, hasList, plain, section, sections, tasks, summary, assets, freshness, original, recipe };
   if (typeof module !== 'undefined') module.exports = api;
   else root.HorsemenCatalog = api;
 })(globalThis);
