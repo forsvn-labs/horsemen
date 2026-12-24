@@ -122,10 +122,14 @@ first, then `.horsemen/VISION.md`. Enter the target child repo and read the newe
         self.assertIn("WORKSPACE_MISMATCH", self.cli("migrate", "--all", "--apply", status=1))
         self.assertFalse((self.child / ".horsemen/FEATURES.md").exists())
         membership.write_text(content)
-        self.cli("migrate", "--all", "--apply")
+        applied = self.cli("migrate", "--all", "--apply")
         self.assertTrue((self.child / ".horsemen/FEATURES.md").exists())
         self.assertFalse((self.child / "FEATURES.md").exists())
         self.assertFalse((self.child / "USAGE.md").exists())
+        # The report names what this run left or removed, not files that only existed between its two steps.
+        self.assertNotRegex(applied, r"(?m)^Changed: (FEATURES|BINARY|DESIGN)\.md$")
+        self.assertRegex(applied, r"(?m)^Changed: USAGE\.md$")
+        self.assertRegex(applied, r"(?m)^Changed: \.horsemen/FEATURES\.md$")
         self.assertIn("No changes", self.cli("migrate", "pear"))
 
     def test_never_initialize_in_a_checkout_subdirectory(self):

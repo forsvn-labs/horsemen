@@ -52,14 +52,15 @@ const child = host({
     return {same, applied: result.products[0].applied, codes: result.findings.map(f => f.code)};
   },
   observe({dir, root, master, input}) {
-    // Migration moves each document into the folder. Only the old USAGE.md pointer stays in the root.
+    // Migration moves each document into the folder and leaves no pointer: links go straight to the new place.
     const file = (name: string) => [`${root}/.horsemen/${name}.md`, `${root}/${name}.md`].filter(existsSync).map(read)[0] ?? '';
     return {
       unchanged: master === (existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null),
-      preserved: !input || (file('VISION') === input.vision && read(input.path) === input.guide),
+      preserved: !input || (file('VISION') === input.vision && read(input.path) === (existsSync(`${root}/.horsemen/VISION.md`)
+        ? input.guide.replace(/(%55SAGE|USAGE)\.md/, '.horsemen/FEATURES.md') : input.guide)),
       moved: ['VISION', 'ANATOMY', 'PROGRESS', 'FEATURES', 'BINARY', 'DESIGN'].every(name =>
         existsSync(`${root}/.horsemen/${name}.md`) && !existsSync(`${root}/${name}.md`)),
-      pointer: file('USAGE').includes('.horsemen/FEATURES.md#export') && file('FEATURES').includes('### Export\n'),
+      pointer: !existsSync(`${root}/USAGE.md`) && file('FEATURES').includes('### Export\n'),
       asset: file('BINARY').includes('https://drive.google.com/file/d/pear/view'),
       history: input?.history.every(({date, text, proof}) => {
         const section = file('PROGRESS').split(`## ${date}\n`)[1]?.split('\n## ')[0];
@@ -92,7 +93,7 @@ export default test<Action, {done: string[]}, {child: typeof child}>({
     if (op === 'dirty' || op === 'conflict') assert(codes.includes(`MIGRATE_${op.toUpperCase()}`), `${op}-blocked`);
   },
   check({state, snapshots: {child: s}}) {
-    assert(s.unchanged && s.preserved, 'master-vision-and-guide-unchanged');
+    assert(s.unchanged && s.preserved, 'master-and-vision-unchanged-and-guide-follows');
     if (!state.done.includes('apply')) return;
     assert(s.moved, 'one-folder-holds-every-document');
     assert(s.pointer, 'incoming-guide-resolves');

@@ -281,6 +281,7 @@ def _forever(server):
 def _convert(target, apply, shared=False):
     """Convert v2 records if there are any, then move the documents into `.horsemen/`."""
     report = dict(repo=target.name, source_commit=None, targets=[], rewrites=[], gaps=[], findings=[], applied=False)
+    before = {name for name in migrate_v3.NAMES if (target / name).is_file()}
     if not shared:
         report = migrate_v3.migrate(target, apply=apply)
         if report["findings"]:
@@ -293,6 +294,9 @@ def _convert(target, apply, shared=False):
         report[key] = report[key] + [item for item in moved[key] if item not in report[key]]
     report["source_commit"] = report["source_commit"] or moved["source_commit"]
     report["applied"] = report["applied"] or moved["applied"]
+    if report["applied"]:  # Leave out files that only existed between the two steps.
+        report["targets"] = [name for name in report["targets"] if name in before or name not in migrate_v3.NAMES
+                             or (target / name).is_file()]
     return report
 
 
