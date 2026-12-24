@@ -295,6 +295,18 @@
         ],
         "createdAt": "2026-12-16T09:02:03.705Z",
         "reason": "agent: Horsemen brand paper (DESIGN.md paper #F7F5EB) in a print-media page"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "archivo",
+        "createdAt": "2026-12-24T11:24:57.163Z",
+        "reason": "Claude decided: DESIGN.md says each Library theme brings its own type; the font ships in web/assets/fonts and is credited in NOTICE.txt"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "unifraktur",
+        "createdAt": "2026-12-24T11:24:57.180Z",
+        "reason": "Claude decided: DESIGN.md says each Library theme brings its own type; the font ships in web/assets/fonts and is credited in NOTICE.txt"
       }
     ]
   }
