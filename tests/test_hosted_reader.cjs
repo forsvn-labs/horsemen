@@ -234,7 +234,7 @@ test('a first discovery reads every repository in one request and matches the fu
   assert.deepEqual(github.calls, []);
   assert.deepEqual(github.batches, [['example/alpha', 'example/beta', 'example/plain']]);
   assert.deepEqual(fast.projects, full.projects);
-  assert.deepEqual([...cache], [...slowCache]);
+  assert.ok(cache.size); assert.deepEqual(cache, slowCache);  // Maps compare by key. Their order has no meaning.
   assert.equal(fast.phase, 'ready');
 });
 
