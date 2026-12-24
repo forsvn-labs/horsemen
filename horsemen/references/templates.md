@@ -1,6 +1,8 @@
 # Product templates
 
-Use the first three blocks at the master root and all eight at each child root.
+Use the first three blocks in the master's `.horsemen/`. In each child put README
+and CHANGELOG in the root, and the others in `.horsemen/`. The links below are
+for files side by side; `horsemen init` writes them for their real places.
 Replace placeholders and example links with evidence. Follow the
 [writing standard](standard.md). DECISIONS.md is optional in a child.
 

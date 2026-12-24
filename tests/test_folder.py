@@ -160,6 +160,18 @@ class Move(unittest.TestCase):
         self.assertFalse((self.root / "TASTE.md").exists())
         self.assertEqual(self.read("docs/a.md"), "[Taste](../.horsemen/DESIGN.md)\n")
 
+    def test_code_that_opens_a_moved_record_is_listed_once_per_file(self):
+        self.write("app/load.ts", 'const a = read("VISION.md");\nconst b = read(`${root}/PROGRESS.md#today`);\n')
+        self.write("ops/product.json", '{"brand": "../DESIGN.md", "note": "Rules: DESIGN.md Typography says so"}\n')
+        self.write("ci.yml", "paths:\n  - FEATURES.md\n")
+        self.write("proto.html", "<p>ANATOMY.md and VISION.md</p>\n")
+        self.write("other.py", 'open("docs/VISION.md"); open("REVISION.md")\n')
+        self.commit()
+        gaps = [gap for gap in self.move()["gaps"] if "may open a moved record" in gap]
+        self.assertEqual(gaps, ["app/load.ts:1,2: may open a moved record. Check the path.",
+                                "ci.yml:2: may open a moved record. Check the path.",
+                                "ops/product.json:1: may open a moved record. Check the path."])
+
     def test_uncommitted_work_blocks_the_move(self):
         self.commit()
         self.write("PROGRESS.md", PRODUCT["PROGRESS.md"] + "\nUnsaved.\n")

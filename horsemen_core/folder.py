@@ -91,6 +91,21 @@ def _broken(findings):
     return Counter(f["code"] for f in findings if f["code"] in ("LINK_BROKEN", "ANCHOR_MISSING"))
 
 
+def _openers(root):
+    """Lines of code or settings that may open a record by its old path. Prose that only names one is not listed."""
+    quoted = rf"[\"'`]([^\"'`]*[.}}~]/)?({NAMES})\.md(#[^\"'`]*)?[\"'`]|/(main|master|HEAD)/({NAMES})\.md"
+    bare = rf"(^|[^A-Za-z0-9_/-])({NAMES})\.md"  # A shell or a workflow needs no quotes.
+    documents = [f":(exclude,icase)*.{kind}" for kind in ("md", "mdx", "markdown", "canvas")]
+    found = {}
+    for pattern, places in ((quoted, [".", *documents]), (bare, ["*.sh", "*.yml", "*.yaml", "*Makefile", "*Dockerfile"])):
+        rows = git(root, "grep", "-nIzE", "--untracked", pattern, "--", *places, ok_codes=(0, 1)) or ""
+        for row in rows.splitlines():
+            name, line, _ = row.split("\0", 2)
+            if line not in found.setdefault(name, []):
+                found[name].append(line)
+    return {name: sorted(lines, key=int) for name, lines in sorted(found.items())}
+
+
 def move(path, apply=False, dirty_ok=False, shared=False):
     """Preview or apply the move. Any finding blocks it; gaps need a person."""
     root = Path(path).resolve()
@@ -184,13 +199,8 @@ def move(path, apply=False, dirty_ok=False, shared=False):
             if row and not dirty_ok and not (row.startswith("??") and not report["source_commit"]):
                 block(row[3:], "MIGRATE_DIRTY", "Uncommitted change in a file that the move edits.",
                       "Commit or save the change and preview again.")
-        code = git(root, "grep", "-nIE", "--untracked", rf"(^|[^A-Za-z0-9_/.-])({NAMES})\.md|/(main|master|HEAD)/({NAMES})\.md",
-                   "--", ".", ":(exclude,icase)*.md", ":(exclude,icase)*.mdx", ":(exclude,icase)*.markdown",
-                   ":(exclude)*.canvas", ok_codes=(0, 1)) or ""
-        for row in code.splitlines():
-            place_, _, rest = row.partition(":")
-            line, _, sample = rest.partition(":")
-            report["gaps"].append(f"{place_}:{line}: names a moved record: {' '.join(sample.split())[:90]}")
+        for place_, lines in _openers(root).items():
+            report["gaps"].append(f"{place_}:{','.join(lines)}: may open a moved record. Check the path.")
     before = _broken(check_product(root, shared=shared))
     after = _broken(check_product(root, proposed=files, shared=shared))
     if after - before:

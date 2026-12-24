@@ -3,7 +3,8 @@
 Use the [templates](templates.md) for headings and fields. Keep workspace
 direction, shared systems and originals in the master's VISION, ANATOMY and
 BINARY. Each child documents its own use of shared accounts and assets.
-Link by task or ID. No word quotas.
+Link by task or ID. No word quotas. Every document below lives in
+`.horsemen/`, except README and CHANGELOG, which stay in the root.
 Write `None` for a verified empty collection and `Unknown` for a gap. Report
 missing required facts; ask for evidence instead of filling in a guess.
 

@@ -23,3 +23,30 @@ Open Font License 1.1, full text in OFL.txt. Copyright lines:
   Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
   Copyright (c) 2010 j. 'mach' wust with Reserved Font Name UnifrakturMaguntia.
   Copyright (c) 2009 Peter Wiegel.
+
+The Library (web/library) sets each theme in its own faces, all from Google
+Fonts, subset to Latin and Vietnamese and otherwise unmodified:
+  Gazette: Newsreader, Unifraktur. Manifesto: Anton, Archivo.
+  Magazine: Playfair. Diary: Shantell Sans. Blueprint: Saira, Saira Stencil.
+  Transit: Cabin. Cartridge: Handjet. Teletext: VT323.
+  Codex: Grenze Gotisch, EB Garamond. Observatory: Cormorant Upright, Spectral.
+  Dossier: Courier Prime, Saira Stencil; Cousine for Vietnamese letters.
+  Field Guide: Alegreya.
+Each is under the SIL Open Font License 1.1, full text in OFL.txt, and none
+reserves a font name except UnifrakturMaguntia above. Copyright lines:
+  Copyright 2005 The Playfair Project Authors (https://github.com/clauseggers/Playfair)
+  Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+  Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+  Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira)
+  Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)
+  Copyright 2018 The Cabin Project Authors (https://github.com/impallari/Cabin)
+  Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)
+  Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
+  Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+  Copyright 2011 The VT323 Project Authors (peter.hull@oikoi.com)
+  Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+  Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+  Copyright 2017 The Spectral Project Authors (https://github.com/productiontype/Spectral)
+  Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime)
+  Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
+  Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)

@@ -29,4 +29,4 @@ package-dir = {"horsemen_core.web" = "web"}
 
 [tool.setuptools.package-data]
 horsemen_core = ["templates_v3/*.md"]
-"horsemen_core.web" = ["index.html", "catalog.css", "catalog.js", "viewer.js", "media.js", "markdown.js", "assets/fonts/outfit.woff2", "assets/fonts/Outfit-OFL.txt", "assets/icons/knight.svg", "assets/wall/*.webp", "vendor/mermaid.*", "assets/fonts/opaline.woff2", "assets/fonts/newsreader*.woff2", "assets/fonts/caveat.woff2", "assets/fonts/unifraktur.woff2", "assets/fonts/OFL.txt", "assets/fonts/NOTICE.txt", "press/index.html", "press/*/*.html", "press/*/*.css", "press/*/*.js", "press/promo/*.webp", "press/promo/shots/*.webp"]
+"horsemen_core.web" = ["index.html", "catalog.css", "catalog.js", "viewer.js", "media.js", "markdown.js", "assets/fonts/*.woff2", "assets/fonts/Outfit-OFL.txt", "assets/icons/knight.svg", "assets/wall/*.webp", "vendor/mermaid.*", "assets/fonts/OFL.txt", "assets/fonts/NOTICE.txt", "library/*.*", "library/themes/*.*", "press/index.html", "press/*/*.html", "press/*/*.css", "press/*/*.js", "press/promo/*.webp", "press/promo/shots/*.webp"]

@@ -1,6 +1,8 @@
-# Migrate v2 to v3
+# Migrate into `.horsemen/`
 
-Legacy records are migration input only. Migrate before other record work.
+`horsemen migrate` does two things. It converts v2 records, if there are any.
+Then it moves the documents from the root into `.horsemen/`. README and
+CHANGELOG stay in the root. Migrate before other record work.
 A migration preview is not permission to apply.
 
 ## Discover and preview
@@ -21,6 +23,19 @@ A migration preview is not permission to apply.
    indexed children individually. Review the source commit, destination
    files, link rewrites and gaps. Skip dirty targets and conflicting
    destinations. Leave unresolved work in preview.
+
+## What the move changes
+
+- Relative links into, out of and between the documents follow the move, in
+  every tracked Markdown file. So do links to the repo's own default branch.
+  Commit-pinned and foreign URLs stay.
+- Old `USAGE.md` and `TASTE.md` pointers go away. Their readers now link to
+  the document itself.
+- AGENTS.md gets a short managed block that names the folder.
+- Code that opens `VISION.md` or another document by path does not change.
+  Search for it and update it in the same commit.
+- An uncommitted record, a second copy in `.horsemen/`, or an ignored
+  `.horsemen/` stops the move with a finding.
 
 ## Preserve the evidence
 
