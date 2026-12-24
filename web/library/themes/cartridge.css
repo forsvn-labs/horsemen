@@ -5,7 +5,7 @@ body{background:conic-gradient(#cddf9a 25%,var(--ground) 0 50%,#cddf9a 0 75%,var
 .tiles small,.hint,.kit .ver,.kit .src,.new{font-size:1.05rem}
 h1,h2,h3,h4{font-weight:700;letter-spacing:.01em}
 #bar{height:var(--bar)}.chip{border:3px solid var(--d0);width:.9rem;height:.9rem;background:var(--d1)}[data-state=blocked] .chip{background:var(--d0)}.icon{stroke-linecap:square;stroke-linejoin:miter;stroke-width:2.2}
-code{background:var(--d2);font-size:.95em}
+code{background:var(--code-bg,var(--d2));font-size:.95em}
 .page{max-width:84rem}
 .cover,.part,.day,.decision,.release,.intro,.standing [data-field],.asset,.world-talk{--e:4px;background:var(--surface);border:var(--e) solid var(--d0);box-shadow:inset 0 0 0 4px var(--surface),inset 0 0 0 8px var(--d2);padding:1.75rem 2rem;clip-path:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px))}
 .cover{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 2rem;align-items:center;margin-bottom:1.5rem}.cover .sprite{grid-row:1/4;width:clamp(5rem,11vw,9.5rem);image-rendering:pixelated}.cover h1{font-size:clamp(3rem,8vw,6.5rem);line-height:.85;font-weight:750}.cover>*{grid-column:2}.cover .sprite{grid-column:1}
@@ -13,11 +13,11 @@ code{background:var(--d2);font-size:.95em}
 .part,.day,.decision,.release{margin-top:1.5rem}.intro{max-width:none;margin-bottom:1.5rem}
 .part>h2,.day h2,.decision h2,.release h2{font-size:2.3rem;margin-bottom:.75rem}
 .day,.day:first-child,.decision:first-child,.release:first-child{border:4px solid var(--d0);padding:1.75rem 2rem}.days,.features{display:grid;gap:0}
-.day.is-blocked .field[data-field=blocked]{background:var(--d0);color:var(--d3);border:0;--code-bg:var(--d1);--ink-2:var(--d3)}.day.is-blocked .field[data-field=blocked] h3{color:var(--d3)}
+.day.is-blocked .field[data-field=blocked]{background:var(--d0);color:var(--d3);border:0;--code-bg:color-mix(in srgb,currentColor 14%,transparent);--ink-2:var(--d3)}.day.is-blocked .field[data-field=blocked] h3{color:var(--d3)}
 .feature+.feature{border-top:4px dotted var(--d1);padding-top:1.75rem;margin-top:1.75rem}
 .kit li{border:0;grid-template-columns:3rem minmax(0,1fr) auto;gap:.1rem .9rem}.kit li .sprite{grid-row:1/4;width:3rem;height:3rem;image-rendering:pixelated}.kit .job,.kit .src{grid-column:2/-1}.kit h4{font-size:1.75rem}
 .asset{background:var(--surface)}.asset .sprite{width:4rem;image-rendering:pixelated}
-.vault{gap:1rem}.standing{gap:1rem}.standing [data-field=blocked]{background:var(--d0);color:var(--d3);box-shadow:inset 0 0 0 4px var(--d0),inset 0 0 0 8px var(--d1);--code-bg:var(--d1)}.standing[data-state] [data-field=blocked] h3{color:var(--d3)}
+.vault{gap:1rem}.standing{gap:1rem}.standing [data-field=blocked]{background:var(--d0);color:var(--d3);box-shadow:inset 0 0 0 4px var(--d0),inset 0 0 0 8px var(--d1);--code-bg:color-mix(in srgb,currentColor 14%,transparent)}.standing[data-state] [data-field=blocked] h3{color:var(--d3)}
 .docs a{border-top:4px dotted var(--d2)}.docs b{font-size:1.55rem}.docs li:hover a{background:var(--d2)}
 .gallery img,.md-image img{filter:grayscale(1) contrast(1.25) sepia(.4) hue-rotate(45deg);border:4px solid var(--d0)}
 .diagram{border:4px solid var(--d0);background:var(--surface)}.mark{border:3px solid}
@@ -31,4 +31,4 @@ code{background:var(--d2);font-size:.95em}
 .world-talk{min-height:11rem;margin-top:1rem;display:grid;gap:.25rem;align-content:start}.world-talk h2{font-size:2rem}.world-talk p{font-size:1.4rem;line-height:1.25;max-width:80ch}
 .quests{margin-top:1.5rem}.quests ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:.9rem 2rem}.quests a{font-weight:750}
 @media (max-width:860px){.town{font-size:1rem;padding:.1rem .3rem}.world{overflow-x:auto}.world .field-of-play{min-width:46rem}.cover{grid-template-columns:1fr}.cover>*,.cover .sprite{grid-column:1;grid-row:auto}.cover,.part,.day,.day:first-child,.intro{padding:1.25rem 1.25rem}.world-title{display:block}.world-title p{text-align:left;margin-top:.5rem}}
-.field-of-play{position:relative}
+.field-of-play{position:relative}.touch{display:none}@media (pointer:coarse){.touch{display:inline}.keys{display:none}}

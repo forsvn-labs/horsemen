@@ -18,6 +18,6 @@ Library.wear('gazette', (() => {
         '<section class="fold"><h2>What comes next</h2><ul class="tomorrow">' + news.filter(p => p.next).map(p => '<li><a href="' + href(p) + '">' + esc(p.name) + '</a><span>' + esc(L.clip(p.next, 150)) + '</span></li>').join('') + '</ul></section>' +
         '<section class="fold"><h2>In this edition</h2><ul class="index">' + L.byName.map(p => '<li><b><a href="' + href(p) + '">' + esc(p.name) + '</a></b><p>' + p.docs.map(d => '<a href="' + href(p, d) + '">' + d.label + '</a>').join(', ') + '</p></li>').join('') + '</ul></section>';
     },
-    cover: ({ p, d }, kit) => '<div class="running"><span class="flag">' + paper() + '</span><span>' + (d ? esc(p.name) : p.date ? when(p.date, year) : '') + '</span></div><header class="cover inside"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
+    cover: ({ p, d }, kit) => '<div class="running"><span class="flag">' + paper() + '</span><span>' + (d ? esc(p.name) : p.date ? when(p.date, year) : '') + '</span></div><header class="cover inside"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + L.lede(p, d) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
   };
 })());

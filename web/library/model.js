@@ -65,6 +65,12 @@
     return '';
   }
 
+  /* The paragraph above the first section. The cover shows it, so the body does not repeat it. */
+  function opening(text) {
+    const top = front(text).body.replace(/<!--[^]*?-->/g, '').split(/^## /m)[0].replace(/^#\s+.*$/m, '').trim().split(/\n\s*\n/)[0]?.trim() || '';
+    return top && top.length < 320 && !/^(#|\||[-*+] |\d+\. |>|<|```|!\[|\[!\[|\*\*[^*]+:\*\*)/.test(top) ? top : '';
+  }
+
   function shelf(raw, workspace) {
     const records = raw.records || (raw.vision ? { VISION: raw.vision } : {}), places = raw.paths || {};
     const at = name => (raw.path && raw.path !== '.' ? raw.path + '/' : '') + (places[name] || '.horsemen/' + name + '.md');
@@ -72,7 +78,7 @@
                 remote: raw.remote || '', shots: workspace ? [] : Press.shots(raw), phones: workspace ? [] : Press.shots(raw, 'phone'), images: raw.images || [] };
     p.docs = DOCS.filter(d => records[d.key.toUpperCase()]).map(d => {
       const name = d.key.toUpperCase(), text = records[name];
-      return { ...d, name, text, path: at(name), base: HOST + at(name), outline: outline(text), words: plain(text).split(' ').length, lead: lead(text) };
+      return { ...d, name, text, path: at(name), base: HOST + at(name), outline: outline(text), words: plain(text).split(' ').length, lead: lead(text), opening: opening(text) };
     });
     const mission = sections(records.VISION, 2).find(s => /mission/i.test(s.title)) || sections(records.VISION, 2).find(s => s.title && s.body);
     p.mission = mission ? clip(mission.body.split(/\n\s*\n/)[0], 240) : lead(records.README);

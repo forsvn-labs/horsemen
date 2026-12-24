@@ -10,6 +10,6 @@ Library.wear('manifesto', (() => {
   return {
     home: () => '<header class="poster">' + forms(L.workspace.id) + '<h1' + (L.workspace.name.length > 9 ? ' class="long"' : '') + '>' + esc(L.workspace.name) + '</h1><p class="slab">' + esc(L.workspace.mission || 'Every project. One room.') + '</p></header><div class="ranks">' +
       L.recent.map(p => '<article class="rank"><h2><a href="' + href(p) + '">' + esc(p.name) + '</a></h2><div><p>' + esc(L.clip(p.mission, 170)) + '</p>' + (p.blocked || p.next ? '<p class="order"><b>' + (p.blocked ? 'Blocked.' : 'Next.') + '</b> ' + esc(L.clip(p.blocked || p.next, 140)) + '</p>' : '') + '</div></article>').join('') + '</div>',
-    cover: ({ p, d }, kit) => '<header class="cover sheetposter">' + forms(p.id + (d?.key || ''), true) + '<h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + esc(d ? d.key === 'vision' ? p.name : d.lead || d.about : p.mission) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
+    cover: ({ p, d }, kit) => '<header class="cover sheetposter">' + forms(p.id + (d?.key || ''), true) + '<h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + (d?.key === 'vision' ? esc(p.name) : L.lede(p, d)) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
   };
 })());

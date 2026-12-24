@@ -45,10 +45,10 @@ Library.wear('cartridge', (() => {
     for (const t of w.towns) { sprite(g, ART[t.p.docs.length > 7 ? 'castle' : 'house'], (t.x - 1) * T, (t.y - 1) * T, 2); if (t.p.blocked) sprite(g, ART.flag, (t.x + 1) * T - 2, (t.y - 1) * T - 5); }
   }
   return {
-    home: () => '<header class="world-title"><h1>' + esc(L.workspace.name) + '</h1><p>Walk with the arrow keys. Press Enter to go in.<br>A flag marks a blocked project.</p></header>' +
+    home: () => '<header class="world-title"><h1>' + esc(L.workspace.name) + '</h1><p><span class="keys">Walk with the arrow keys. Press Enter to go in.</span><span class="touch">Tap a castle to go in.</span><br>A flag marks a blocked project.</p></header>' +
       '<div class="world"><div class="field-of-play"><canvas width="' + W * T + '" height="' + H * T + '" aria-hidden="true"></canvas></div></div><section class="world-talk" aria-live="polite"></section>' +
       '<section class="part quests"><h2>Open quests</h2><ul>' + L.recent.filter(p => p.next).map(p => '<li><a href="' + href(p) + '">' + esc(p.name) + '</a> ' + esc(L.clip(p.next, 110)) + '</li>').join('') + '</ul></section>',
-    cover: ({ p, d }, kit) => '<header class="cover" data-sprite="' + (d ? 'item:' + esc(p.id + d.key) : p.docs.length > 7 ? 'castle' : 'house') + '"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
+    cover: ({ p, d }, kit) => '<header class="cover" data-sprite="' + (d ? 'item:' + esc(p.id + d.key) : p.docs.length > 7 ? 'castle' : 'house') + '"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + L.lede(p, d) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
     mount(stage, c) {
       const cover = stage.querySelector('[data-sprite]'); if (cover) cover.prepend(cover.dataset.sprite.startsWith('item:') ? item(cover.dataset.sprite) : big(cover.dataset.sprite));
       for (const li of stage.querySelectorAll('.kit li')) li.prepend(item(li.querySelector('b').textContent));

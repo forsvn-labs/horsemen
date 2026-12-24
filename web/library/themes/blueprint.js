@@ -23,7 +23,7 @@ Library.wear('blueprint', (() => {
         '<p class="legend"><span><i></i>Open for work: the room shows its next step</span><span><i class="hatch"></i>Blocked: the room shows what it waits for</span></p>' +
         '<section class="list-all"><h2>Schedule of rooms</h2><ul>' + L.byName.map(p => '<li><b><a href="' + href(p) + '">' + esc(p.name) + '</a></b><br>' + p.docs.map(d => '<a href="' + href(p, d) + '">' + d.label + '</a>').join(', ') + '</li>').join('') + '</ul></section>';
     },
-    cover: ({ p, d }) => '<header class="cover"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p>' +
+    cover: ({ p, d }) => '<header class="cover"><h1>' + (d ? d.label : esc(p.name)) + '</h1><p class="lede">' + L.lede(p, d) + '</p>' +
       block(d ? [['Project', p.name], ['File', d.path], ['Sheet', p.docs.indexOf(d) + 1 + ' of ' + p.docs.length], ['Last revised', p.date && L.when(p.date, { month: 'long', day: 'numeric', year: 'numeric' })]] : [['Project', p.name], ['Sheets', String(p.docs.length)], ['Tools', p.stack.length ? String(p.stack.length) : ''], ['Originals in the vault', p.vault.length ? String(p.vault.length) : ''], ['Last revised', p.date && L.when(p.date, { month: 'long', day: 'numeric', year: 'numeric' })]]) + '</header>',
   };
 })());

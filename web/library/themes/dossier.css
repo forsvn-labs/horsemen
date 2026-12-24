@@ -16,8 +16,8 @@ code{background:none;padding:0;font-weight:700;font-size:1em}
 .folder:nth-child(3n+2){--manila:#cfae72}.folder:nth-child(3n){--manila:#e2c88f}
 .folder:hover,.folder:focus-within{translate:0 -1.1rem}
 .folder p{line-height:1.4;max-width:74ch}.folder .tab:hover{text-decoration:underline}.folder:last-child .front{border-radius:9px;padding-bottom:2.4rem}
-.stamp{align-self:start;border:4px solid currentColor;border-radius:4px;padding:.3rem .7rem .15rem;font:400 1.35rem/1.1 "Saira Stencil";text-transform:uppercase;letter-spacing:.05em;color:#9d2419;rotate:-7deg;opacity:.88;mix-blend-mode:multiply;white-space:nowrap}
-.stamp.next{color:#254b7d;rotate:4deg}.stamp.quiet{color:#5c5140}
+.stamp{align-self:start;justify-self:end;border:4px solid currentColor;border-radius:4px;padding:.3rem .7rem .15rem;font:400 1.35rem/1.1 "Saira Stencil";text-transform:uppercase;letter-spacing:.05em;color:#6f130d;rotate:-7deg;opacity:.92;mix-blend-mode:multiply;white-space:nowrap}
+.stamp.next{color:#17325a;rotate:4deg}.stamp.quiet{color:#443b2e}
 
 /* the open folder */
 .page:not(.page-home){position:relative;max-width:82rem;width:calc(100% - 2.5rem);margin:1.75rem auto 3rem;padding:0 0 3rem}
@@ -36,4 +36,4 @@ code{background:none;padding:0;font-weight:700;font-size:1em}
 .docs b{font-size:1.15rem}.diagram{background:#fff}.gallery img{filter:grayscale(1) contrast(1.05)}
 .standing [data-field=shipped] p,.day [data-field=shipped] .prose>p:first-child{background:linear-gradient(#f7e36a99,#f7e36a99) 0 60%/100% 1.1em no-repeat;background:none}
 .turn{border-top:2px solid;margin-top:3.5rem}
-@media (max-width:860px){.page:not(.page-home){width:calc(100% - .8rem);margin-top:.75rem}.tabs{flex-wrap:nowrap;overflow-x:auto;padding-inline:.6rem;scrollbar-width:none;padding-top:.25rem}.tabs a{flex:none;padding:.7rem .8rem}.folder .tab{margin-left:calc(var(--t)*5%)}.folder .front{grid-template-columns:1fr;padding:1rem 1.1rem 6rem}.folder .stamp{justify-self:start;font-size:1.1rem}.cover{grid-template-columns:1fr}.cover>*,.cover .stamp,.clipped{grid-column:1;grid-row:auto;justify-self:start}.cover .stamp{margin-block:1rem}.clipped{margin-top:2.2rem}}
+@media (max-width:860px){.page:not(.page-home){width:calc(100% - .8rem);margin-top:.75rem;overflow-x:clip;overflow-clip-margin:.4rem}.tabs{flex-wrap:nowrap;overflow-x:auto;padding-inline:.6rem;scrollbar-width:none;padding-top:.25rem}.tabs a{flex:none;padding:.7rem .8rem}.folder .tab{margin-left:calc(var(--t)*5%)}.folder .front{grid-template-columns:1fr;padding:1rem 1.1rem 6rem}.folder .stamp{justify-self:start;font-size:1.1rem}.cover{grid-template-columns:1fr}.cover>*,.cover .stamp,.clipped{grid-column:1;grid-row:auto;justify-self:start}.cover .stamp{margin-block:1rem}.clipped{margin-top:2.2rem}}

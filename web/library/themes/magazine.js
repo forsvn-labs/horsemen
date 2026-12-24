@@ -10,6 +10,6 @@ Library.wear('magazine', (() => {
         '<div class="subject">' + (lead?.shots[0] ? '<img src="' + esc(lead.shots[0].src) + '" alt="' + esc(lead.name) + '">' : '<b aria-hidden="true">' + esc((lead?.name || L.workspace.name)[0]) + '</b>') + '</div><div class="lines">' + rest.slice(2, 5).map(line).join('') + '</div></header>' +
         '<section class="spread"><h2>Contents</h2><ol class="toc">' + L.recent.map(p => '<li><span class="pg" title="' + pages(p) + ' pages">' + starts.get(p) + '</span><div><h3><a href="' + href(p) + '">' + esc(p.name) + '</a></h3><p>' + esc(p.mission) + '</p>' + (p.docs.length ? '<ul class="docs mini">' + p.docs.map(d => '<li><a href="' + href(p, d) + '"><b>' + d.label + '</b></a></li>').join('') + '</ul>' : '') + '</div></li>').join('') + '</ol></section>';
     },
-    cover: ({ p, d }, kit) => '<header class="cover opener' + (d ? '' : ' big') + '"><h1>' + (d ? '<em>' + d.label + '</em>' : esc(p.name)) + '</h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
+    cover: ({ p, d }, kit) => '<header class="cover opener' + (d ? '' : ' big') + '"><h1>' + (d ? '<em>' + d.label + '</em>' : esc(p.name)) + '</h1><p class="lede">' + L.lede(p, d) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
   };
 })());

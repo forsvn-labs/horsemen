@@ -9,6 +9,6 @@ Library.wear('diary', (() => {
         '<ul class="album">' + live.slice(0, 12).map(p => '<li><div class="photo' + (p.shots[0] ? '' : ' scrap') + '"><a href="' + href(p) + '">' + (p.shots[0] ? '<img src="' + esc(p.shots[0].src) + '" alt="" loading="lazy">' : '<p>' + esc(L.clip(p.latest.headline, 110)) + '</p>') + '<span>' + esc(p.name) + ', ' + when(p.date, { month: 'short', day: 'numeric' }) + '</span></a></div></li>').join('') + '</ul>' +
         '<section class="part"><h2>All pages</h2><ul class="all-pages">' + L.byName.map(p => '<li><b><a href="' + href(p) + '">' + esc(p.name) + '</a></b><br>' + p.docs.map(d => '<a href="' + href(p, d) + '">' + d.label.toLowerCase() + '</a>').join(', ') + '</li>').join('') + '</ul></section>';
     },
-    cover: ({ p, d }, kit) => '<header class="cover"><h1><u>' + (d ? d.label : esc(p.name)) + '</u></h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
+    cover: ({ p, d }, kit) => '<header class="cover"><h1><u>' + (d ? d.label : esc(p.name)) + '</u></h1><p class="lede">' + L.lede(p, d) + '</p>' + (d ? kit.facts(p, d) : '') + '</header>',
   };
 })());

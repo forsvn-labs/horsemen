@@ -41,7 +41,7 @@
   const states = { blocked: 'Blocked', next: 'Next', quiet: 'No next step recorded' };
   const docLinks = (p, cls = 'docs') => '<ul class="' + cls + '">' + p.docs.map(d => '<li><a href="' + href(p, d) + '">' + icon(d.key) + '<span><b>' + d.label + '</b><small>' + esc(d.lead || d.about) + '</small></span></a></li>').join('') + '</ul>';
   const standing = p => p.latest ? '<div class="standing" data-state="' + p.state + '">' + [['Shipped', p.latest.shipped], ['Next', p.next], ['Blocked', p.blocked]].filter(([, v]) => v)
-    .map(([k, v]) => '<div data-field="' + k.toLowerCase() + '"><h3 data-label>' + k + '</h3>' + L.md(v, p.docs.find(d => d.key === 'progress')) + '</div>').join('') + '</div>' : '';
+    .map(([k, v]) => '<div data-field="' + k.toLowerCase() + '"><h3 data-label>' + k + '</h3><div class="prose">' + L.md(v, p.docs.find(d => d.key === 'progress')) + '</div></div>').join('') + '</div>' : '';
   const shot = (p, i = 0) => p.shots[i] ? '<img src="' + esc(p.shots[i].src) + '" alt="' + esc(p.name + ': ' + (p.shots[i].title || 'screenshot')) + '" loading="lazy">' : '';
   const pages = {
     home: () => '<header class="cover"><h1>' + esc(L.workspace.name) + '</h1><p class="lede">' + esc(L.workspace.mission) + '</p></header><ol class="projects">' + L.recent.map(p =>
@@ -114,6 +114,7 @@
       const t = document.startViewTransition(paint); t.ready.catch(() => {}); t.finished.catch(() => {}); await t.updateCallbackDone.catch(() => {});
     } else await paint();
     arrive(w, true);
+    document.body.dataset.at = location.hash || '#/';
   }
   function arrive(w, moved) {
     const el = w.section && document.getElementById(w.section);

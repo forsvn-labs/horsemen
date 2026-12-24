@@ -18,7 +18,7 @@ Library.wear('teletext', (() => {
         (stuck.length ? '<section class="held-up"><h2>Held up</h2><ul>' + stuck.slice(0, 8).map(p => '<li><b>' + no(p) + '</b><span><a href="' + href(p, 'progress', p.latest.slug) + '">' + esc(p.name) + '</a>: ' + esc(L.clip(p.blocked, 95)) + '</span></li>').join('') + '</ul></section>' : '') +
         '<p style="margin-top:1.5rem;color:#0f0">Type a page number, or use the color keys.</p>' + keys([[L.recent[0]?.name || 'Index', L.recent[0] ? href(L.recent[0]) : '#/'], [L.recent[1]?.name || 'Index', L.recent[1] ? href(L.recent[1]) : '#/'], [L.recent[2]?.name || 'Index', L.recent[2] ? href(L.recent[2]) : '#/'], [L.workspace.docs[0] ? 'Vision' : 'Index', L.workspace.docs[0] ? href(L.workspace, L.workspace.docs[0]) : '#/']]);
     },
-    cover: ({ p, d }, kit) => row(no(p, d)) + '<header class="cover"><h1><span class="tall">' + (d ? esc(p.name) + ' ' + d.label : esc(p.name)) + '</span></h1><p class="lede">' + esc(d ? d.lead || d.about : p.mission) + '</p></header>' + around({ p, d }),
+    cover: ({ p, d }, kit) => row(no(p, d)) + '<header class="cover"><h1><span class="tall">' + (d ? esc(p.name) + ' ' + d.label : esc(p.name)) + '</span></h1><p class="lede">' + L.lede(p, d) + '</p></header>' + around({ p, d }),
     mount(stage, c) {
       const dial = stage.querySelector('.dial'), time = stage.querySelector('.clock'), home = no(c.p, c.d), art = stage.querySelector('.mosaic');
       if (art) {  // The name in 2 × 3 mosaic blocks, one color for each row of characters.

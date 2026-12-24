@@ -1,6 +1,6 @@
 :root{--ground:#efe8d6;--surface:#f7f2e4;--surface-2:#e3dac3;--ink:#1a1611;--ink-2:#453d31;--ink-3:#655b4a;--line:#b9ae95;--line-strong:#1a1611;--accent:#7d1f14;--on-accent:#fff;--stop:#8f2013;
 --display:"Newsreader",serif;--text:"Newsreader",serif;--ui:"Newsreader",serif;--tree-on:#1a1611;--size:18px;--lead:1.42;--bullet:#1a1611}
-#bar{font-size:1rem}.new{font-style:italic;background:none;color:var(--accent);font-size:.875rem;font-weight:500}
+#bar{font-size:1rem}[aria-current] .new{color:inherit!important}.new{font-style:italic;background:none;color:var(--accent);font-size:.875rem;font-weight:500}
 #tree{font-size:1.0625rem}.chip{border-radius:50%}
 h1,h2,h3,h4{font-weight:700;font-optical-sizing:auto;letter-spacing:-.012em}
 .flag{font-family:"Unifraktur","Grenze Gotisch",serif;font-weight:400;letter-spacing:0}
