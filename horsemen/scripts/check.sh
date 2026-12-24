@@ -71,7 +71,7 @@ docs="VISION PROGRESS FEATURES ANATOMY BINARY DESIGN DECISIONS"
 moved= rooted=
 for name in $docs; do
   if [ -f ".horsemen/$name.md" ]; then moved=1; fi
-  if [ -f "$name.md" ]; then rooted="$rooted $name.md"; fi
+  if [ -f "$name.md" ] && [ ! -L "$name.md" ]; then rooted="$rooted $name.md"; fi
 done
 in=.horsemen/
 if [ -z "$moved" ] && [ -n "$rooted" ]; then

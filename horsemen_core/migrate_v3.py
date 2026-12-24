@@ -379,8 +379,10 @@ def _convert(root, original, report):
     return files
 
 
-def publish(root, changes, original):
-    """Prepare all replacements first; restore originals in reverse order on write failure."""
+def publish(root, changes, original, links={}):
+    """Prepare all replacements first; restore originals in reverse order on write failure.
+
+    A removed name in `links` leaves a link to its new place."""
     with tempfile.TemporaryDirectory(prefix=".horsemen-migration-", dir=root) as temp:
         stage = Path(temp)
         done = []
@@ -390,6 +392,8 @@ def publish(root, changes, original):
                 out.write_text(text, encoding="utf-8")
                 if name in original:
                     out.chmod((root / name).stat().st_mode & 0o777)
+            elif name in links:
+                (stage / str(i)).symlink_to(links[name])
         try:
             for i, (name, text) in enumerate(changes.items()):
                 target = root / name
@@ -401,7 +405,7 @@ def publish(root, changes, original):
                 elif target.exists() or target.is_symlink():
                     raise FileExistsError(target)
                 target.parent.mkdir(exist_ok=True)
-                if text is None:
+                if text is None and name not in links:
                     target.unlink()
                 else:
                     os.replace(stage / str(i), target)

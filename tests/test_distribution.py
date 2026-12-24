@@ -34,7 +34,7 @@ class Distribution(unittest.TestCase):
 
     def test_project_paths_work_in_a_renamed_checkout(self):
         source = self.root / "renamed-checkout"
-        shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
+        shutil.copytree(ROOT, source, symlinks=True, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
         result = subprocess.run([sys.executable, "-B", "-m", "horsemen_core", "check", str(source), "--json"],
                                 cwd=source, capture_output=True, text=True)
         report = json.loads(result.stdout)

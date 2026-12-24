@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import v3util, yaml_subset
-from .layout import DOCUMENTS, base, in_folder, in_root, place
+from .layout import DOCUMENTS, LINKS, base, in_folder, in_root, place
 
 
 TEMPLATES = Path(__file__).with_name("templates_v3")
@@ -51,7 +51,12 @@ def init_product(path, dry_run=False):
         for name in missing:
             with (root / name).open("x", encoding="utf-8") as out:
                 out.write(texts[name])
-    return missing
+    for name, target in LINKS.items():
+        if target in missing and not (root / name).exists() and not (root / name).is_symlink():
+            missing.append(name)
+            if not dry_run:
+                (root / name).symlink_to(target)
+    return sorted(missing)
 
 
 def finding(root, name, line, code, message, fix):

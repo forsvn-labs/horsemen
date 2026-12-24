@@ -127,7 +127,7 @@ first, then `.horsemen/VISION.md`. Enter the target child repo and read the newe
         self.assertFalse((self.child / "FEATURES.md").exists())
         self.assertFalse((self.child / "USAGE.md").exists())
         # The report names what this run left or removed, not files that only existed between its two steps.
-        self.assertNotRegex(applied, r"(?m)^Changed: (FEATURES|BINARY|DESIGN)\.md$")
+        self.assertNotRegex(applied, r"(?m)^Changed: (FEATURES|BINARY)\.md$")
         self.assertRegex(applied, r"(?m)^Changed: USAGE\.md$")
         self.assertRegex(applied, r"(?m)^Changed: \.horsemen/FEATURES\.md$")
         self.assertIn("No changes", self.cli("migrate", "pear"))

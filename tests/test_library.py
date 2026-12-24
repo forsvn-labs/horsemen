@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 from horsemen_core import library, mcp
-from tests_support import PRODUCT, git, seed
+from support import PRODUCT, git, seed
 
 SOURCE = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-B", str(SOURCE / "horsemen_core")]

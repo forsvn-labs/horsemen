@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from .git_read import git_read as git
-from .layout import DOCUMENTS, FOLDER, in_root, place
+from .layout import DOCUMENTS, FOLDER, LINKS, in_root, linked, place
 from .migrate_v3 import publish
 from .records_v3 import POINTER, check_product, finding
 from .v3util import git_top
@@ -114,7 +114,7 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     def block(name, code, message, fix):
         report["findings"].append(finding(root, name, 1, code, message, fix))
 
-    names = [n for n in DOCUMENTS if (root / n).exists() or (root / n).is_symlink()]
+    names = [n for n in DOCUMENTS if ((root / n).exists() or (root / n).is_symlink()) and not linked(root, n)]
     versioned = git_top(root) == root
     if versioned:
         report["source_commit"] = (git(root, "rev-parse", "--verify", "-q", "HEAD", ok_codes=(0, 1)) or "").strip() or None
@@ -184,6 +184,8 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     for name in guides:
         files[name] = GUIDANCE + "\n"
         report["rewrites"].append(f"{name}: point agents at {FOLDER}/")
+    links = {name: target for name, target in LINKS.items() if name in moved}
+    report["rewrites"] += [f"{name}: a link to {target} for design tools" for name, target in links.items()]
     report["targets"] = sorted(files)
 
     if versioned:
@@ -209,7 +211,7 @@ def move(path, apply=False, dirty_ok=False, shared=False):
                 report["findings"].append(dict(item, code="MIGRATE_LINK"))
     report["findings"].sort(key=lambda f: (f["path"], f["line"], f["code"]))
     if apply and not report["findings"]:
-        publish(root, files, original)
+        publish(root, files, original, links)
         report["applied"] = True
     return report
 

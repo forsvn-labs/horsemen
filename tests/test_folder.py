@@ -15,7 +15,7 @@ import unittest
 
 from horsemen_core import folder, layout
 from horsemen_core.records_v3 import check_product, init_product
-from tests_support import PRODUCT, git, seed
+from support import PRODUCT, git, seed
 
 
 class Place(unittest.TestCase):
@@ -47,6 +47,7 @@ class Place(unittest.TestCase):
         self.assertIn(".horsemen/VISION.md", created)
         self.assertIn("README.md", created)
         self.assertFalse((self.root / "VISION.md").exists())
+        self.assertTrue(layout.linked(self.root, "DESIGN.md"))
         self.assertIn(".horsemen/", (self.root / "AGENTS.md").read_text())
         self.assertEqual(init_product(self.root), [])
 
@@ -98,7 +99,7 @@ class Move(unittest.TestCase):
         self.assertTrue(report["applied"])
         self.assertEqual(sorted(p.name for p in (self.root / ".horsemen").glob("*.md")),
                          ["ANATOMY.md", "BINARY.md", "DECISIONS.md", "DESIGN.md", "FEATURES.md", "PROGRESS.md", "VISION.md"])
-        self.assertEqual(sorted(p.name for p in self.root.glob("*.md")), ["AGENTS.md", "CHANGELOG.md", "README.md"])
+        self.assertEqual(sorted(p.name for p in self.root.glob("*.md")), ["AGENTS.md", "CHANGELOG.md", "DESIGN.md", "README.md"])
         self.assertEqual(check_product(self.root), [])
         self.commit()
         again = self.move(apply=True)
@@ -212,6 +213,18 @@ class Move(unittest.TestCase):
         finally:
             os.replace = real
         self.assertEqual(git(self.root, "status", "--porcelain"), "")
+
+    def test_design_tools_still_find_design_in_the_root(self):
+        self.commit()
+        report = self.move(apply=True)
+        link = self.root / "DESIGN.md"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.readlink(link), ".horsemen/DESIGN.md")
+        self.assertEqual(link.read_text(), self.read(".horsemen/DESIGN.md"))
+        self.assertTrue(any("DESIGN.md: a link" in line for line in report["rewrites"]))
+        self.assertNotIn("RECORD_DUPLICATE", {f["code"] for f in check_product(self.root)})
+        self.assertEqual(self.move(apply=True)["targets"], [])  # The link is not a record to move again.
+        self.assertTrue(link.is_symlink())
 
     def test_linked_records_are_refused(self):
         (self.root / "VISION.md").rename(self.root / "why.md")

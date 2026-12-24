@@ -102,6 +102,10 @@ class SkillCheck(unittest.TestCase):
         (self.root / "USAGE.md").write_text("<!-- horsemen: compatibility pointer -->\n# Moved\n")
         self.check()
 
+    def test_a_link_for_design_tools_is_not_a_second_copy(self):
+        (self.root / "DESIGN.md").symlink_to(".horsemen/DESIGN.md")
+        self.assertNotIn("move ", self.check())
+
     def test_documents_in_the_root_still_read_and_get_the_move_command(self):
         for path in (self.root / ".horsemen").iterdir():
             path.rename(self.root / path.name)

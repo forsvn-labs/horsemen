@@ -8,7 +8,7 @@ from unittest.mock import patch
 from horsemen_core import v3util
 from horsemen_core.layout import place
 from horsemen_core.records_v3 import check_product, init_product
-from tests_support import PRODUCT
+from support import PRODUCT
 
 
 class ProductTests(unittest.TestCase):
@@ -45,7 +45,7 @@ class ProductTests(unittest.TestCase):
         vision = self.root / ".horsemen/VISION.md"
         vision.parent.mkdir()
         vision.write_bytes(b"Owner\r\n")
-        expected = sorted(["README.md", "CHANGELOG.md", "AGENTS.md", *(
+        expected = sorted(["README.md", "CHANGELOG.md", "AGENTS.md", "DESIGN.md", *(
             f".horsemen/{name}.md" for name in ("PROGRESS", "FEATURES", "ANATOMY", "BINARY", "DESIGN"))])
         self.assertEqual(init_product(self.root, dry_run=True), expected)
         self.assertEqual(len(list(self.root.iterdir())), 1)

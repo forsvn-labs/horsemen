@@ -7,6 +7,15 @@ DOCUMENTS = ("VISION.md", "PROGRESS.md", "FEATURES.md", "ANATOMY.md", "BINARY.md
 # GitHub, package registries and release tools read these in the root.
 PUBLIC = ("README.md", "CHANGELOG.md")
 
+# Design tools look for DESIGN.md in the root. One link serves them; the document stays in the folder.
+LINKS = {"DESIGN.md": f"{FOLDER}/DESIGN.md"}
+
+
+def linked(root, name):
+    """True for the root link that design tools follow. It is not a second copy."""
+    path = Path(root) / name
+    return name in LINKS and path.is_symlink() and path.readlink().as_posix() == LINKS[name]
+
 
 def _has(root, path, proposed):
     if proposed and path in proposed:
