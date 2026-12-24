@@ -221,7 +221,7 @@
       ${join(days.map(d => `<article class="day" id="${d.date}"><time datetime="${d.date}"><b>${d.date.slice(-2)}</b>${date(d.date,{weekday:'long'})}</time>
         <div><h2>${markup(p,r,d.shipped || 'Unknown',true)}</h2><p>${markup(p,r,d['for people'],true)}</p>
         ${d !== latest ? `<p>Next: ${markup(p,r,d.next || 'Unknown',true)}<br>Blocked: ${markup(p,r,d.blocked || 'Unknown',true)}</p>` : ''}
-        ${markup(p,r,d.proof,true)}</div></article>`))}</section>
+        ${markup(p,r,d.proof,true)}${d.more ? `<div class="prose">${markup(p,r,d.more)}</div>` : ''}</div></article>`))}</section>
       <aside><section><h2>Up next</h2><p>${markup(p,r,latest.next || 'Unknown',true)}</p></section>
       <h2>Waiting on</h2><p>${markup(p,r,latest.blocked || 'Unknown',true)}</p></aside></div>`;
   }

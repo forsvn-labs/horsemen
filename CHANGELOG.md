@@ -12,6 +12,7 @@
 - Read the latest day, follow proof to a feature, and find its editable original. [Viewer](.horsemen/FEATURES.md#viewer)
 - Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](.horsemen/FEATURES.md#migrate-a-product)
 - The roll-up shows only a day's five fields. Text after them, such as `### Open work` or `**Details:**`, no longer runs into the Proof cell. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
+- The viewer's Diary shows a section such as `### Open work` under its day with its own heading and list. Before, it ran into the proof line. [Viewer](.horsemen/FEATURES.md#viewer)
 - `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
 - List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
 - Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](.horsemen/FEATURES.md#viewer)

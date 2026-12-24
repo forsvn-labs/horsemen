@@ -47,13 +47,19 @@
           current = { title:heading[2], id:slug(heading[2]), lines:[] };
           result.push(current);
         }
-      } else if (current && (!prose || (!code && !fence))) current.lines.push(line);
+      } else if (current) {
+        if (heading) current.lead ??= current.lines.length;
+        if (!prose || (!code && !fence)) current.lines.push(line);
+      }
       if (code) {
         if (!fence) fence = code[1];
         else if (code[1].startsWith(fence) && line.trim() === code[1]) fence = null;
       }
     }
-    return result.map(({title,id,lines}) => ({title,id,body:lines.join('\n').trim()}));
+    const joined = lines => lines.join('\n').trim();
+    // `lead` is the text before the first deeper heading, and `more` is the rest.
+    return result.map(({title,id,lines,lead = lines.length}) =>
+      ({title,id,body:joined(lines),lead:joined(lines.slice(0,lead)),more:joined(lines.slice(lead))}));
   }
   const section = (text, id) => sections(text).find(s => s.id === id)?.body || '';
   const tasks = text => sections(section(text, 'features'), 3);
@@ -80,7 +86,10 @@
   function summary(records) {
     const has = key => typeof records[key]?.content === 'string' || !!records[key]?.path;
     const text = records.progress?.content || '';
-    const days = sections(text, 2, true).filter(s => validDate(s.title)).map(s => ({date:s.title, ...fields(s.body)})).sort(newest);
+    // A day's fields end at its first heading, such as `### Open work`. That text keeps its own layout.
+    const whole = sections(text);
+    const days = sections(text, 2, true).map((s,i) => ({date:s.title, ...fields(s.lead), more:whole[i].more}))
+      .filter(day => validDate(day.date)).sort(newest);
     const complete = keys.every(has) && ['shipped','for people','next','blocked','proof'].every(key => days[0]?.[key]);
     const v2 = ['vision','usage','progress','anatomy'].every(has);
     const coverage = keys.filter(has).length;
