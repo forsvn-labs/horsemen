@@ -22,7 +22,7 @@
 - The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. A first visit reads 5 repositories per GitHub request, in parallel, instead of 3 requests each. A return visit loads scripts and styles from the browser cache until the next deploy. [Viewer](.horsemen/FEATURES.md#viewer)
 - The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and the canvas MCP server are retired. [Owner decisions](.horsemen/DECISIONS.md)
 
-This branch has not been deployed. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
+The hosted viewer has run this version since 2026-12-24. There is no tagged release yet. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
 
 ## 2026-12-07
 
