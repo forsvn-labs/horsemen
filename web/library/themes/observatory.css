@@ -1,0 +1,25 @@
+:root{--ground:#0d142b;--surface:#141d3a;--surface-2:#1d294e;--ink:#f3ead2;--ink-2:#d5cdb8;--ink-3:#aaa794;--line:#3a4568;--line-strong:#c9ac6a;--accent:#e6c67c;--on-accent:#0d142b;--stop:#ff9d86;--vermilion:#ff9d86;--indigo:#9db8f2;--verdigris:#8fd3bd;--gilt:#e6c67c;
+--display:"Cormorant Upright",serif;--text:"Spectral",serif;--ui:"Spectral",serif;--size:18px;--lead:1.62;--measure:64ch;--tree-on:#e6c67c;--tree-on-ink:#0d142b;--code-bg:#1d294e;--pre-bg:#141d3a;--bullet:#e6c67c;color-scheme:dark}
+body{background:radial-gradient(90rem 50rem at 75% -10%,#26335f,transparent 70%),radial-gradient(70rem 50rem at 0 100%,#1c2550,transparent 70%),var(--ground) fixed}
+h1,h2,h3,h4{font-weight:500;letter-spacing:-.005em}
+#bar{background:#0d142b;font-weight:400}#tree{font-weight:400;background:#0b1125}.chip{border-radius:50%;width:.55rem;height:.55rem;border:0;box-shadow:0 0 0 2px #0b1125,0 0 0 3px var(--accent)}.new{background:none;color:var(--accent);font-weight:400;font-style:italic;font-size:.9375rem}[aria-current] .new{color:inherit}
+.page-home{max-width:none;padding-top:1rem}
+.sky{display:block;width:100%;height:auto;overflow:visible}.skywrap{overflow-x:auto;margin-inline:calc(var(--gap)*-1);padding-inline:var(--gap)}
+.sky .ring{fill:none;stroke:#c9ac6a;stroke-opacity:.28}.sky .tick{stroke:#c9ac6a;stroke-opacity:.6}.sky .dust{fill:#f3ead2}
+.sky .bond{fill:none;stroke:#e6c67c;stroke-opacity:.55;stroke-width:1.1}.sky .star{fill:#fff6db}.sky .halo{fill:#e6c67c;fill-opacity:0;transition:fill-opacity .2s}.sky .hit{fill:transparent}
+.sky a{cursor:pointer;outline:none}.sky a:hover .halo,.sky a:focus-visible .halo{fill-opacity:.45}.sky .figure:hover .bond{stroke-opacity:1}
+.sky .name{font:500 27px "Cormorant Upright";fill:#f3ead2;text-anchor:middle;paint-order:stroke;stroke:#0d142b;stroke-width:5px;stroke-linejoin:round}.sky a:hover .name,.sky a:focus-visible .name{fill:#e6c67c;text-decoration:underline}
+.sky .blocked .star.sun{fill:#ff9d86}.sky .doc{font:400 17px "Spectral";fill:#d5cdb8;paint-order:stroke;stroke:#0d142b;stroke-width:5px;stroke-linejoin:round}.sky .now .doc{fill:#e6c67c;font-weight:600}.sky .now .halo{fill-opacity:.5}
+@media (prefers-reduced-motion:no-preference){.sky .figure{animation:rise-star 1.1s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(var(--i)*45ms)}@keyframes rise-star{from{opacity:0}}}
+.sky-head{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:.5rem 3rem;align-items:end;padding-top:1.5rem}.sky-head h1{font-size:clamp(3.5rem,8.5vw,7.5rem);line-height:.9}.sky-head p{max-width:46ch}
+.key{color:var(--ink-2);margin-top:.5rem;font-size:1rem}
+.catalogue{max-width:82rem;margin:4rem auto 0}.catalogue h2{font-size:3rem;margin-bottom:1rem}.catalogue ul{columns:24rem;column-gap:3.5rem}.catalogue li{break-inside:avoid;padding:.9rem 0 1.1rem;border-top:1px solid var(--line)}.catalogue h3{font-size:1.9rem}.catalogue h3 a{text-decoration:none}.catalogue h3 a:hover{color:var(--accent)}.catalogue p{line-height:1.45;color:var(--ink-2)}.catalogue .wait{color:var(--stop)}
+.cover.night{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:1rem 2.5rem;align-items:center;margin-bottom:3rem}.cover.night h1{font-size:clamp(3.5rem,9.5vw,8.5rem);line-height:.88}.cover.night .lede{color:var(--ink-2)}
+.part>h2,.day h2,.decision h2,.release h2{font-size:clamp(2.2rem,3.8vw,3.2rem);color:var(--accent)}
+.day .weekday,.day .year{color:var(--ink-3)}
+.prose ul>li::before{border-radius:50%;width:.32em;height:.32em;top:.68em;box-shadow:0 0 0 3px #e6c67c33}
+[data-label]{color:var(--accent);font-weight:600;font-size:1rem}.day.is-blocked .field[data-field=blocked]{background:#ff9d8614}
+.kit h4,.feature>h3,.asset h3{font-size:1.8rem}.asset{background:#141d3acc;border-color:var(--line)}.asset:hover{border-color:var(--accent)}
+.docs b{font:500 1.7rem/1.1 "Cormorant Upright"}.docs .icon{color:var(--accent)}.diagram{border-color:var(--line)}
+.turn a{font:500 1.7rem/1 "Cormorant Upright"}
+@media (max-width:860px){.cover.night,.sky-head{grid-template-columns:1fr}.page-home .sky{min-width:52rem}.catalogue ul{columns:auto}}

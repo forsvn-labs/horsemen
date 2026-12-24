@@ -77,8 +77,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, script(data), PAGE_TYPES[".js"])
 
     def static(self, path):
-        if path == "/markdown.js":
-            base, parts, types = self.server.assets, ["markdown.js"], PAGE_TYPES
+        if path in ("/markdown.js", "/media.js"):
+            base, parts, types = self.server.assets, [path[1:]], PAGE_TYPES
         elif path.startswith("/assets/"):
             base, parts, types = self.server.assets / "assets", path[len("/assets/"):].split("/"), ASSET_TYPES
         elif path == "/vendor/mermaid.min.js":

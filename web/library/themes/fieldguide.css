@@ -1,0 +1,23 @@
+:root{--ground:#f1ead6;--surface:#f8f3e4;--surface-2:#e4dcc2;--ink:#2a3022;--ink-2:#4a5140;--ink-3:#656b56;--line:#cfc6a8;--line-strong:#7d7f62;--accent:#7a3b1c;--on-accent:#fff7e6;--stop:#94351c;--vermilion:#94351c;--indigo:#3f5f7c;--verdigris:#4d6b34;--gilt:#a57a1f;
+--display:"Alegreya",serif;--text:"Alegreya",serif;--ui:"Alegreya",serif;--size:19px;--lead:1.5;--measure:62ch;--tree-bg:#e9e1c8;--tree-on:#4d6b34;--tree-on-ink:#fbf6e6;--bullet:#4d6b34}
+body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .34 0 0 0 0 .2 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E"),var(--ground)}
+#bar,#tree,table,.contents,.facts-line,.docs small,.mark,.asset dl,dialog,.hits b,.hits span{font-size:1.05rem}
+h1,h2,h3,h4{font-weight:500;letter-spacing:-.01em}
+.chip{border-radius:0 100% 0 100%;width:.85rem;height:.85rem}.new{background:none;color:var(--accent);font-style:italic;font-size:1rem}[aria-current] .new{color:inherit}
+.guide-head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem 4rem;align-items:end;margin-bottom:2.5rem}.guide-head h1{font-size:clamp(3.2rem,8vw,7rem);line-height:.9;font-style:italic;letter-spacing:-.03em}.guide-head p{font-size:1.2rem;line-height:1.4}
+.reading{display:flex;flex-wrap:wrap;gap:.3rem 2rem;border-block:1px solid var(--line-strong);padding:.6rem 0;margin-bottom:2.5rem;font-style:italic;color:var(--ink-2)}
+.plates{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:2.75rem 2rem}
+.plate{display:flex;flex-direction:column;position:relative}.plate svg{width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--line-strong);outline:1px solid var(--line);outline-offset:4px;transition:background .25s}.plate:hover svg{background:#fffbef}
+.plate h2{font-size:1.75rem;font-style:italic;text-align:center;margin-top:1.1rem}.plate h2 a{text-decoration:none}.plate h2 a::after{content:"";position:absolute;inset:0}.plate:hover h2 a{text-decoration:underline;text-decoration-thickness:1px}
+.plate p{text-align:center;line-height:1.36;font-size:1.05rem;color:var(--ink-2);text-wrap:pretty;margin-top:.25rem}.plate .thorn{color:var(--stop);font-style:italic}
+.plant .line{fill:none;stroke:#39402c;stroke-linecap:round;stroke-linejoin:round}.plant .wash{mix-blend-mode:multiply}
+.plant .leader{stroke:#5b5f49;stroke-width:.8;fill:none}.plant text{font:italic 17px "Alegreya";fill:#2a3022}.plant a{text-decoration:none}.plant a:hover text{text-decoration:underline;fill:#7a3b1c}.plant a[aria-current] text{font-weight:800;fill:#7a3b1c}
+.cover.specimen-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:1rem 3rem;align-items:center}.cover.specimen-page h1{font-size:clamp(3.5rem,9vw,8rem);font-style:italic;letter-spacing:-.04em;line-height:.88}.cover.specimen-page svg{width:100%;height:auto}
+.part>h2,.release h2,.decision h2,.day h2{font-size:clamp(1.9rem,3.2vw,2.7rem);font-style:italic}
+.prose ul>li::before{border-radius:0 100% 0 100%;width:.5em;height:.5em;top:.5em}
+.day .weekday,.day .year{font-size:.6em}[data-label]{font-style:italic;font-weight:700;color:var(--verdigris);font-size:1.05rem}.day.is-blocked .field[data-field=blocked]{background:#f3dccb;border-width:1px}
+.feature{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:0 1.5rem}.feature>*{grid-column:2}.feature>.sprig{grid-column:1;grid-row:1/9;width:4.5rem;height:auto}.feature>h3{font-size:1.9rem;font-style:italic}
+.kit h4{font-style:italic;font-size:1.6rem}.asset{background:var(--surface);outline:1px solid var(--line);outline-offset:4px;border-color:var(--line-strong)}.asset h3{font-style:italic;font-size:1.6rem}
+.docs b{font-size:1.35rem;font-style:italic;font-weight:500}.docs .icon{color:var(--verdigris)}
+.diagram{border-color:var(--line-strong)}.turn a{font-style:italic;font-size:1.35rem;font-weight:500}
+@media (max-width:860px){.guide-head,.cover.specimen-page{grid-template-columns:1fr}.feature{grid-template-columns:2.5rem minmax(0,1fr);gap:0 .9rem}.feature>.sprig{width:2.5rem}}
