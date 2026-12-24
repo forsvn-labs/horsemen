@@ -29,23 +29,23 @@ of vision. Review the preview before running the second command. Open
 
 Run `horsemen press` to read the same records as a newspaper, manifesto,
 diary, blueprint and magazine, and cross out what you have read. Try it
-without a workspace: `horsemen press --demo`. [Read the Press](FEATURES.md#read-the-press)
+without a workspace: `horsemen press --demo`. [Read the Press](.horsemen/FEATURES.md#read-the-press)
 
-The master can be a plain folder or [its own Git repository](FEATURES.md#start-a-workspace).
+The master can be a plain folder or [its own Git repository](.horsemen/FEATURES.md#start-a-workspace).
 In a Git master, Horsemen adds child paths to `.gitignore`. Run `horsemen`
 to refresh and `horsemen check` before committing. Horsemen creates shared records,
 agent instructions, an index and a roll-up. It leaves a membership file
 unstaged in each eligible child. Review and commit each child separately.
-For v2 records, [preview migration](FEATURES.md#migrate-a-product) first.
+For v2 records, [preview migration](.horsemen/FEATURES.md#migrate-a-product) first.
 
 To give your agent the same workflow, copy the [skill folder](horsemen/)
 into its skills directory. The skill runs no hooks.
 
 ## Explore
 
-- [Vision](VISION.md) and [decisions](DECISIONS.md): who we serve and why we use this structure.
-- [Features](FEATURES.md) and [progress](PROGRESS.md): tasks and the latest handoff.
-- [Anatomy](ANATOMY.md), [binary](BINARY.md) and [design](DESIGN.md): tools, original files and viewer rules.
+- [Vision](.horsemen/VISION.md) and [decisions](.horsemen/DECISIONS.md): who we serve and why we use this structure.
+- [Features](.horsemen/FEATURES.md) and [progress](.horsemen/PROGRESS.md): tasks and the latest handoff.
+- [Anatomy](.horsemen/ANATOMY.md), [binary](.horsemen/BINARY.md) and [design](.horsemen/DESIGN.md): tools, original files and viewer rules.
 - [Changelog](CHANGELOG.md): what changed, including retired commands.
 
 ## Contributing

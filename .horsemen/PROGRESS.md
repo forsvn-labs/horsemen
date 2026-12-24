@@ -10,7 +10,7 @@
 
 **Blocked:** None
 
-**Proof:** [Try it](FEATURES.md#read-the-press) · [Browser checks](scripts/test_press_e2e.py) · [Server tests](tests/test_press.py) · [Properties](tests/press.test.mjs)
+**Proof:** [Try it](FEATURES.md#read-the-press) · [Browser checks](../scripts/test_press_e2e.py) · [Server tests](../tests/test_press.py) · [Properties](../tests/press.test.mjs)
 
 ## 2026-12-14
 

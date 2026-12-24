@@ -48,7 +48,7 @@ spacing:
 Start with the workspace name. Show which product needs attention, then
 what shipped and how to check it. Repeat the product emblem in Activity
 so a reader can follow the same product across the page. The owner chose
-[05 Bauhaus](design/v3/05-bauhaus/NOTES.md) from ten directions.
+[05 Bauhaus](../design/v3/05-bauhaus/NOTES.md) from ten directions.
 
 ## Colors
 
@@ -61,10 +61,10 @@ so a reader can follow the same product across the page. The owner chose
 
 ## Typography
 
-- Load the local [Outfit variable font](web/assets/fonts/outfit.woff2) with `sans-serif` fallback. [OFL 1.1](web/assets/fonts/Outfit-OFL.txt).
+- Load the local [Outfit variable font](../web/assets/fonts/outfit.woff2) with `sans-serif` fallback. [OFL 1.1](../web/assets/fonts/Outfit-OFL.txt).
 - Use 450 for body text, 550 for controls and 650 for headings. Use tabular digits for dates and coverage.
 - At 1440px, use 96px for workspaces, 80px for products and 72px for records. Let long names wrap.
-- Keep [CSS tokens](web/catalog.css) in sync with the maps above. For example, `typography.title.fontSize` maps to `--text-title`.
+- Keep [CSS tokens](../web/catalog.css) in sync with the maps above. For example, `typography.title.fontSize` maps to `--text-title`.
 
 ## Layout
 
@@ -76,14 +76,14 @@ so a reader can follow the same product across the page. The owner chose
 
 ## Components
 
-- The [knight](web/assets/icons/knight.svg) links to Workspaces. Jump opens with Ctrl+K or Command+K. Escape closes the dialog.
+- The [knight](../web/assets/icons/knight.svg) links to Workspaces. Jump opens with Ctrl+K or Command+K. Escape closes the dialog.
 - Pair eight coverage bars with a count. Keep filters active on return to a workspace.
 - Sort blockers first. Show unknown, unavailable and legacy states in words. Offer Retry for failed reads.
 - Use a date shape for each diary entry. Keep proof and Try it beside the outcome.
 - Draw Mermaid with strict security and retain View code. On phones, turn horizontal flows vertically.
 - Keep numbered steps beside their real screenshot or example. Ask before loading private GitHub screenshots.
 - Group Binary by store. Show verification, account and fetch instructions before opening the original.
-- Use [wallpapers](web/assets/wall/) only on sign-in, the first-visit loading screen and workspace headers. Ridge covers sign-in and loading; Banner heads each workspace. Keep record pages plain.
+- Use [wallpapers](../web/assets/wall/) only on sign-in, the first-visit loading screen and workspace headers. Ridge covers sign-in and loading; Banner heads each workspace. Keep record pages plain.
 
 ## Do's and Don'ts
 
@@ -98,26 +98,26 @@ Production here identifies the implementation selected for v3. It does not indic
 
 | Version | Surface | Status | Frames | Evidence |
 | --- | --- | --- | --- | --- |
-| 05 Bauhaus | Local workspace | production | [Home, Product, Diary, Anatomy, Binary, Features, mobile](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Browser checks](scripts/test_catalog_e2e.py) |
-| 05 Bauhaus | Hosted viewer | production | [Home through Features](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Worker checks](scripts/test_catalog_hosted.py) |
-| 05 Bauhaus | Sign-in page | production | [Brand and Home](design/v3/05-bauhaus/NOTES.md#doop-frames) | [Sign-in checks](worker/test/worker.test.js) |
-| The Press | The Press | production | No frame. Each medium follows its print genre | [Browser checks](scripts/test_press_e2e.py) |
+| 05 Bauhaus | Local workspace | production | [Home, Product, Diary, Anatomy, Binary, Features, mobile](../design/v3/05-bauhaus/NOTES.md#doop-frames) | [Browser checks](../scripts/test_catalog_e2e.py) |
+| 05 Bauhaus | Hosted viewer | production | [Home through Features](../design/v3/05-bauhaus/NOTES.md#doop-frames) | [Worker checks](../scripts/test_catalog_hosted.py) |
+| 05 Bauhaus | Sign-in page | production | [Brand and Home](../design/v3/05-bauhaus/NOTES.md#doop-frames) | [Sign-in checks](../worker/test/worker.test.js) |
+| The Press | The Press | production | No frame. Each medium follows its print genre | [Browser checks](../scripts/test_press_e2e.py) |
 | Engraved Bone | Local workspace | retired | No frame | [Earlier release](https://github.com/forsvn-labs/horsemen/pull/20) |
-| Engraved Bone | Hosted viewer | retired | No frame | [Design audit](docs/product/design-audit.md) |
+| Engraved Bone | Hosted viewer | retired | No frame | [Design audit](../docs/product/design-audit.md) |
 
 ## Surface map
 
 | Surface | Where in code | Canvas page |
 | --- | --- | --- |
-| Local workspace | [Working files](horsemen_core/session_reader.py) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
-| Hosted viewer | [GitHub reader](web/hosted-reader.js) and [viewer](web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
-| Sign-in page | [Worker](worker/src/index.js) and [stylesheet](web/catalog.css) | [05 Bauhaus](BINARY.md#05-bauhaus) |
-| The Press | [Press pages](web/press/) and [shared bar](web/press/shared/chrome.css) | No canvas. Each medium keeps its print genre. The Outfit keyring bar and reduced-motion paths are shared. |
+| Local workspace | [Working files](../horsemen_core/session_reader.py) and [viewer](../web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| Hosted viewer | [GitHub reader](../web/hosted-reader.js) and [viewer](../web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| Sign-in page | [Worker](../worker/src/index.js) and [stylesheet](../web/catalog.css) | [05 Bauhaus](BINARY.md#05-bauhaus) |
+| The Press | [Press pages](../web/press/) and [shared bar](../web/press/shared/chrome.css) | No canvas. Each medium keeps its print genre. The Outfit keyring bar and reduced-motion paths are shared. |
 
 ## Taste and rationale
 
-- **Identity.** The knight replaces the engraved seals, hatching and [ridge of four riders](web/assets/horsemen-ridge.webp). In the earlier design Vision meant Conquest. On 2026-11-19 the owner kept the kicker, numeral, seal and watermark together. [Earlier theme](https://github.com/forsvn-labs/horsemen/pull/20) · [Finding 9](docs/product/design-audit.md).
+- **Identity.** The knight replaces the engraved seals, hatching and [ridge of four riders](../web/assets/horsemen-ridge.webp). In the earlier design Vision meant Conquest. On 2026-11-19 the owner kept the kicker, numeral, seal and watermark together. [Earlier theme](https://github.com/forsvn-labs/horsemen/pull/20) · [Finding 9](../docs/product/design-audit.md).
 - **Wallpaper.** On 2026-12-14 the owner found the viewer pale and asked for an inspiring background. Ridge brings back four riders at golden hour; Banner puts the brand red, blue and yellow into light over a dark mesa. Paper text sits on an ink fade, and a 48-second drift stops for reduced motion. The images come from ChatGPT image generation, because Google Flow locks a visible Gemini mark on in the owner's region.
-- **Reading order.** Lead with the next action, then the map, then evidence. On 2026-11-19 the owner chose List first on phones because shrinking the map reduced card text to 4px. [Finding 2](docs/product/design-audit.md).
-- **Voice.** Use plain words, present tense and one idea per line. [Writing standard](horsemen/references/standard.md).
-- **Open question.** Would the seal and name alone be enough on each card? [Earlier proposal](docs/product/design-audit.md).
+- **Reading order.** Lead with the next action, then the map, then evidence. On 2026-11-19 the owner chose List first on phones because shrinking the map reduced card text to 4px. [Finding 2](../docs/product/design-audit.md).
+- **Voice.** Use plain words, present tense and one idea per line. [Writing standard](../horsemen/references/standard.md).
+- **Open question.** Would the seal and name alone be enough on each card? [Earlier proposal](../docs/product/design-audit.md).

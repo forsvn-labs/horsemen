@@ -34,6 +34,6 @@ are available. The separate offline design still uses labeled fictional data.
 
 ## Evidence on hand
 
-[VISION](VISION.md) owns direction. [GUI requirements](docs/product/gui-requirements.md)
+[VISION](.horsemen/VISION.md) owns direction. [GUI requirements](docs/product/gui-requirements.md)
 own the current requirements draft. Existing records and templates establish
 the content contract. No GUI adoption evidence exists yet.

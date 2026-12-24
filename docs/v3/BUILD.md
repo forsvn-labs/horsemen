@@ -5,11 +5,11 @@ Every v3 build worker reads this file first.
 ## Sources of truth
 
 - Spec: [spec.md](spec.md). Record templates: [templates/](templates/).
-- Decisions: [DECISIONS.md](../../DECISIONS.md). The design is 05 Bauhaus:
+- Decisions: [DECISIONS.md](../../.horsemen/DECISIONS.md). The design is 05 Bauhaus:
   [design/v3/05-bauhaus/](../../design/v3/05-bauhaus/) (frame HTML exported
   from Doop canvas `MEZiTzxboK`, page `OfJ9PpBA36`).
 - How to develop and verify: [CONTRIBUTING.md](../../CONTRIBUTING.md) and
-  [ANATOMY.md](../../ANATOMY.md).
+  [ANATOMY.md](../../.horsemen/ANATOMY.md).
 
 ## Master projects
 

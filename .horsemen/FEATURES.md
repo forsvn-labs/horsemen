@@ -2,7 +2,7 @@
 
 ## Start
 
-Install the [v3 CLI](README.md#quick-start). Start in a plain folder or
+Install the [v3 CLI](../README.md#quick-start). Start in a plain folder or
 Git repository with one checkout per product. Examples use a fictional workspace, Farm,
 with a child named `pear`. Replace these names with yours.
 
@@ -69,7 +69,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 **Tip:** Repeat the preview. A converted product says `No changes.` Refresh the master with `horsemen`.
 
-**Limits:** A dirty target or conflicting destination blocks that product. Review gaps need a person. See the [migration guide](horsemen/references/migrate.md).
+**Limits:** A dirty target or conflicting destination blocks that product. Review gaps need a person. See the [migration guide](../horsemen/references/migrate.md).
 
 ### CLI
 
@@ -86,7 +86,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 ### Agent skill
 
-1. Copy the [skill](horsemen/) into your agent’s skills folder. Start the session in the master.
+1. Copy the [skill](../horsemen/) into your agent’s skills folder. Start the session in the master.
 2. Read the roll-up and workspace vision, then the chosen child’s newest day.
 3. Edit changed facts. Merge today’s results into one entry with proof. Check the child, then run `horsemen` in the master.
 
@@ -108,7 +108,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 **Example:** `horsemen serve --port 8790` prints the loopback URL on port 8790.
 
-**Tip:** On a [hosted instance](worker/README.md), sign in with GitHub. Use `/example/~farm` for Farm or `/example/pear` for Pear.
+**Tip:** On a [hosted instance](../worker/README.md), sign in with GitHub. Use `/example/~farm` for Farm or `/example/pear` for Pear.
 
 **Limits:** Both viewers are read-only. Hosted records come from accessible default branches. Shared master files stay local.
 
@@ -137,7 +137,7 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 **Tip:** Open Changelog to distinguish a preview from a release.
 
-**Limits:** A merge alone does not prove deployment. Historical tasks may have [retired](CHANGELOG.md#unreleased).
+**Limits:** A merge alone does not prove deployment. Historical tasks may have [retired](../CHANGELOG.md#unreleased).
 
 ### Find an original
 

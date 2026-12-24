@@ -2,7 +2,7 @@
 
 The repository builds two artifacts from one version in
 `horsemen_core/__init__.py`: the skill ZIP (the `horsemen/` folder) and the
-CLI wheel (the `horsemen_core/` package). [ANATOMY.md](ANATOMY.md) maps the code.
+CLI wheel (the `horsemen_core/` package). [ANATOMY.md](.horsemen/ANATOMY.md) maps the code.
 
 ## Verify
 
@@ -27,7 +27,7 @@ tests against it. The output directory holds the logs, `verification.json`,
 and both artifacts. CI runs the same command with `--jobs 2` on Linux and
 macOS with Python 3.10 and 3.14.
 
-Run the [browser checks](ANATOMY.md#run) separately, including `python3 -B scripts/test_press_e2e.py --output DIR` for the Press.
+Run the [browser checks](.horsemen/ANATOMY.md#run) separately, including `python3 -B scripts/test_press_e2e.py --output DIR` for the Press.
 
 ### Reproduce a Tear failure
 
@@ -46,7 +46,7 @@ only the affected test file. Verification also replays [saved cases](tests/tear.
 
 ## Make a change
 
-1. Read the top of [PROGRESS.md](PROGRESS.md) and the relevant source.
+1. Read the top of [PROGRESS.md](.horsemen/PROGRESS.md) and the relevant source.
 2. Add a test that states the changed behavior before you change the code.
 3. Run verification. Update the records that the change affects.
 

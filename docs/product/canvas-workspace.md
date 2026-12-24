@@ -1,6 +1,6 @@
 # Canvas workspace design
 
-> Horsemen v2 removed the hooks, pointer mode, and the skill script `horsemen.py`. The MCP server now starts with `python3 horsemen_core/__main__.py mcp`; see [USAGE.md](../../USAGE.md). The rest of this design is unchanged.
+> Horsemen v2 removed the hooks, pointer mode, and the skill script `horsemen.py`. The MCP server now starts with `python3 horsemen_core/__main__.py mcp`; see [USAGE.md](../../.horsemen/FEATURES.md). The rest of this design is unchanged.
 
 Status: the owner approved this design and all eleven proposed answers on
 2026-11-19. Slice 1 (the sidebar and generated canvases, read-only) is live.
