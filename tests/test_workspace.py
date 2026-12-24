@@ -400,6 +400,8 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(["good"], [c["path"] for c in result["index"]["children"]])
         self.assertNotIn("OWNER_MISMATCH", {f["code"] for f in workspace.check_workspace(self.root)})
         self.assertFalse((other / ".horsemen").exists())
+        with self.assertRaisesRegex(ValueError, "external"):  # Say why nothing would change.
+            workspace.add_product(self.root, "other")
 
     def test_reject_unsafe_or_indexed_external_paths(self):
         self.repo("good")

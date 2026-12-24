@@ -422,6 +422,8 @@ def _members(root, index, scan, refresh, writes, add):
     paths = {c["path"] for c in scan["children"]}
     if add and add["path"] not in paths:
         raise ValueError("Choose a discovered child worktree root.")
+    if add and add["path"].casefold() in {path.casefold() for path in index.get("external", [])}:
+        raise ValueError(f'{add["path"]} is listed as external in {INDEX}. Remove it from that list first.')
     if add and add["path"] not in old:
         # Only an explicit add can follow a declared product ID to a new path.
         target = add["path"]
