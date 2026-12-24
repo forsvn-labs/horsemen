@@ -49,6 +49,10 @@ flowchart LR
 **Blocked:** Waiting for the winter price list.
 **Proof:** [Release](CHANGELOG.md) · [Try it](FEATURES.md#share-a-board)
 
+### Open work
+- Print the winter labels.
+- Ask for a second stall.
+
 ## {date.today() - timedelta(days=1)}
 **Shipped:** Updated prices now appear in the morning digest.
 **For people:** Shops can check prices from home.
@@ -140,6 +144,8 @@ def exercise(url, width, output):
     capture('product')
     browser('click', 'nav [data-record=progress]')
     check("document.querySelector('.day')")
+    check("document.querySelector('.day .prose h3').textContent === 'Open work' && document.querySelectorAll('.day .prose li').length === 2")
+    check("!document.body.innerText.includes('###')")
     capture('diary')
     browser('click', '.day a[href*="share-a-board"]')
     check("location.hash === '#share-a-board' && document.querySelector('.task img')")

@@ -463,6 +463,23 @@ class WorkspaceTest(unittest.TestCase):
         self.assertNotIn("Pack apples", text)
         self.assertGreaterEqual(rows[4].count("Unknown"), 5)
 
+    def test_rollup_cell_ends_at_the_next_label_or_heading(self):
+        """Only the five fields belong in the roll-up. Text after them stays in the record."""
+        tail = {"apple": "\n**Details:** Long story.\n", "pear": "\n### Open work\n\n- Pick pears\n",
+                "plum": "\n#### Later\n\n**Blocked by weather.** Rain.\n"}
+        for name, text in tail.items():
+            self.records(self.repo(name), DIARY + text)
+        self.records(self.repo("fig"), DIARY.replace("**Shipped:** Export", "**Shipped:****Figs:** Export"))
+        inside = DIARY.replace("Export fruit | prices.", "Two exports:\n\n- **Apples:** by weight\n- Pears: by box\n\n**Both** are live.")
+        self.records(self.repo("berry"), inside.replace("**Next:** Ask", "**Try it:** Open the export.\n\n**Next:** Ask"))
+        self.init()
+        rows = {line.split("]")[0][3:].lower(): line for line in self.rollup.read_text().splitlines() if "](../" in line}
+        for name in tail:
+            self.assertIn("| [Release](https://example.invalid/release) · [Try it](../%s/FEATURES.md#export) |" % name, rows[name])
+        self.assertIn("| Two exports: - **Apples:** by weight - Pears: by box **Both** are live. | Ask the stores for feedback. |", rows["berry"])
+        self.assertIn("| **Figs:** Export fruit \\| prices. |", rows["fig"])
+        self.assertIn("v3: 5", self.rollup.read_text())
+
     def test_refresh_keeps_missing_and_changed_origins_without_claims(self):
         tree = self.repo("apple", "git@github.com:fruit/apple.git")
         self.records(tree)

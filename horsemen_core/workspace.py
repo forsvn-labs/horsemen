@@ -210,7 +210,9 @@ def handoff(root):
     if day:
         parts = re.split(r"(?im)^(?:[-*] )?\*\*(Shipped|For people|Next|Blocked|Proof):\*\*",
                          sections[day])
-        fields = {key.lower(): _value(value) for key, value in zip(parts[1::2], parts[2::2])}
+        # A value ends at the next heading or label, such as `### Open work` or `**Details:**`.
+        fields = {key.lower(): _value(re.split(r"\n(?:#{1,6}[ \t]|\*\*[^:*\n]+:\*\*)", value)[0])
+                  for key, value in zip(parts[1::2], parts[2::2])}
     if set(V3) <= names and len(fields) == 5:
         state = "v3"
     elif LEGACY <= names:

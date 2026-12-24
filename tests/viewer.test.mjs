@@ -22,6 +22,28 @@ propTest('only the repository owner can declare workspace membership', budget,
     assert.equal(catalog.membership({repo, product: product('other-' + owner, id)}), null);
   }).example(['0', '0']));
 
+const FIELDS = ['shipped', 'for people', 'next', 'blocked', 'proof'];
+const diaryDay = (values, tail) => '# Progress\n\n## 2026-09-10\n\n' + FIELDS.map((name, i) =>
+  `**${name[0].toUpperCase() + name.slice(1)}:** ${values[i]}`).join('\n\n') + '\n\n' + tail + '\n\n## 2026-09-09\n\n**Shipped:** Older\n';
+const latestDay = text => catalog.summary({ progress: { content: text } }).days[0];
+
+propTest('a section after the fields never changes a field, and stays whole', budget,
+  property(gen.array(slug, {minLength: 5, maxLength: 5}), gen.int({min: 3, max: 6}), gen.array(slug, {minLength: 1, maxLength: 4}),
+    (values, level, items) => {
+      const tail = `${'#'.repeat(level)} Open work\n\n` + items.map(x => '- ' + x).join('\n') + '\n\n```sh\n# a comment\n```';
+      const bare = latestDay(diaryDay(values, '')), day = latestDay(diaryDay(values, tail));
+      assert.deepEqual(FIELDS.map(name => day[name]), values);
+      assert.deepEqual(FIELDS.map(name => bare[name]), values);
+      assert.equal(day.more, tail);
+      assert.equal(bare.more, '');
+    }));
+
+propTest('a comment in a code example does not end the fields', budget,
+  property(slug, slug, (step, blocked) => {
+    const day = latestDay(`## 2026-09-10\n\n**Next:** ${step}\n\n\`\`\`sh\n# not a heading\n\`\`\`\n\n**Blocked:** ${blocked}\n`);
+    assert.deepEqual([day.next, day.blocked, day.more], [step, blocked, '']);
+  }));
+
 const hosted = new Script(readFileSync(new URL('../web/hosted-catalog.js', import.meta.url), 'utf8'));
 const head = 'a'.repeat(40);
 const env = {
