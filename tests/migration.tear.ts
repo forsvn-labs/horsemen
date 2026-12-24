@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
 import { assert, choice, expect, g, generated, host, test } from '@anomaly/tear/mbt';
 import { cli, digest, fixture, git, read, write } from './cli-fixture';
 
@@ -58,8 +58,10 @@ const child = host({
       unchanged: master === (existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null),
       preserved: !input || (file('VISION') === input.vision && read(input.path) === (existsSync(`${root}/.horsemen/VISION.md`)
         ? input.guide.replace(/(%55SAGE|USAGE)\.md/, '.horsemen/FEATURES.md') : input.guide)),
+      // The root keeps only public files, agent instructions and the one link for design tools.
       moved: ['VISION', 'ANATOMY', 'PROGRESS', 'FEATURES', 'BINARY', 'DESIGN'].every(name =>
-        existsSync(`${root}/.horsemen/${name}.md`) && !existsSync(`${root}/${name}.md`)),
+        existsSync(`${root}/.horsemen/${name}.md`)) && readlinkSync(`${root}/DESIGN.md`) === '.horsemen/DESIGN.md' &&
+        String(readdirSync(root).filter(n => n.endsWith('.md')).sort()) === 'AGENTS.md,CHANGELOG.md,DESIGN.md,README.md',
       pointer: !existsSync(`${root}/USAGE.md`) && file('FEATURES').includes('### Export\n'),
       asset: file('BINARY').includes('https://drive.google.com/file/d/pear/view'),
       history: input?.history.every(({date, text, proof}) => {

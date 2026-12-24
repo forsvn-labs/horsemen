@@ -46,6 +46,9 @@ Lock inventories: [Worker](../worker/bun.lock), [test tools](../tests/bun.lock).
 - [Skill](../horsemen/SKILL.md): agent instructions, examples and a basic shell check.
 - [CLI](../horsemen_core/cli.py): command routing. [Workspace](../horsemen_core/workspace.py) owns discovery, membership, shared records and roll-up order.
 - `.horsemen/workspace.json` identifies the master, with or without Git. Discovery skips its `.git` and stops at each child checkout. In a Git master, refresh lists checkout paths between `# horsemen:children:start` and `# horsemen:children:end` in `.gitignore`, including linked worktrees and rejected candidates.
+- [Layout](../horsemen_core/layout.py) is the one rule for where a document lives; `paths` in the [catalog](../web/catalog.js) is its twin. [Folder](../horsemen_core/folder.py) moves documents into `.horsemen/` and rewrites links.
+- [Library](../horsemen_core/library.py) finds, reads and searches documents. The CLI (`ls`, `read`, `find`, `vault`), the [MCP server](../horsemen_core/mcp.py) and the website share it.
+- [Library pages](../web/library/) are one page with hash routes: [model](../web/library/model.js), [blocks](../web/library/blocks.js), [shell](../web/library/library.js) and one CSS and JS pair for each of the 12 [themes](../web/library/themes/).
 - [Templates](../horsemen_core/templates_v3/) and [record checks](../horsemen_core/records_v3.py) define product records. [Migration](../horsemen_core/migrate_v3.py) plans changes before replacing files.
 - [Tool scanner](../horsemen_core/anatomy_scan.py) reads manifests. [Asset checks](../horsemen_core/binary.py) read BINARY and build provider recipes.
 - [Local reader](../horsemen_core/session_reader.py) serves working files through the [loopback API](../horsemen_core/gui.py).
@@ -68,6 +71,17 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+  documents[.horsemen folders] -->|one reader| library[Library module]
+  library -->|ls, read, find, vault| cli[CLI]
+  library -->|the same four tools| mcp[MCP over stdio]
+  library -->|loopback only| site[Library website]
+  cli --> agent[Agent]
+  mcp --> agent
+  site -->|12 themes| person[Person]
+```
+
+```mermaid
+flowchart LR
   browser[Browser] -->|working files| local[Loopback server]
   local -->|reads verified members| disk[Master folder]
   browser -->|sign-in and allowed reads| worker[Cloudflare Worker]
@@ -79,6 +93,7 @@ flowchart LR
 | Caller | Destination | Data or action | Account |
 | --- | --- | --- | --- |
 | CLI | `cli:agent-browser` | Open and screenshot public pages linked in child records (`horsemen press --capture`) | none |
+| Agent | CLI | Read documents over stdio (`horsemen mcp`) or as commands | none |
 | CLI | `cli:git` | Worktree roots, origins, status, manifest paths, tracked children (`ls-files`) and effective ignores (`check-ignore --no-index`) | none |
 | Browser | `service:cloudflare-workers` | Sign in and request repository data | github-reader |
 | Worker | `service:github` | OAuth and private reads as the signed-in reader | github-app |
@@ -92,6 +107,7 @@ flowchart LR
 
 - Start: [install the CLI](../README.md#quick-start). Run `horsemen init --workspace . --dry-run` in the master. Review changes and repeat without `--dry-run`. Refresh with `horsemen`.
 - Preview: `horsemen serve` binds to `127.0.0.1:8787`. Stop with Ctrl+C.
+- Library: `horsemen open` binds to `127.0.0.1:8788` and opens the browser. `--demo` shows the fictional Farm. Check every page in every theme with `python3 -B scripts/test_library_e2e.py --output DIR`; add `--root MASTER` for real documents.
 - Press: `horsemen press` binds to `127.0.0.1:8788`. `--demo` shows the fictional Farm. `--capture` needs `agent-browser`. Refresh the promo gallery with `sh scripts/press_promo.sh` while `horsemen press --demo` runs.
 - Check: `horsemen check horsemen` from the master. Use `sh horsemen/scripts/check.sh .` inside this checkout for the basic format check.
 - Online checks: set `HORSEMEN_ASSET_READER` to the absolute path of an authorized read-only program. It receives JSON on stdin with `account`, `store`, `kind`, `locator`, `open` and `plan`. Resolve the alias independently. Use only [provider APIs](../horsemen/references/binary.md#fetch-recipes), confirm identity, kind, selector and any Open target, then return the first five fields, `verified: true` and the observed `revision` string as JSON. Exit nonzero on failure. No reader is bundled. Doop uses dated `manual:` revision evidence.

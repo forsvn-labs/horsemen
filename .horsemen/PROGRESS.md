@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-24
+
+**Shipped:** Nothing is released yet; this is on a branch for review. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server.
+
+**For people:** The owner asked for one place per project to catch up, with no GitHub connection and a design worth opening.
+
+**Next:** The owner reviews the pull request and the open question about README, CHANGELOG and the DESIGN.md link. Deploy the hosted viewer before you merge the moves in the other projects, because the live version reads the root only.
+
+**Blocked:** None
+
+**Proof:** [Try it](FEATURES.md#open-the-library) · [Every page in every theme](../scripts/test_library_e2e.py) · [Folder tests](../tests/test_folder.py) · [Reader and MCP tests](../tests/test_library.py)
+
 ## 2026-12-16
 
 **Shipped:** `horsemen press` turns every product's records into a newsstand: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Readers cross items out and follow **Next unread** until they are current. `--demo` shows a fictional workspace; `--capture` adds live screenshots of each product's public pages. All 204 pages of the FORSVN workspace (16 products, 6 media, 2 widths) open without a browser error.

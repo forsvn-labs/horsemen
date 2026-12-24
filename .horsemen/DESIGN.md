@@ -102,6 +102,7 @@ Production here identifies the implementation selected for v3. It does not indic
 | 05 Bauhaus | Hosted viewer | production | [Home through Features](../design/v3/05-bauhaus/NOTES.md#doop-frames) | [Worker checks](../scripts/test_catalog_hosted.py) |
 | 05 Bauhaus | Sign-in page | production | [Brand and Home](../design/v3/05-bauhaus/NOTES.md#doop-frames) | [Sign-in checks](../worker/test/worker.test.js) |
 | The Press | The Press | production | No frame. Each medium follows its print genre | [Browser checks](../scripts/test_press_e2e.py) |
+| The Library | The Library | production | No frame. Each theme follows its genre | [Browser checks](../scripts/test_library_e2e.py) |
 | Engraved Bone | Local workspace | retired | No frame | [Earlier release](https://github.com/forsvn-labs/horsemen/pull/20) |
 | Engraved Bone | Hosted viewer | retired | No frame | [Design audit](../docs/product/design-audit.md) |
 
@@ -113,11 +114,13 @@ Production here identifies the implementation selected for v3. It does not indic
 | Hosted viewer | [GitHub reader](../web/hosted-reader.js) and [viewer](../web/viewer.js) | [05 Bauhaus](BINARY.md#05-bauhaus) |
 | Sign-in page | [Worker](../worker/src/index.js) and [stylesheet](../web/catalog.css) | [05 Bauhaus](BINARY.md#05-bauhaus) |
 | The Press | [Press pages](../web/press/) and [shared bar](../web/press/shared/chrome.css) | No canvas. Each medium keeps its print genre. The Outfit keyring bar and reduced-motion paths are shared. |
+| The Library | [Library pages](../web/library/) and [themes](../web/library/themes/) | No canvas. 12 themes share one set of blocks, one tree and one set of keys. Each brings its own type, color, home page and diagram style. |
 
 ## Taste and rationale
 
 - **Identity.** The knight replaces the engraved seals, hatching and [ridge of four riders](../web/assets/horsemen-ridge.webp). In the earlier design Vision meant Conquest. On 2026-11-19 the owner kept the kicker, numeral, seal and watermark together. [Earlier theme](https://github.com/forsvn-labs/horsemen/pull/20) · [Finding 9](../docs/product/design-audit.md).
 - **Wallpaper.** On 2026-12-14 the owner found the viewer pale and asked for an inspiring background. Ridge brings back four riders at golden hour; Banner puts the brand red, blue and yellow into light over a dark mesa. Paper text sits on an ink fade, and a 48-second drift stops for reduced motion. The images come from ChatGPT image generation, because Google Flow locks a visible Gemini mark on in the owner's region.
+- **Themes.** On 2026-12-24 the owner asked for a local reader that is fun to open, with many themes to switch between, like Nook. A theme changes type, color, composition and the home page, never the facts. Each keeps text contrast at 4.5:1 or more and works at 390px. [Browser checks](../scripts/test_library_e2e.py) · [Font credits](../web/assets/fonts/NOTICE.txt).
 - **Reading order.** Lead with the next action, then the map, then evidence. On 2026-11-19 the owner chose List first on phones because shrinking the map reduced card text to 4px. [Finding 2](../docs/product/design-audit.md).
 - **Voice.** Use plain words, present tense and one idea per line. [Writing standard](../horsemen/references/standard.md).
 - **Open question.** Would the seal and name alone be enough on each card? [Earlier proposal](../docs/product/design-audit.md).

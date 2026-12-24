@@ -78,6 +78,10 @@ function (`horsemen_core/layout.py`, and `paths` in `web/catalog.js`): if any
 document is in `.horsemen/`, the whole set is; otherwise the root is still
 read, and `check` asks for the move.
 
+README.md and CHANGELOG.md stay in the root, where GitHub and release tools read
+them. DESIGN.md leaves one link in the root for design tools. The link is not a
+second copy.
+
 `.horsemen/projects/` holds relative links to each child's folder, so a file
 browser or an agent opens every project's documents from the master. The
 links, the index and the roll-up are local. In a Git master
@@ -374,7 +378,7 @@ response bodies. Repair access or replace the locator; never broaden sharing.
 | `horsemen add PATH [--id ID] [--color HEX]` | Validate a child under this master, add or explicitly reconcile its index entry and regenerate the roll-up. Repeating the same request is a no-op. |
 | `horsemen update [PATH]` | At master, rediscover and refresh shared records and roll-up. At child, reconcile records with evidence. `--verify-assets` requests provider reads. Show proposed edits for facts requiring human judgment. |
 | `horsemen check [PATH] [--online] [--json]` | Check one repo. At master, also validate membership, discovery coverage and the roll-up. `--all` checks each child independently and aggregates results. |
-| `horsemen ls` · `read PROJECT/DOCUMENT[#section]` · `find WORDS` · `vault [WORDS]` | Read any document of the workspace from any folder inside it. `--json` for programs. |
+| `horsemen ls` · `read PROJECT/DOCUMENT[#section]` · `find WORDS` · `vault [PROJECT]` | Read any document of the workspace from any folder inside it. `--json` for programs. |
 | `horsemen mcp` | The same four reads as MCP tools over stdio. Read-only. |
 | `horsemen open` | Open the Library, the local website for every document. No GitHub connection. |
 | `horsemen migrate [PATH] [--all] [--apply]` | Preview v2 conversions and the move into `.horsemen/` by default. Apply per repository only when requested. `--all` walks indexed children and reports each result. |

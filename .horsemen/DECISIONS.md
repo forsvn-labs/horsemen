@@ -2,6 +2,30 @@
 
 Newest first. The [workspace direction](../docs/v3/spec.md#direction) replaces the v2 product and canvas decisions.
 
+## 2026-12-24 — One folder, `.horsemen/`, holds each project's documents
+
+- **Status:** decided
+- **Why:** people and agents catch up faster when everything is in one place, and the list stays short
+- **By:** the owner
+- **Discussion:** [One folder](../docs/v3/spec.md#one-folder)
+- **Affects:** [Layout](../horsemen_core/layout.py), [the move](FEATURES.md#migrate-a-product), [hosted reader](../web/hosted-reader.js)
+
+## 2026-12-24 — README and CHANGELOG stay in the root, and DESIGN.md leaves a link there
+
+- **Status:** open
+- **Why:** GitHub, release tools and design tools look for these names in the root. The link keeps one real copy
+- **By:** the agent, for the owner to confirm
+- **Discussion:** [One folder](../docs/v3/spec.md#one-folder)
+- **Affects:** [Layout](../horsemen_core/layout.py)
+
+## 2026-12-24 — The Library is the local reader, and agents use the CLI or MCP
+
+- **Status:** decided
+- **Why:** reading must not need a GitHub connection, and must be fun enough to do every day
+- **By:** the owner
+- **Discussion:** [The Library](../docs/v3/spec.md#the-library)
+- **Affects:** [Open the Library](FEATURES.md#open-the-library), [read as an agent](FEATURES.md#read-as-an-agent)
+
 ## 2026-12-13 — The master can have its own Git history
 
 - **Status:** decided

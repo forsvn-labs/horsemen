@@ -31,6 +31,38 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 **Limits:** Horsemen never initializes Git, creates a remote or stages files. Only a Git master gets a managed child block in `.gitignore`. Keep the local index and roll-up out of commits. Run `horsemen check` before committing: ignore rules cannot remove tracked files or gitlinks. Follow the reported fix in the master. Commit each product separately. Ambiguous origins and other owners are excluded from membership. The hosted site needs committed memberships and a compatible deployment.
 
+### Open the Library
+
+1. Run `horsemen open` in the master, or anywhere inside it. Your browser opens <http://127.0.0.1:8788/library/>.
+2. Expand a project in the tree on the left. Select a document.
+3. Press `t` to choose a theme. **Everything** applies it to the workspace, and **This project** keeps it for one project. **Mix** gives each document the theme that suits it.
+
+**Result:** Every document of every project, set as a gazette, a manifesto, a magazine, a diary, a blueprint, a transit map, a cartridge game, teletext, a codex, a star atlas, a case file or a field guide. The facts, links and diagrams are the same in each one.
+
+**Example:** `horsemen open --demo` shows the fictional Farm without a master. `horsemen open --port 8800 --no-browser` prints the address only.
+
+**Tip:** Press `/` or Command+K to search every document, `,` and `.` for the next theme, `[` and `]` for the next project, the left and right arrows for documents, `n` for the next new entry and `?` for all keys. In Teletext, type a 3-digit page number.
+
+**Limits:** Local and read-only, on loopback. Themes and read marks stay in one browser. An unindexed folder of checkouts opens too, without a roll-up.
+
+### Read as an agent
+
+1. Run `horsemen ls` for the projects and their documents.
+2. Run `horsemen read pear/progress` for a document, or `horsemen read pear/anatomy#run` for one section.
+3. Run `horsemen find offline` to search all of them, or `horsemen vault pear` to list the originals outside Git.
+
+**Result:** Each command prints text, or JSON with `--json`. All four work from any folder inside the master. A path that `ls` or `find` prints also works in `read`.
+
+**Example:** Register the same four reads as MCP tools in your agent's settings:
+
+```json
+{"mcpServers": {"horsemen": {"command": "horsemen", "args": ["mcp", "/path/to/master"]}}}
+```
+
+**Tip:** A project alone works too: run the commands inside it without a master.
+
+**Limits:** Read-only. The server speaks stdio, opens no port and reads only the documents. To change a document, edit the file.
+
 ### Add a product
 
 1. Place the checkout inside the master. Verify its origin.
@@ -59,11 +91,11 @@ If you add Git to an existing workspace yourself, run `horsemen` before staging 
 
 ### Migrate a product
 
-1. Save any edits to migration targets. Run `horsemen migrate pear`.
-2. Check the source commit, planned files, link changes and review gaps. Resolve conflicts first.
+1. Save any edits to migration targets. Run `horsemen migrate pear`. It converts v2 records, if there are any, and moves the documents into `.horsemen/`.
+2. Check the source commit, planned files, link changes and review gaps. Resolve conflicts first. A gap that says a file may open a moved record names code to check by hand.
 3. Run `horsemen migrate pear --apply`. Review the diff, fill the gaps, check the child and commit it separately.
 
-**Result:** FEATURES replaces USAGE, dated days replace the old queue, and off-Git originals get BINARY entries for verification.
+**Result:** One `.horsemen/` folder holds the documents, and every relative link follows. For v2 records, FEATURES replaces USAGE, dated days replace the old queue, and off-Git originals get BINARY entries for verification.
 
 **Example:** `horsemen migrate --all` previews indexed children and reports conflicts separately.
 

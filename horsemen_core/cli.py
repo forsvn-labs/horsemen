@@ -70,8 +70,8 @@ def _parser():
         if name in ("ls", "vault"):
             cmd.add_argument("project", nargs="?")
         elif name == "read":
-            cmd.add_argument("project")
-            cmd.add_argument("document", help="A document, or document#section")
+            cmd.add_argument("target", metavar="[PROJECT/]DOCUMENT[#SECTION]", help="Any path that ls prints works too")
+            cmd.add_argument("document", nargs="?", help=argparse.SUPPRESS)  # `read pear progress` works as well.
         elif name == "find":
             cmd.add_argument("words", nargs="+")
             cmd.add_argument("--project")
@@ -84,14 +84,17 @@ def _parser():
 
 def _documents(args):
     """Commands for agents. They read; they never write."""
-    root = library.find_root(Path(args.root).expanduser().resolve(strict=True))
+    start = Path(args.root).expanduser().resolve(strict=True)
+    root = library.find_root(start)
     if args.command == "mcp":
         from .mcp import serve
         return serve(root)
     data = library.load(root)
     if args.command == "read":
-        document, _, section = args.document.partition("#")
-        found = library.read(data, args.project, document, section or None)
+        target, _, section = (args.document or args.target).partition("#")
+        project, document = (args.target, target) if args.document else library.locate(
+            data, target, start.relative_to(root).as_posix())
+        found = library.read(data, project, document, section or None)
         print(json.dumps(found, ensure_ascii=False) if args.json else found["text"], end="\n" if args.json else "")
         return 0
     if args.command == "ls":

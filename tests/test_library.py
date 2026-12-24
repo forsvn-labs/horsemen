@@ -131,6 +131,17 @@ class Documents(Farm):
         self.assertEqual(self.cli("read", "pear", "progress").stdout, PRODUCT["PROGRESS.md"])
         self.assertTrue(self.cli("read", "pear", "features#print").stdout.startswith("### Print"))
         self.assertIn("pear", self.cli("read", "plum", "vision", status=2).stderr)
+        # Every path that ls or find prints works in read. Without a project, the checkout you are in answers.
+        paths = [line.strip() for line in out.splitlines() if line.startswith("  ")]
+        self.assertGreater(len(paths), 10)
+        for path in (*paths[:4], *paths[-3:]):
+            self.assertEqual(self.cli("read", path).stdout, (self.root / path).read_text())
+        self.assertTrue(self.cli("read", "pear/features#print").stdout.startswith("### Print"))
+        self.assertEqual(self.cli("read", "progress").stdout, PRODUCT["PROGRESS.md"])
+        self.assertIn("feed the town", self.cli("read", "farm/vision").stdout)
+        self.assertIn("feed the town", self.cli("read", "vision", "--root", "..").stdout)
+        for wrong in ("plum/vision", "pear/../secret", "pear/diary"):
+            self.assertIn("Choose one of", self.cli("read", wrong, status=2).stderr)
         self.assertIn("Export a list", self.cli("find", "export", "csv").stdout)
         self.assertEqual(self.cli("find", "unicorn", status=1).stdout, "No match.\n")
         self.assertIn("stall-photo", self.cli("vault", "--json").stdout)

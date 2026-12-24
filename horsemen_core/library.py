@@ -240,6 +240,21 @@ def _shelf(data, name):
     raise LookupError(f"No project named {name!r}. Choose one of: " + ", ".join(s["id"] for s in shelves))
 
 
+def locate(data, target, here="."):
+    """(project, document) for `pear/progress` or any path that `tree` lists. `here` answers for a bare document."""
+    for shelf in _shelves(data):
+        for name in shelf["paths"]:
+            if _path(shelf, name) == str(target):
+                return shelf["id"], name
+    parts = [part for part in str(target).split("/") if part and part != ".horsemen"]
+    if len(parts) > 1:
+        return "/".join(parts[:-1]), parts[-1]
+    inside = [s for s in _shelves(data) if s["path"] == "." or f"{here}/".startswith(s["path"] + "/")]
+    if not inside:
+        raise LookupError("Name a project too, such as " + next(s["id"] for s in _shelves(data)) + "/vision.")
+    return max(inside, key=lambda s: len(s["path"]))["id"], parts[-1] if parts else ""
+
+
 def _outline(text):
     """[(level, title, first line, end line)] outside code and comments."""
     lines = records_v3.visible(text).splitlines()

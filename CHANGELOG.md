@@ -4,6 +4,9 @@
 
 ### Horsemen v3 preview
 
+- One folder holds a project's documents: `.horsemen/`. README and CHANGELOG stay in the root, and one link keeps DESIGN.md where design tools look. The master has the same folder, with a link to each project's folder under `projects/`. Projects that still use the root stay readable. `horsemen migrate --apply` moves them and updates every link. [Move your documents](.horsemen/FEATURES.md#migrate-a-product)
+- Read every document in the Library with `horsemen open`. It runs on your computer and needs no GitHub connection. A tree nests projects like the folders do. Press `t` for 12 themes, set one for everything or one for each project, or let each document take the theme that suits it. [Open the Library](.horsemen/FEATURES.md#open-the-library)
+- Agents read any document with `horsemen ls`, `read`, `find` and `vault`, or through the read-only MCP server `horsemen mcp`. [Read as an agent](.horsemen/FEATURES.md#read-as-an-agent)
 - Read every product as a newsstand with `horsemen press`: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Mark items read to cross them out, and follow **Next unread** until you are current. `--demo` shows a fictional workspace. `--capture` adds live screenshots. [Read the Press](.horsemen/FEATURES.md#read-the-press)
 - Start in a plain folder or a Git repository. Run `horsemen check` to find children the master tracks or fails to ignore. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
 - Read the latest day, follow proof to a feature, and find its editable original. [Viewer](.horsemen/FEATURES.md#viewer)
@@ -12,7 +15,7 @@
 - List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
 - Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](.horsemen/FEATURES.md#viewer)
 - The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. A first visit reads 5 repositories per GitHub request, in parallel, instead of 3 requests each. A return visit loads scripts and styles from the browser cache until the next deploy. [Viewer](.horsemen/FEATURES.md#viewer)
-- The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](.horsemen/DECISIONS.md)
+- The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and the canvas MCP server are retired. [Owner decisions](.horsemen/DECISIONS.md)
 
 This branch has not been deployed. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
 
