@@ -33,10 +33,14 @@
     scripts[id] = scripts[id] || new Promise(done => { const s = document.createElement('script'); s.src = 'themes/' + id + '.js'; s.onload = s.onerror = () => done(); document.head.append(s); });
     return Promise.all([sheets[id], scripts[id]]);
   }
-  async function dress(id) {
+  /* A style that is still loading can outlive the page that asked for it. Then change nothing. */
+  async function dress(id, wanted) {
     await load(id);
-    for (const key in sheets) (await sheets[key]).media = key === id ? 'all' : 'not all';
+    const ready = await Promise.all(Object.entries(sheets).map(async ([key, sheet]) => [key, await sheet]));
+    if (!wanted()) return false;
+    for (const [key, sheet] of ready) sheet.media = key === id ? 'all' : 'not all';
     document.documentElement.dataset.theme = id;
+    return true;
   }
 
   /* ---------- default pages: a theme can replace any of them ---------- */
@@ -100,7 +104,8 @@
     if (page === shown && kind === 'page') return arrive(w);
     await load(id); if (me !== turnNo) return;
     const paint = async () => {
-      await dress(id); shown = page;
+      if (!await dress(id, () => me === turnNo)) return;
+      shown = page;
       const c = { ...w, theme: id }, own = hooks[id] || {}, make = own[w.view];
       stop?.(); stop = null;
       document.documentElement.style.setProperty('--p', w.p?.color || '#888'); document.documentElement.style.setProperty('--on-p', L.onColor(w.p?.color || '#888888'));
@@ -116,6 +121,7 @@
       document.documentElement.dataset.motion = kind;
       const t = document.startViewTransition(paint); t.ready.catch(() => {}); t.finished.catch(() => {}); await t.updateCallbackDone.catch(() => {});
     } else await paint();
+    if (me !== turnNo) return;
     arrive(w, true);
     document.body.dataset.at = location.hash || '#/';
   }

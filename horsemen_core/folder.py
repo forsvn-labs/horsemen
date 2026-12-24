@@ -12,9 +12,10 @@ from .records_v3 import POINTER, check_product, finding
 from .v3util import git_top
 
 NAMES = "|".join(name[:-3] for name in DOCUMENTS)
+NAME_END = r"(?![\w/%~+-]|\.\w)"  # `VISION.md.bak` is another file. A full stop can follow a name.
 POINTERS = {"USAGE.md": "FEATURES.md", "TASTE.md": "DESIGN.md"}
 TARGETS = re.compile(r"""\]\(\s*<?([^\s<>)]+)|^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^\s<>]+)|\b(?:src|href)=["']([^"'\s]+)""", re.M)
-MENTION = re.compile(rf"(?<![\w/.\-\[(])(?:\./)?((?:{NAMES})\.md)\b")
+MENTION = re.compile(rf"(?<![\w/.\-\[(])(?:\./)?((?:{NAMES})\.md){NAME_END}")
 GUIDES = ("AGENTS.md", "CLAUDE.md")
 START, END = "<!-- horsemen:docs:start -->", "<!-- horsemen:docs:end -->"
 GUIDANCE = f"""{START}
@@ -118,21 +119,28 @@ def in_git(root, files, homes, committed=True):
     if status is None:
         raise OSError("Cannot determine the status of moved files")
     for row in status.split("\0"):
-        if row and row[3:] not in homes and (committed or not row.startswith("??")):
+        reported = row.startswith("!!") and row[3:] in homes
+        if row and not reported and (committed or not row.startswith("??")):
             found.append(finding(root, row[3:], 1, "MIGRATE_DIRTY", "Uncommitted change in a file that the move edits.",
                                  "Commit or save the change and preview again."))
     return found
 
 
-def move(path, apply=False, dirty_ok=False, shared=False):
-    """Preview or apply the move. Any finding blocks it; gaps need a person."""
-    root = Path(path).resolve()
+def move(path, apply=False, shared=False, planned=None):
+    """Preview or apply the move. Any finding blocks it; gaps need a person.
+
+    `planned` holds the new text of files that a conversion changes first. Both changes are one write."""
+    root, planned = Path(path).resolve(), planned or {}
     report = dict(repo=root.name, source_commit=None, targets=[], rewrites=[], gaps=[], findings=[], applied=False)
 
     def block(name, code, message, fix):
         report["findings"].append(finding(root, name, 1, code, message, fix))
 
-    names = [n for n in DOCUMENTS if ((root / n).exists() or (root / n).is_symlink()) and not linked(root, n)]
+    def text_of(name):
+        return planned[name] if name in planned else _read(root, name)
+
+    names = [n for n in DOCUMENTS if planned.get(n) is not None or n not in planned
+             and ((root / n).exists() or (root / n).is_symlink()) and not linked(root, n)]
     versioned = git_top(root) == root
     if versioned:
         report["source_commit"] = (git(root, "rev-parse", "--verify", "-q", "HEAD", ok_codes=(0, 1)) or "").strip() or None
@@ -146,11 +154,11 @@ def move(path, apply=False, dirty_ok=False, shared=False):
         block(FOLDER, "MIGRATE_CONFLICT", "The folder is a link.", "Use a real .horsemen folder.")
         return report
     for name in names:
-        if (root / name).is_symlink() or not (root / name).is_file():
+        if (root / name).is_symlink() or not (name in planned or (root / name).is_file()):
             block(name, "MIGRATE_CONFLICT", "Not a regular file.", "Resolve the path before the move.")
         elif (root / moved[name]).exists():
             block(name, "MIGRATE_CONFLICT", f"{moved[name]} already exists.", "Merge both copies and delete the root one.")
-        elif _read(root, name) is None:
+        elif text_of(name) is None:
             block(name, "MIGRATE_CONFLICT", "Not readable UTF-8 text.", "Check the encoding and size.")
     if report["findings"]:
         return report
@@ -160,13 +168,14 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     if listed is None:
         raise OSError("Cannot list Markdown files")
     guides = [n for n in ("AGENTS.md",) if not (root / n).exists() and not (root / n).is_symlink()] if not shared else []
-    pages = sorted({*filter(None, listed.split("\0")), *names, *(p.name for p in root.glob("*.md"))})
+    pages = sorted({*filter(None, listed.split("\0")), *names, *(p.name for p in root.glob("*.md")), *planned})
     original = {name: text for name in pages if (text := _read(root, name)) is not None}
+    texts = {name: text for name in pages if (text := text_of(name)) is not None}
     for name in pages:
         if not (root / name).is_symlink() and (root / name).is_file() and (root / name).stat().st_size > MAX_FILE:
             report["gaps"].append(f"{name}: too large to read. Check its links to moved records.")
     pointers = {old: moved.get(new, f"{FOLDER}/{new}") for old, new in POINTERS.items()
-                if original.get(old, "").startswith(POINTER)}
+                if texts.get(old, "").startswith(POINTER)}
 
     def destination(target):
         if target in moved or target in pointers:
@@ -181,12 +190,13 @@ def move(path, apply=False, dirty_ok=False, shared=False):
     default = (git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", ok_codes=(0, 1)) or "").strip() if repo else ""
     branch = "|".join(["main", "master", "HEAD", *filter(None, [re.escape(default.removeprefix("origin/"))])])
     own = repo and re.compile(rf"(https://(?:github\.com/{re.escape(repo[1])}/(?:blob|raw|edit)|raw\.githubusercontent\.com/{re.escape(repo[1])})"
-                              rf"/(?:refs/heads/)?(?:{branch})/)((?:{NAMES})\.md)\b", re.I)
-    files = {}
-    for name, text in original.items():
+                              rf"/(?:refs/heads/)?(?:{branch})/)((?:{NAMES})\.md){NAME_END}", re.I)
+    files = dict(planned)
+    for name, text in texts.items():
         if name in pointers:
             files[name] = None
-            report["rewrites"].append(f"{name}: remove the old pointer")
+            if name not in planned:
+                report["rewrites"].append(f"{name}: remove the old pointer")
             continue
         new = moved.get(name, name)
         if name.endswith(".canvas") and f"/{FOLDER}/" in name:
@@ -212,14 +222,15 @@ def move(path, apply=False, dirty_ok=False, shared=False):
         report["rewrites"].append(f"{name}: point agents at {FOLDER}/")
     links = {name: target for name, target in LINKS.items() if name in moved}
     report["rewrites"] += [f"{name}: a link to {target} for design tools" for name, target in links.items()]
+    # A record that only exists between the two changes is never written.
+    files = {name: text for name, text in files.items() if text is not None or name in original or name in links}
     report["targets"] = sorted(files)
 
     if versioned:
-        if not dirty_ok:
-            report["findings"] += in_git(root, files, moved.values(), report["source_commit"])
+        report["findings"] += in_git(root, files, moved.values(), report["source_commit"])
         for place_, lines in _openers(root).items():
             report["gaps"].append(f"{place_}:{','.join(lines)}: may open a moved record. Check the path.")
-    before = _broken(check_product(root, shared=shared))
+    before = _broken(check_product(root, proposed=planned, shared=shared))
     after = _broken(check_product(root, proposed=files, shared=shared))
     if after - before:
         for item in check_product(root, proposed=files, shared=shared):

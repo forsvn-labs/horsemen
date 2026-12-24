@@ -91,7 +91,15 @@
     return sections(d.text, 2).map(s => !s.title ? parts(s.body, d) : '<article class="release" id="' + esc(slug(plain(s.title))) + '"><h2>' + inline(s.title, d) + '</h2><div class="prose">' + md(s.body, d) + '</div></article>').join('');
   }
   /* A README often opens with HTML for a logo. Keep its text; drop its tags. An example keeps both. */
-  const readme = (p, d) => parts(d.text.replace(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[^]*?^[ \t]*\1[ \t]*$|^.*$/gm, (line, fence) => fence ? line : line.replace(/<\/?(?:p|div|picture|source|img|a|h[1-6]|br|sub|sup|center|b|i|kbd)\b[^>]*>/gi, '')), d);
+  function readme(p, d) {
+    let fence = '';
+    return parts(d.text.split('\n').map(line => {
+      const [, mark = '', rest = ''] = line.match(/^[ \t]*(`{3,}|~{3,})(.*)$/) || [];
+      if (fence) { if (mark[0] === fence[0] && mark.length >= fence.length && !rest.trim()) fence = ''; return line; }
+      if (mark && !(mark[0] === '`' && rest.includes('`'))) { fence = mark; return line; }
+      return line.replace(/<\/?(?:p|div|picture|source|img|a|h[1-6]|br|sub|sup|center|b|i|kbd)\b[^>]*>/gi, '');
+    }).join('\n'), d);
+  }
   const vision = (p, d) => sections(d.text, 2).map(s => !s.title ? parts(s.body, d) : part(s.title, '<div class="prose">' + md(s.body, d) + '</div>', d, /mission/i.test(s.title) ? 'mission' : /never/i.test(s.title) ? 'never' : '')).join('');
   const RENDER = { vision, progress, features, binary: vault, design, decisions, changelog, readme };
   const body = (p, d) => (RENDER[d.key] || ((_, x) => parts(x.text, x)))(p, d);

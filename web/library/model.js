@@ -107,7 +107,9 @@
     return p;
   }
 
-  const workspace = shelf({ ...DATA.workspace, path: '.' }, true);
+  // A child can have the workspace's name, as in farm/farm. Then the workspace gives way, so each has an address.
+  const twin = DATA.products.some(p => p.id === DATA.workspace.id);
+  const workspace = shelf({ ...DATA.workspace, path: '.', ...(twin && { id: '~' + DATA.workspace.id }) }, true);
   const projects = DATA.products.map(p => shelf(p, false));
   const recent = projects.slice().sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
   const byName = projects.slice().sort((a, b) => a.name.localeCompare(b.name));

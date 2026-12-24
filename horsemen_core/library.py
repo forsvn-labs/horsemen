@@ -235,7 +235,7 @@ def tree(data):
 def _shelf(data, name):
     shelves = list(_shelves(data))
     wanted = str(name).strip().casefold()
-    for key in ("id", "path", "name"):
+    for key in ("path", "id", "name"):  # Two projects never share a path. An ID can repeat the workspace's.
         for shelf in shelves:
             if shelf[key].casefold() == wanted:
                 return shelf
@@ -243,18 +243,20 @@ def _shelf(data, name):
 
 
 def locate(data, target, here="."):
-    """(project, document) for `pear/progress` or any path that `tree` lists. `here` answers for a bare document."""
+    """(project, document) for `pear/progress` or any path that `tree` lists. `here` answers for a bare document.
+
+    A match is named by its path, which no other project has."""
     for shelf in _shelves(data):
         for name in shelf["paths"]:
             if _path(shelf, name) == str(target):
-                return shelf["id"], name
+                return shelf["path"], name
     parts = [part for part in str(target).split("/") if part and part != ".horsemen"]
     if len(parts) > 1:
         return "/".join(parts[:-1]), parts[-1]
     inside = [s for s in _shelves(data) if s["path"] == "." or f"{here}/".startswith(s["path"] + "/")]
     if not inside:
         raise LookupError("Name a project too, such as " + next(s["id"] for s in _shelves(data)) + "/vision.")
-    return max(inside, key=lambda s: 0 if s["path"] == "." else len(s["path"]))["id"], parts[-1] if parts else ""
+    return max(inside, key=lambda s: 0 if s["path"] == "." else len(s["path"]))["path"], parts[-1] if parts else ""
 
 
 def _outline(text):

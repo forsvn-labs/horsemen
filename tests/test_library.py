@@ -136,8 +136,17 @@ class Documents(Farm):
     def test_a_short_child_path_still_beats_the_workspace(self):
         data = {"workspace": {"id": "farm", "paths": {"VISION": ".horsemen/VISION.md"}, "records": {"VISION": "# Farm"}},
                 "products": [{"id": "x-ray", "path": "x", "paths": {"VISION": ".horsemen/VISION.md"}, "records": {}}]}
-        self.assertEqual(library.locate(data, "vision", "x/src"), ("x-ray", "vision"))
-        self.assertEqual(library.locate(data, "vision", "other"), ("farm", "vision"))
+        self.assertEqual(library.locate(data, "vision", "x/src"), ("x", "vision"))
+        self.assertEqual(library.locate(data, "vision", "other"), (".", "vision"))
+
+    def test_a_child_with_the_name_of_the_workspace_keeps_its_own_documents(self):
+        place = {"VISION": ".horsemen/VISION.md"}
+        data = {"workspace": {"id": "farm", "name": "Farm", "paths": place, "records": {"VISION": "# All"}},
+                "products": [{"id": "farm", "name": "Farm", "path": "farm", "paths": place, "records": {"VISION": "# One"}}]}
+        for item in library.tree(data):
+            path = item["documents"][0]["path"]
+            self.assertEqual(library.read(data, *library.locate(data, path))["path"], path)
+            self.assertEqual(library.read(data, item["path"], "vision")["path"], path)
 
     def test_cli_for_agents(self):
         out = self.cli("ls").stdout

@@ -48,6 +48,15 @@ class LocalWorkspace(unittest.TestCase):
         with self.assertRaises(ProviderError):
             self.state.load_image(self.key, link)
 
+    def test_an_added_checkout_of_another_owner_is_local_only(self):
+        for name, owner in (("ours", "example"), ("theirs", "neighbour")):
+            subprocess.run(["git", "init", "-q", self.root / name], check=True)
+            subprocess.run(["git", "-C", self.root / name, "remote", "add", "origin", f"https://github.com/{owner}/{name}.git"], check=True)
+            workspace.add_product(self.root, name)
+        self.state.scan_sync()
+        found = {p["product"]["id"]: p["local_only"] for p in self.state.snapshot()["projects"] if p.get("product")}
+        self.assertEqual((found["ours"], found["theirs"]), (False, True))
+
     def test_legacy_only_reports_paths(self):
         for name in workspace.LEGACY:
             (self.child / name).write_text("Private old record")

@@ -100,8 +100,8 @@ def _documents(args):
     if args.command == "ls":
         found = library.tree(data)
         if args.project:
-            chosen = library._shelf(data, args.project)["id"]
-            found = [p for p in found if p["id"] == chosen]
+            chosen = library._shelf(data, args.project)["path"]
+            found = [p for p in found if p["path"] == chosen]
     elif args.command == "find":
         found = library.search(data, " ".join(args.words), args.project, args.document, args.limit)
     else:
@@ -282,31 +282,16 @@ def _forever(server):
 
 
 def _convert(target, apply, shared=False):
-    """Convert v2 records if there are any, then move the documents into `.horsemen/`."""
-    report = dict(repo=target.name, source_commit=None, targets=[], rewrites=[], gaps=[], findings=[], applied=False)
-    before = {name for name in migrate_v3.NAMES if (target / name).is_file()}
+    """Convert v2 records if there are any and move the documents into `.horsemen/`, in one write."""
+    report, planned = dict(targets=[], rewrites=[], gaps=[], findings=[]), {}
     if not shared:
-        report = migrate_v3.migrate(target, apply=False)
-        if report["targets"] and not report["findings"]:
-            # Two steps follow. Find what stops the second one before the first one writes.
-            homes = [f"{layout.FOLDER}/{name}" for name in layout.DOCUMENTS]
-            report["findings"] = folder.in_git(target, layout.DOCUMENTS, homes)
-        if report["targets"] and not report["findings"] and apply:
-            report = migrate_v3.migrate(target, apply=True)
+        report, planned, _ = migrate_v3.plan(target)
         if report["findings"]:
             return report
-        if report["targets"] and not apply:
-            report["gaps"].insert(0, "--apply also moves the documents into .horsemen/.")
-            return report
-    moved = folder.move(target, apply=apply, dirty_ok=report["applied"], shared=shared)
-    for key in ("targets", "rewrites", "gaps", "findings"):
-        report[key] = report[key] + [item for item in moved[key] if item not in report[key]]
-    report["source_commit"] = report["source_commit"] or moved["source_commit"]
-    report["applied"] = report["applied"] or moved["applied"]
-    if report["applied"]:  # Leave out files that only existed between the two steps.
-        report["targets"] = [name for name in report["targets"] if name in before or name not in migrate_v3.NAMES
-                             or (target / name).is_file()]
-    return report
+    moved = folder.move(target, apply=apply, shared=shared, planned=planned)
+    for key in ("rewrites", "gaps", "findings"):
+        moved[key] = report[key] + [item for item in moved[key] if item not in report[key]]
+    return moved
 
 
 def _run(args):

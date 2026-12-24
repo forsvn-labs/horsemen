@@ -220,26 +220,97 @@ class Move(unittest.TestCase):
         self.assertEqual([(f["path"], f["code"]) for f in self.move(apply=True)["findings"]], [("VISION.md", "MIGRATE_DIRTY")])
         self.assertTrue((self.root / "VISION.md").exists())
 
-    def test_an_older_project_changes_completely_or_not_at_all(self):
-        for name in ("FEATURES.md", "DESIGN.md", "DECISIONS.md", "CHANGELOG.md", "README.md"):
+    def older(self):
+        """A project with the records of version 2."""
+        for name in ("FEATURES.md", "DESIGN.md", "DECISIONS.md", "CHANGELOG.md", "README.md", "BINARY.md"):
             (self.root / name).unlink()
         self.write("USAGE.md", "# Usage\n## Start\nSign in.\n## Features\n### Print\n1. Open it.\n")
         self.write("PROGRESS.md", "# Progress\n\nNext action: Test.\n\n## Shipped\n- 2024-03-02: Print is live.\n")
         self.write("ANATOMY.md", "# Anatomy\n## Stack\nPython\n## Map\nOne\n## How it connects\nOne\n## Run\nrun\n")
-        (self.root / "BINARY.md").unlink()
+        self.write("docs/guide.md", "Read the [vision](../VISION.md) and the [tasks](../USAGE.md#print).\n")
+
+    def refuse(self, *codes):
+        before = git(self.root, "status", "--porcelain")
+        for apply in (False, True):  # The preview already says what stops the change.
+            report = cli._convert(self.root, apply)
+            self.assertEqual({f["code"] for f in report["findings"]}, set(codes))
+            self.assertFalse(report["applied"])
+        self.assertEqual(git(self.root, "status", "--porcelain"), before)
+        return [f["path"] for f in report["findings"]]
+
+    def test_an_older_project_changes_completely_or_not_at_all(self):
+        self.older()
         self.write(".gitignore", ".horsemen/\n")
         self.commit()
-        before = git(self.root, "status", "--porcelain")
-        self.assertEqual({f["code"] for f in cli._convert(self.root, True)["findings"]}, {"MIGRATE_IGNORED"})
-        self.assertEqual(git(self.root, "status", "--porcelain"), before)
+        self.refuse("MIGRATE_IGNORED")
         (self.root / ".gitignore").unlink()
         self.commit()
         self.write("VISION.md", PRODUCT["VISION.md"] + "Unsaved.\n")
-        self.assertEqual({f["code"] for f in cli._convert(self.root, True)["findings"]}, {"MIGRATE_DIRTY"})
-        self.assertTrue((self.root / "USAGE.md").exists())
+        self.assertEqual(self.refuse("MIGRATE_DIRTY"), ["VISION.md"])
         git(self.root, "checkout", "-q", "VISION.md")
-        self.assertTrue(cli._convert(self.root, True)["applied"])
+        # The first half does not touch this page. The second half does.
+        self.write("docs/guide.md", self.read("docs/guide.md") + "Unsaved.\n")
+        self.assertEqual(self.refuse("MIGRATE_DIRTY"), ["docs/guide.md"])
+        git(self.root, "checkout", "-q", "docs/guide.md")
+        preview = cli._convert(self.root, False)
+        report = cli._convert(self.root, True)
+        self.assertTrue(report["applied"])
+        self.assertEqual(preview["targets"], report["targets"])
         self.assertTrue((self.root / ".horsemen/FEATURES.md").exists())
+        self.assertFalse((self.root / "USAGE.md").exists())
+        self.assertIn("](../.horsemen/VISION.md)", self.read("docs/guide.md"))
+        self.assertIn("](../.horsemen/FEATURES.md#print)", self.read("docs/guide.md"))
+        self.assertEqual(cli._convert(self.root, False)["targets"], [])
+
+    def test_a_folder_copy_of_a_record_that_the_change_creates_blocks_it(self):
+        self.older()
+        self.write(".horsemen/FEATURES.md", "# Newer\n")
+        self.commit()
+        self.assertEqual(self.refuse("MIGRATE_CONFLICT"), ["FEATURES.md"])
+
+    def test_a_failed_write_restores_an_older_project(self):
+        self.older()
+        self.commit()
+        real, calls = os.replace, []
+
+        def fail(source, target):
+            calls.append(target)
+            if len(calls) == 6:
+                raise OSError("disk full")
+            return real(source, target)
+
+        os.replace = fail
+        try:
+            with self.assertRaises(OSError):
+                cli._convert(self.root, True)
+        finally:
+            os.replace = real
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+
+    def test_a_deleted_folder_record_blocks_the_move(self):
+        self.write(".horsemen/VISION.md", "# Newer\n")
+        self.commit()
+        for step in ("unstaged", "staged"):
+            if step == "staged":
+                git(self.root, "rm", "-q", "--cached", ".horsemen/VISION.md")
+            else:
+                (self.root / ".horsemen/VISION.md").unlink()
+            report = self.move(apply=True)
+            self.assertEqual([(f["path"], f["code"]) for f in report["findings"]], [(".horsemen/VISION.md", "MIGRATE_DIRTY")], step)
+            self.assertFalse(report["applied"])
+
+    def test_only_the_exact_file_name_follows_a_record(self):
+        web, raw = "https://github.com/example/shelf/blob/main/", "https://raw.githubusercontent.com/example/shelf/main/"
+        self.write("docs/links.md", "\n".join([f"{raw}VISION.md.bak", f"{web}VISION.md-old", f"{web}VISION.md/x",
+                                              f"See {web}VISION.md.", f"<{raw}VISION.md>", f"[x]({web}VISION.md#why)", f"{raw}VISION.md?raw=1"]) + "\n")
+        self.write("AGENTS.md", "Read VISION.md. Ignore VISION.md.bak.\n")
+        self.commit()
+        self.move(apply=True)
+        f = ".horsemen/VISION.md"
+        self.assertEqual(self.read("docs/links.md").splitlines(), [
+            f"{raw}VISION.md.bak", f"{web}VISION.md-old", f"{web}VISION.md/x",
+            f"See {web}{f}.", f"<{raw}{f}>", f"[x]({web}{f}#why)", f"{raw}{f}?raw=1"])
+        self.assertTrue(self.read("AGENTS.md").startswith(f"Read {f}. Ignore VISION.md.bak."))
 
     def test_a_vault_entry_can_link_through_the_design_link(self):
         entry = """# Binary
