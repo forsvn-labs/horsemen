@@ -38,6 +38,23 @@ propTest('a section after the fields never changes a field, and stays whole', bu
       assert.equal(bare.more, '');
     }));
 
+propTest('a list in a field keeps one line for each item', budget,
+  property(gen.array(slug, {minLength: 1, maxLength: 6}), gen.constantFrom(...FIELDS), gen.constantFrom('\n', '\n\n'), gen.constantFrom('-', '*'),
+    (items, name, gap, marker) => {
+      const list = items.map(x => `${marker} ${x} grew\n  - and sold`).join('\n');
+      const values = FIELDS.map(field => field === name ? gap + list : 'One pear.');
+      const day = latestDay(diaryDay(values, ''));
+      assert.deepEqual(FIELDS.map(field => day[field]), FIELDS.map(field => field === name ? list : 'One pear.'));
+    }));
+
+propTest('an excerpt of a list reads as sentences, without list marks', budget,
+  property(gen.array(slug, {minLength: 1, maxLength: 6}), gen.constantFrom('-', '*'), (items, marker) => {
+    const excerpt = end => catalog.plain(items.map(x => `${marker} Grew [${x}](a.md)\n  - and \`sold\`${end}`).join('\n'));
+    assert.equal(excerpt('.'), items.map(x => `Grew ${x} · and sold.`).join(' '));
+    assert.equal(excerpt(''), items.map(x => `Grew ${x} · and sold`).join(' · '));
+    assert.equal(catalog.plain(`A long line - ${items[0]}\nwraps * here`), `A long line - ${items[0]} wraps here`);
+  }));
+
 propTest('a comment in a code example does not end the fields', budget,
   property(slug, slug, (step, blocked) => {
     const day = latestDay(`## 2026-09-10\n\n**Next:** ${step}\n\n\`\`\`sh\n# not a heading\n\`\`\`\n\n**Blocked:** ${blocked}\n`);

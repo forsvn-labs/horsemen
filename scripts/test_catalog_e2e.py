@@ -54,7 +54,12 @@ flowchart LR
 - Ask for a second stall.
 
 ## {date.today() - timedelta(days=1)}
-**Shipped:** Updated prices now appear in the morning digest.
+**Shipped:**
+
+- Updated prices now appear in the morning digest.
+- Internal: the **price import** runs each hour and
+  keeps the [old prices](README.md).
+
 **For people:** Shops can check prices from home.
 **Next:** Publish the board.
 **Blocked:** None
@@ -144,7 +149,11 @@ def exercise(url, width, output):
     capture('product')
     browser('click', 'nav [data-record=progress]')
     check("document.querySelector('.day')")
-    check("document.querySelector('.day .prose h3').textContent === 'Open work' && document.querySelectorAll('.day .prose li').length === 2")
+    check("document.querySelector('.day .prose h3').textContent === 'Open work' && document.querySelectorAll('.day:first-of-type .prose li').length === 2")
+    # A day with several outcomes shows them as a list, not as one long heading.
+    outcomes = json.loads(json.loads(browser('eval', "JSON.stringify([...document.querySelectorAll('.day:nth-of-type(2) .outcomes li')].map(x => x.textContent))")))
+    assert outcomes == ['Updated prices now appear in the morning digest.', 'Internal: the price import runs each hour and keeps the old prices.'], outcomes
+    assert browser('get', 'text', '.day:first-of-type h2') == 'Sellers can share a board before the market opens.'
     check("!document.body.innerText.includes('###')")
     capture('diary')
     browser('click', '.day a[href*="share-a-board"]')

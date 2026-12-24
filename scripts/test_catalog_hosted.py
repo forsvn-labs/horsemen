@@ -118,7 +118,8 @@ def exercise(url, server, output):
     server.fail_once.add('peach')
     browser('click', 'a[href="/orchard/~east"]')
     check("document.querySelectorAll('.product-row').length === 1 && document.querySelector('[data-rescan]')")
-    assert 'rate limit' in browser('get','text','#catalog')
+    # The notice names the repository, so a person knows which one to correct.
+    assert browser('get','text','.error-row [role=status]').startswith('orchard/peach: GitHub denied access'), browser('get','text','.error-row')
     assert 'horsemen migrate' not in browser('get','text','#catalog')
     reads = server.reads.count(('pear','PROGRESS.md'))
     browser('click','[data-rescan]')
