@@ -2,15 +2,15 @@
 
 ## 2026-12-24
 
-**Shipped:** The hosted viewer is live with the new folder, and 28 projects moved to it. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server.
+**Shipped:** The hosted viewer is live with the new folder, and 28 projects moved to it. Each project's documents now live in one folder, `.horsemen/`, and the master shows every project's folder inside its own. `horsemen open` starts the Library, a website on your own computer with 12 themes to switch between. Agents read the same documents with four commands or through an MCP server. The roll-up and the Diary now show a section such as “Open work” apart from the proof.
 
 **For people:** The owner asked for one place per project to catch up, with no GitHub connection and a design worth opening.
 
-**Next:** The owner decides whether README and CHANGELOG stay in the project root, and whether to install the `horsemen` command and the v3 skill on each computer.
+**Next:** Move the remaining projects when the owner returns to them.
 
 **Blocked:** None
 
-**Proof:** [PR #92](https://github.com/forsvn-labs/horsemen/pull/92) merged as [f0a3361](https://github.com/forsvn-labs/horsemen/commit/f0a3361). Worker `9663351e-a40d-431d-9be6-5c5502507b7f` passed the [health check](https://horsemen.forsvn.com/healthz). [Try it](FEATURES.md#open-the-library) · [Every page in every theme](../scripts/test_library_e2e.py) · [Folder tests](../tests/test_folder.py) · [Reader and MCP tests](../tests/test_library.py)
+**Proof:** [PR #92](https://github.com/forsvn-labs/horsemen/pull/92) merged as [f0a3361](https://github.com/forsvn-labs/horsemen/commit/f0a3361). [PR #94](https://github.com/forsvn-labs/horsemen/pull/94) merged as [123b01e](https://github.com/forsvn-labs/horsemen/commit/123b01e). Worker `74c9158b-4f03-48a2-8268-d413977f3a7f` passed the [health check](https://horsemen.forsvn.com/healthz). [Try it](FEATURES.md#open-the-library) · [Every page in every theme](../scripts/test_library_e2e.py) · [Folder tests](../tests/test_folder.py) · [Reader and MCP tests](../tests/test_library.py)
 
 ## 2026-12-16
 
