@@ -3,6 +3,15 @@
   'use strict';
   const keys = ['vision', 'progress', 'anatomy', 'binary', 'design', 'features', 'readme', 'changelog'];
   const files = Object.fromEntries([...keys,'decisions','usage'].map(k => [k, k.toUpperCase() + '.md']));
+  // The same rule as horsemen_core/layout.py: one document in .horsemen/ moves the whole set there.
+  const documents = ['vision','progress','features','anatomy','binary','design','decisions'];
+  const folder = key => `.horsemen/${files[key]}`;
+  function paths(has) {
+    const moved = documents.some(k => has(folder(k)));
+    return Object.fromEntries(Object.keys(files).map(k => [k, moved && documents.includes(k) ? folder(k) : files[k]]));
+  }
+  const recordPaths = [...Object.values(files), ...documents.map(folder)];
+  const recordAt = path => Object.keys(files).find(k => path === files[k] || (documents.includes(k) && path === folder(k)));
   const slug = text => text.toLowerCase().replace(/[^\p{Letter}\p{Number}\s_-]/gu, '').trim().replace(/\s/g, '-');
   const validSlug = value => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
   function membership(project) {
@@ -167,7 +176,7 @@
     if (!validLocator(a) || !a.account) return 'Check the account and locator in BINARY.md before fetching.';
     return `Use ${a.account} from ANATOMY.md with read-only access. Confirm ${a.kind || 'file'} identity, selector and ${a.pinned ? 'pinned ' : ''}revision ${a.pinned || a.revision || 'unknown'} before downloading. ${fetchSteps(a)}`;
   }
-  const api = { membership, groups, keys, files, slug, section, sections, tasks, summary, assets, freshness, original, recipe };
+  const api = {paths, recordAt, recordPaths,  membership, groups, keys, files, slug, section, sections, tasks, summary, assets, freshness, original, recipe };
   if (typeof module !== 'undefined') module.exports = api;
   else root.HorsemenCatalog = api;
 })(globalThis);

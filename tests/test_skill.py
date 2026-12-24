@@ -39,10 +39,14 @@ class SkillCheck(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "sample product"
         self.root.mkdir()
+        (self.root / ".horsemen").mkdir()
         for path in TEMPLATES.glob("*.md"):
             if path.name != "DECISIONS.md":
                 text = path.read_text().replace("YYYY-MM-DD", "2024-02-29")
-                (self.root / path.name).write_text(text)
+                self.record(path.name).write_text(text)
+
+    def record(self, name):
+        return self.root / ("" if name in ("README.md", "CHANGELOG.md") else ".horsemen") / name
 
     def check(self, expected=0):
         result = subprocess.run(["sh", str(SKILL / "scripts/check.sh"), str(self.root)],
@@ -53,9 +57,9 @@ class SkillCheck(unittest.TestCase):
     def test_headings_only_without_quotas_or_optional_sections(self):
         for name, optional in (("ANATOMY", "Detection notes"), ("DESIGN", "Taste and rationale"),
                                ("CHANGELOG", "<Version or release name>")):
-            path = self.root / f"{name}.md"
+            path = self.record(f"{name}.md")
             path.write_text(path.read_text().split("## " + optional)[0])
-        with (self.root / "PROGRESS.md").open("a") as diary:
+        with self.record("PROGRESS.md").open("a") as diary:
             diary.write("word " * 900 + "\n~~~md\n## Yesterday\n~~~\n")
             diary.writelines(f"## 2024-02-{day:02}\n" for day in range(28, 1, -1))
         out = self.check()
@@ -67,7 +71,7 @@ class SkillCheck(unittest.TestCase):
                               ("BINARY", "Assets"), ("DESIGN", "Do's and Don'ts"),
                               ("README", "License"), ("FEATURES", "Start"),
                               ("CHANGELOG", "Unreleased")):
-            path = self.root / f"{name}.md"
+            path = self.record(f"{name}.md")
             path.write_text(path.read_text().replace(f"## {heading}", f"````md\n## {heading}\n````"))
         out = self.check(1)
         for heading in ("Our mission", "Accounts", "Assets", "Do's and Don'ts",
@@ -79,18 +83,18 @@ class SkillCheck(unittest.TestCase):
                         "## 2024-01-01 extra", "## 2024-01-01\n## 2024-01-01",
                         "## 2024-01-01\n## 2024-01-02"):
             with self.subTest(entries=entries):
-                (self.root / "PROGRESS.md").write_text("# Progress\n" + entries + "\n")
+                self.record("PROGRESS.md").write_text("# Progress\n" + entries + "\n")
                 out = self.check(1)
-                self.assertIn("PROGRESS.md", out)
+                self.assertIn(".horsemen/PROGRESS.md", out)
                 self.assertRegex(out, "YYYY-MM-DD|newest first|duplicate")
 
     def test_legacy_files_and_queue_get_migration_instructions(self):
         names = ("USAGE.md", "TASTE.md", "BRAIN.md", "STRUCTURE.md", "TECHSTACK.md", "STATUS.md")
         for name in names:
             (self.root / name).touch()
-        (self.root / "PROGRESS.md").write_text("# Progress\n## Shipping\n## Next\n## Shipped\n")
+        self.record("PROGRESS.md").write_text("# Progress\n## Shipping\n## Next\n## Shipped\n")
         out = self.check(1)
-        for name in (*names, "PROGRESS.md"):
+        for name in (*names, ".horsemen/PROGRESS.md"):
             self.assertIn("legacy   " + name, out)
         self.assertIn("horsemen migrate", out)
 
@@ -98,8 +102,21 @@ class SkillCheck(unittest.TestCase):
         (self.root / "USAGE.md").write_text("<!-- horsemen: compatibility pointer -->\n# Moved\n")
         self.check()
 
+    def test_a_link_for_design_tools_is_not_a_second_copy(self):
+        (self.root / "DESIGN.md").symlink_to(".horsemen/DESIGN.md")
+        self.assertNotIn("move ", self.check())
+
+    def test_documents_in_the_root_still_read_and_get_the_move_command(self):
+        for path in (self.root / ".horsemen").iterdir():
+            path.rename(self.root / path.name)
+        self.assertIn("horsemen migrate", self.check())
+        self.record("VISION.md").write_text("# Vision\n")
+        out = self.check(1)  # One document in the folder: the whole set belongs there.
+        self.assertIn("missing  .horsemen/ANATOMY.md", out)
+        self.assertIn("move     ANATOMY.md", out)
+
     def test_optional_decisions_use_v3_headings(self):
-        path = self.root / "DECISIONS.md"
+        path = self.record("DECISIONS.md")
         path.write_text("# Decisions\n## 2024-05-01 — Choose paper\n")
         self.check()
         path.write_text("# Decisions\n- 2024-05-01 · Choose paper\n")
@@ -116,7 +133,7 @@ class SkillCheck(unittest.TestCase):
         (self.root / ".horsemen/workspace.json").write_text('{"version":3}\n')
         (self.root / ".horsemen/rollup.md").write_text("# Workspace\n")
         for name in ("VISION.md", "ANATOMY.md", "BINARY.md"):
-            (self.root / name).write_bytes((child / name).read_bytes())
+            self.record(name).write_bytes((child / ".horsemen" / name).read_bytes())
         (self.root / "AGENTS.md").write_text(
             "Owner notes\r\n<!-- horsemen:start -->\r\nRead .horsemen/rollup.md first.\r\n"
             "Update child records and refresh the roll-up.\r\n<!-- horsemen:end -->\r\nOther notes."
@@ -126,7 +143,7 @@ class SkillCheck(unittest.TestCase):
         self.make_workspace()
         self.check()
         for name in (".horsemen/workspace.json", ".horsemen/rollup.md", "AGENTS.md",
-                     "VISION.md", "ANATOMY.md", "BINARY.md"):
+                     ".horsemen/VISION.md", ".horsemen/ANATOMY.md", ".horsemen/BINARY.md"):
             with self.subTest(name=name):
                 path = self.root / name
                 original = path.read_bytes()
@@ -135,7 +152,7 @@ class SkillCheck(unittest.TestCase):
                 self.assertIn(name, out)
                 self.assertNotIn("FEATURES.md", out)
                 path.write_bytes(original)
-        (self.root / "BINARY.md").write_text("# Binary\n")
+        self.record("BINARY.md").write_text("# Binary\n")
         self.assertIn("## Assets", self.check(1))
 
     def test_master_rejects_missing_reversed_empty_or_duplicate_managed_blocks(self):

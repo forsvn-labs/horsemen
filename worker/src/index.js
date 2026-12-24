@@ -154,7 +154,7 @@ const COMMITS_QUERY = { sha: /^[0-9a-f]{40}$/, since: /^\d{4}-\d{2}-\d{2}T\d{2}:
 const commitsQueryValid = query => query.has('sha') && (query.has('since') || query.has('until'));
 const QUERY_RULES = { pulls: PULLS_QUERY, commits: COMMITS_QUERY, file: {ref: /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/} };
 // A raw blob ID says nothing about the file it names. Require a pinned, readable path.
-const RECORD = /^(?:\.horsemen\/product\.json|(?:VISION|ANATOMY|BINARY|DESIGN|PROGRESS|FEATURES|README|CHANGELOG|DECISIONS)\.md)$/;
+const RECORD = /^(?:\.horsemen\/product\.json|(?:\.horsemen\/)?(?:VISION|ANATOMY|BINARY|DESIGN|PROGRESS|FEATURES|DECISIONS)\.md|(?:README|CHANGELOG)\.md)$/;
 const ERRORS = {
   401: [401, 'Your GitHub session ended. Sign in again.'],
   403: [403, 'GitHub denied access or reached a rate limit. Check access, then retry.'],
@@ -193,7 +193,8 @@ function allowedTarget(path, search, routes = ROUTES) {
 /* First-visit discovery: one GraphQL read gives the default-branch head, record paths and product file of up to
    40 repositories. The query text is fixed; repository names travel only as variables. A repository that this
    read cannot answer exactly comes back as null, and the viewer reads it through the REST routes above. */
-const HEAD_FILES = ['.horsemen/product.json', 'VISION.md', 'PROGRESS.md', 'ANATOMY.md', 'BINARY.md', 'DESIGN.md', 'FEATURES.md', 'README.md', 'CHANGELOG.md', 'DECISIONS.md', 'USAGE.md'];
+const HEAD_FILES = ['.horsemen/product.json', 'VISION.md', 'PROGRESS.md', 'ANATOMY.md', 'BINARY.md', 'DESIGN.md', 'FEATURES.md', 'README.md', 'CHANGELOG.md', 'DECISIONS.md', 'USAGE.md',
+  ...['VISION', 'PROGRESS', 'FEATURES', 'ANATOMY', 'BINARY', 'DESIGN', 'DECISIONS'].map(name => `.horsemen/${name}.md`)];
 const HEADS_MAX = 40;
 const REPO_NAME = new RegExp(`^${NAME}/${NAME}$`);
 const BLOB_MODES = new Set([0o100644, 0o100755]);

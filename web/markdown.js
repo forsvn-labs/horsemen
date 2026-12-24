@@ -6,8 +6,9 @@
      when a loaded record registered the same link; external images stay links and are never fetched. */
   const IMAGE=/\.(?:png|jpe?g|gif|webp|svg)$/i;
   const imageSource=target=>!/^[a-z][a-z0-9+.-]*:/i.test(target)&&!target.startsWith('//')&&!target.includes('\\')&&IMAGE.test(target.replace(/[?#].*$/,''));
-  /* "/path" means the repository root, as on GitHub, when the base is a file view on github.com. */
-  function repoURL(target,base){const root=target.startsWith('/')&&String(base||'').match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^/]+\//);return safeURL(root?root[0]+target.slice(1):target,base)}
+  /* "/path" means the repository root, as on GitHub, when the base is a file view on github.com or a record in the local Library. */
+  const ROOT=/^(?:https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^/]+\/|http:\/\/library\.invalid\/(?:.*?\/)??(?=(?:\.horsemen\/)?[A-Z]+\.md$))/;
+  function repoURL(target,base){const root=/^\/(?!\/)/.test(target)&&String(base||'').match(ROOT);return safeURL(root?root[0]+target.slice(1):target,base)}
   const anchor=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+escapeHTML(url)+'">'+label+'</a>';
   const LINK=/(`[^`]+`|!?\[[^\]]*\]\((?:[^\s()]|\([^\s()]*\))+\)|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>\]]+)/g;
   function marks(text){
@@ -17,19 +18,22 @@
       .replace(/(^|[^\w_])_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])/g,'$1<em>$2</em>')
       .replace(/~~(?=\S)(.+?)(?<=\S)~~/g,'<del>$1</del>');
   }
+  /* Marks do not reach into held HTML, so code such as `a*b*` stays as written. */
+  function keep(){const held=[];return {hold:html=>'\u0000'+(held.push(html)-1)+'\u0000',back:html=>html.replace(/\u0000(\d+)\u0000/g,(_,i)=>held[+i])}}
+  const code=text=>'<code>'+escapeHTML(text)+'</code>';
+  function label(text){const {hold,back}=keep();return back(marks(text.replace(/`([^`]+)`/g,(_,source)=>hold(code(source)))))}
   function inline(text,base){
-    const held=[];
-    const hold=html=>'\u0000'+(held.push(html)-1)+'\u0000';
+    const {hold,back}=keep();
     const plain=String(text).replaceAll('\u0000','').replace(LINK,part=>{
-      if(part.startsWith('`'))return hold('<code>'+escapeHTML(part.slice(1,-1))+'</code>');
+      if(part.startsWith('`'))return hold(code(part.slice(1,-1)));
       const m=part.match(/^(!?)\[([^\]]*)\]\((.+)\)$/);
-      if(m&&m[1]&&imageSource(m[3])){const url=repoURL(m[3],base);if(url)return hold('<span class="md-image" data-image="'+escapeHTML(url)+'" data-alt="'+escapeHTML(m[2])+'">'+anchor(url,'Image: '+(m[2]?marks(m[2]):escapeHTML(url)))+'</span>')}
-      if(m){const url=safeURL(m[3],base);return hold(url?anchor(url,(m[1]?'Attachment: ':'')+(m[2]?marks(m[2]):escapeHTML(url))):marks(m[2]))}
+      if(m&&m[1]&&imageSource(m[3])){const url=repoURL(m[3],base);if(url)return hold('<span class="md-image" data-image="'+escapeHTML(url)+'" data-alt="'+escapeHTML(m[2])+'">'+anchor(url,'Image: '+(m[2]?label(m[2]):escapeHTML(url)))+'</span>')}
+      if(m){const url=repoURL(m[3],base);return hold(url?anchor(url,(m[1]?'Attachment: ':'')+(m[2]?label(m[2]):escapeHTML(url))):label(m[2]))}
       if(part.startsWith('<')){const url=safeURL(part.slice(1,-1),base);return url?hold(anchor(url,escapeHTML(part.slice(1,-1)))):part}
       const tail=part.match(/[.,;:!?)'"]+$/)?.[0]||'',bare=tail?part.slice(0,-tail.length):part,url=safeURL(bare,base);
       return url?hold(anchor(url,escapeHTML(bare)))+tail:part;
     });
-    return marks(plain).replace(/\u0000(\d+)\u0000/g,(_,i)=>held[+i]);
+    return back(marks(plain));
   }
   const ITEM=/^(\s*)([-*+]|\d+[.)])\s+(.*)$/, RULE=/^\s*([-*_])(?:\s*\1){2,}\s*$/, FIELD=/^[A-Z][A-Za-z /-]{0,30}: \S/;
   const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(s=>s.trim());

@@ -379,8 +379,10 @@ def _convert(root, original, report):
     return files
 
 
-def _publish(root, changes, original):
-    """Prepare all replacements first; restore originals in reverse order on write failure."""
+def publish(root, changes, original, links={}):
+    """Prepare all replacements first; restore originals in reverse order on write failure.
+
+    A removed name in `links` leaves a link to its new place."""
     with tempfile.TemporaryDirectory(prefix=".horsemen-migration-", dir=root) as temp:
         stage = Path(temp)
         done = []
@@ -390,6 +392,8 @@ def _publish(root, changes, original):
                 out.write_text(text, encoding="utf-8")
                 if name in original:
                     out.chmod((root / name).stat().st_mode & 0o777)
+            elif name in links:
+                (stage / str(i)).symlink_to(links[name])
         try:
             for i, (name, text) in enumerate(changes.items()):
                 target = root / name
@@ -400,7 +404,8 @@ def _publish(root, changes, original):
                     os.link(target, backup)
                 elif target.exists() or target.is_symlink():
                     raise FileExistsError(target)
-                if text is None:
+                target.parent.mkdir(exist_ok=True)
+                if text is None and name not in links:
                     target.unlink()
                 else:
                     os.replace(stage / str(i), target)
@@ -414,8 +419,8 @@ def _publish(root, changes, original):
             raise
 
 
-def migrate(path, apply=False):
-    """Preview or apply one child conversion. Findings block the entire child; gaps need review."""
+def plan(path):
+    """The report, the new text of each changed file and the old text of one child conversion. It writes nothing."""
     root = Path(path).resolve()
     existing = {p.name for p in root.iterdir()}
     report = dict(repo=root.name, source_commit=None, targets=[], rewrites=[], gaps=[],
@@ -426,10 +431,10 @@ def migrate(path, apply=False):
 
     if git_top(root) != root or not (commit := git(root, "rev-parse", "--verify", "HEAD")):
         block(".", "MIGRATE_CONFLICT", "Expected a committed child repo.", "Select an indexed Git child.")
-        return report
+        return report, {}, {}
     report["source_commit"] = commit.strip()
     if "USAGE.md" not in existing:
-        return report
+        return report, {}, {}
     original = {}
     names = sorted(existing.intersection(NAMES))
     canvas = root / ".horsemen/canvas"
@@ -442,14 +447,14 @@ def migrate(path, apply=False):
         else:
             original[name] = file.read_bytes().decode("utf-8")
     if report["findings"] or original["USAGE.md"].startswith(POINTER):
-        return report
+        return report, {}, {}
     for name in ("FEATURES.md", "BINARY.md"):
         if name in original:
             block(name, "MIGRATE_CONFLICT", "Destination already exists.", "Reconcile both versions first.")
     if re.search(rf"(?m)^## {DATE}\s*$", visible(original.get("PROGRESS.md", ""))):
         block("PROGRESS.md", "MIGRATE_CONFLICT", "Diary already exists.", "Reconcile both versions first.")
     if report["findings"]:
-        return report
+        return report, {}, {}
     files = _convert(root, original, report)
     changes = {name: files[name] for name in sorted(files) if files[name] != original.get(name)}
     report["targets"] = list(changes)
@@ -472,7 +477,14 @@ def migrate(path, apply=False):
             if target in files and (files[target] is None or slug and slug.lower() not in anchors(files[target])):
                 block(name, "MIGRATE_LINK", f"Unresolved link to {target}.", "Check the destination and heading.")
     report["findings"].sort(key=lambda f: (f["path"], f["line"], f["code"]))
-    if apply and not report["findings"]:
-        _publish(root, changes, original)
+    return report, changes, original
+
+
+def migrate(path, apply=False):
+    """Preview or apply one child conversion. Findings block the entire child; gaps need review."""
+    root = Path(path).resolve()
+    report, changes, original = plan(root)
+    if apply and changes and not report["findings"]:
+        publish(root, changes, original)
         report["applied"] = True
     return report

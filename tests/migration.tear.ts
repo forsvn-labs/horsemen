@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
 import { assert, choice, expect, g, generated, host, test } from '@anomaly/tear/mbt';
 import { cli, digest, fixture, git, read, write } from './cli-fixture';
 
@@ -52,11 +52,17 @@ const child = host({
     return {same, applied: result.products[0].applied, codes: result.findings.map(f => f.code)};
   },
   observe({dir, root, master, input}) {
-    const file = (name: string) => existsSync(`${root}/${name}.md`) ? read(`${root}/${name}.md`) : '';
+    // Migration moves each document into the folder and leaves no pointer: links go straight to the new place.
+    const file = (name: string) => [`${root}/.horsemen/${name}.md`, `${root}/${name}.md`].filter(existsSync).map(read)[0] ?? '';
     return {
       unchanged: master === (existsSync(`${dir}/.git`) ? digest(`${dir}/.git`) : null),
-      preserved: !input || (file('VISION') === input.vision && read(input.path) === input.guide),
-      pointer: file('USAGE').includes('FEATURES.md#export') && file('FEATURES').includes('### Export\n'),
+      preserved: !input || (file('VISION') === input.vision && read(input.path) === (existsSync(`${root}/.horsemen/VISION.md`)
+        ? input.guide.replace(/(%55SAGE|USAGE)\.md/, '.horsemen/FEATURES.md') : input.guide)),
+      // The root keeps only public files, agent instructions and the one link for design tools.
+      moved: ['VISION', 'ANATOMY', 'PROGRESS', 'FEATURES', 'BINARY', 'DESIGN'].every(name =>
+        existsSync(`${root}/.horsemen/${name}.md`)) && readlinkSync(`${root}/DESIGN.md`) === '.horsemen/DESIGN.md' &&
+        String(readdirSync(root).filter(n => n.endsWith('.md')).sort()) === 'AGENTS.md,CHANGELOG.md,DESIGN.md,README.md',
+      pointer: !existsSync(`${root}/USAGE.md`) && file('FEATURES').includes('### Export\n'),
       asset: file('BINARY').includes('https://drive.google.com/file/d/pear/view'),
       history: input?.history.every(({date, text, proof}) => {
         const section = file('PROGRESS').split(`## ${date}\n`)[1]?.split('\n## ')[0];
@@ -89,8 +95,9 @@ export default test<Action, {done: string[]}, {child: typeof child}>({
     if (op === 'dirty' || op === 'conflict') assert(codes.includes(`MIGRATE_${op.toUpperCase()}`), `${op}-blocked`);
   },
   check({state, snapshots: {child: s}}) {
-    assert(s.unchanged && s.preserved, 'master-vision-and-guide-unchanged');
+    assert(s.unchanged && s.preserved, 'master-and-vision-unchanged-and-guide-follows');
     if (!state.done.includes('apply')) return;
+    assert(s.moved, 'one-folder-holds-every-document');
     assert(s.pointer, 'incoming-guide-resolves');
     assert(s.history, 'dated-history-and-proof-survive');
     assert(s.asset, 'original-asset-survives');

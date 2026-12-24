@@ -2,10 +2,11 @@
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
-import subprocess
 import tempfile
+import threading
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path, PureWindowsPath
@@ -13,6 +14,8 @@ from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import records_v3
+from .layout import FOLDER, base, place
+from .v3util import run_git
 
 
 SKIP = {
@@ -31,9 +34,10 @@ SHARED = ("VISION.md", "ANATOMY.md", "BINARY.md")
 START = "<!-- horsemen:start -->"
 END = "<!-- horsemen:end -->"
 GUIDANCE = f"""{START}
-Read `.horsemen/rollup.md` first, then `VISION.md`. Enter the target child repo
-and read its newest `PROGRESS.md` entry. Keep that child's records current.
-Return to the master folder and run `horsemen` to refresh the roll-up.
+Every project's documents live in one tree: `.horsemen/projects/<id>/`. Read `.horsemen/rollup.md`
+first, then `.horsemen/VISION.md`. Enter the target child repo and read the newest day in its
+`.horsemen/PROGRESS.md`. Keep that child's documents current. Search all of them with
+`horsemen find WORDS`. Return to the master folder and run `horsemen` to refresh the roll-up.
 {END}"""
 UNKNOWN = "Unknown"
 LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
@@ -42,6 +46,8 @@ COLOR = r"#[a-fA-F0-9]{6}"
 INDEX = ".horsemen/workspace.json"
 ROLLUP = ".horsemen/rollup.md"
 PRODUCT = ".horsemen/product.json"
+PROJECTS = ".horsemen/projects"
+LOCAL = "# Local files that horsemen rebuilds\n/.gitignore\n/workspace.json\n/rollup.md\n/shots/\n/projects/\n"
 
 
 def _finding(root, path, code, message, fix, severity="error"):
@@ -75,10 +81,7 @@ def _github(url):
 
 def _git(root, *args, ok=(0,), stdin=None):
     # A caller's GIT_DIR or GIT_WORK_TREE must not redirect a child probe.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
-    proc = subprocess.run(["git", *args], cwd=root, env=env, timeout=10,
-                          capture_output=True, text=True, input=stdin)
+    proc = run_git(root, args, dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull), stdin)
     if proc.returncode not in ok:
         raise ValueError("Git inspection failed")
     return proc.stdout
@@ -119,13 +122,15 @@ def _walk(root, directory, findings, checkouts):
                 return
             yield common, path, github
             return
+    except TimeoutError:
+        raise  # A slow Git says nothing about this checkout.
     except OSError:
         if directory == root:
             raise
         findings.append(_finding(root, path, "UNREADABLE", "Cannot read directory.",
                                  "Check access and run discovery again."))
         return
-    except (ValueError, subprocess.SubprocessError):
+    except ValueError:
         findings.append(_finding(root, path, "WORKTREE_INVALID", "Cannot verify the Git worktree root.",
                                  "Check the .git marker and worktree configuration."))
         return
@@ -192,11 +197,12 @@ def _empty(state="missing", names=()):
 def handoff(root):
     """Read current working records, never Git activity, for a product or workspace view."""
     root = Path(root)
-    names = [name for name in (*V3, "USAGE.md", "DECISIONS.md")
-             if not (root / name).is_symlink() and (root / name).is_file()]
-    if LEGACY <= set(names) and not set(V3) <= set(names):
-        return _empty("legacy", names)
-    text = (root / "PROGRESS.md").read_text(encoding="utf-8") if "PROGRESS.md" in names else ""
+    paths = [path for name in (*V3, "USAGE.md", "DECISIONS.md")
+             if not (root / (path := place(root, name))).is_symlink() and (root / path).is_file()]
+    names = {base(path) for path in paths}
+    if LEGACY <= names and not set(V3) <= names:
+        return _empty("legacy", paths)
+    text = (root / place(root, "PROGRESS.md")).read_text(encoding="utf-8") if "PROGRESS.md" in names else ""
     sections = {title: "\n".join(body)
                 for _, title, body in records_v3.sections(records_v3.visible(text).splitlines())}
     day = max(filter(None, map(_day, sections)), default="")
@@ -205,13 +211,13 @@ def handoff(root):
         parts = re.split(r"(?im)^(?:[-*] )?\*\*(Shipped|For people|Next|Blocked|Proof):\*\*",
                          sections[day])
         fields = {key.lower(): _value(value) for key, value in zip(parts[1::2], parts[2::2])}
-    if set(V3) <= set(names) and len(fields) == 5:
+    if set(V3) <= names and len(fields) == 5:
         state = "v3"
-    elif LEGACY <= set(names):
-        return _empty("legacy", names)
+    elif LEGACY <= names:
+        return _empty("legacy", paths)
     else:
         state = "incomplete" if names else "missing"
-    return dict(state=state, records=names, day=day or UNKNOWN,
+    return dict(state=state, records=paths, day=day or UNKNOWN,
                 **{key: fields.get(key, UNKNOWN) for key in ("shipped", "next", "blocked", "proof")})
 
 
@@ -302,12 +308,13 @@ def _protect_children(root, paths, mode, writes, findings):
 
 
 def _shared(root, mode, writes, findings, vision):
-    for name in SHARED:
+    for record in SHARED:
+        name = place(root, record)
         try:
             if _read(root, name) is None:
                 if mode == "init":
-                    text = (records_v3.TEMPLATES / name).read_text(encoding="utf-8")
-                    if name == "VISION.md" and vision:
+                    text = (records_v3.TEMPLATES / record).read_text(encoding="utf-8")
+                    if record == "VISION.md" and vision:
                         text = re.sub(r"(?m)^We <state the promise .*$", lambda _: vision, text)
                     writes[name] = text
                 elif mode == "check":
@@ -316,6 +323,13 @@ def _shared(root, mode, writes, findings, vision):
         except (OSError, ValueError):
             findings.append(_finding(root, name, "SHARED_INVALID", "Cannot read workspace record.",
                                      "Use a regular UTF-8 file in the master folder."))
+    if (root / ".git").exists():
+        # The folder holds shared documents to commit and local files to rebuild. Ignore only the latter.
+        if mode != "check" and _read(root, f"{FOLDER}/.gitignore") is None:
+            writes[f"{FOLDER}/.gitignore"] = LOCAL
+        if _git(root, "check-ignore", "--no-index", "--", place(root, "VISION.md"), ok=(0, 1)):
+            findings.append(_finding(root, FOLDER, "RECORDS_IGNORED", "Git ignores the workspace documents.",
+                                     "Remove the rule for .horsemen/ from .gitignore."))
     agents = root / "AGENTS.md"
     if agents.is_symlink():
         try:
@@ -408,6 +422,8 @@ def _members(root, index, scan, refresh, writes, add):
     paths = {c["path"] for c in scan["children"]}
     if add and add["path"] not in paths:
         raise ValueError("Choose a discovered child worktree root.")
+    if add and add["path"].casefold() in {path.casefold() for path in index.get("external", [])}:
+        raise ValueError(f'{add["path"]} is listed as external in {INDEX}. Remove it from that list first.')
     if add and add["path"] not in old:
         # Only an explicit add can follow a declared product ID to a new path.
         target = add["path"]
@@ -448,9 +464,9 @@ def _members(root, index, scan, refresh, writes, add):
             findings.append(_finding(root, path, "PATH_CONFLICT", "Paths differ only by case.",
                                      "Choose unique checkout paths."))
             continue
-        if github and origin.split("/")[0] != index["owner"].casefold():
+        if github and origin.split("/")[0] != index["owner"].casefold() and not (previous or selected):
             findings.append(_finding(root, path, "OWNER_MISMATCH", "Origin belongs to a different owner.",
-                                     "Check the GitHub account or use another workspace."))
+                                     f"Run horsemen add {shlex.quote(path)} to include it, or list it in external."))
             continue
         if previous and not selected and (previous["github"] or "").casefold() != origin:
             findings.append(_finding(root, path, "ORIGIN_CHANGED", "Origin differs from the index.",
@@ -531,16 +547,21 @@ def _members(root, index, scan, refresh, writes, add):
     return products
 
 
-def _cell(text, base):
+def _cell(text, home):
     def rebase(match):
         label, url = match.groups()
         if url.startswith(("https://", "http://")):
             return match[0]
         if url.startswith("#"):
             url = "PROGRESS.md" + url
-        if ":" in url.split("/")[0] or not _relative(url.removeprefix("./")):
+        path, mark, rest = url.partition("#")
+        if ":" in path.split("/")[0] or path.startswith("/") or "\\" in path:
             return label
-        return f"[{label}]({base}{url.removeprefix('./')})"
+        # A link may leave the documents folder, never the child.
+        inside = posixpath.normpath(posixpath.join(home, path))
+        if not inside.startswith("/".join(home.split("/")[:-1]) + "/"):
+            return label
+        return f"[{label}]({inside}{mark}{rest})"
 
     return LINK.sub(rebase, text).replace("|", r"\|").replace("<", "&lt;")
 
@@ -551,7 +572,7 @@ def _render(root, index, products, findings):
     for entry in index["children"]:
         path = entry["path"]
         product = products.get(path)
-        base = "../" + quote(path) + "/"
+        home = "../" + quote(path) + "/"
         info = None
         if product:
             try:
@@ -563,23 +584,56 @@ def _render(root, index, products, findings):
             info = _empty()
         if product:
             name = product["name"].replace("[", r"\[").replace("]", r"\]")
-            label = f"[{name}]({base}) `{product['color']}`"
+            label = f"[{name}]({home}) `{product['color']}`"
         else:
             label = entry["id"] + " (unavailable)"
-        links = " · ".join(f"[{name[:-3]}]({base}{name})" for name in info["records"])
+        links = " · ".join(f"[{base(name)[:-3]}]({home}{name})" for name in info["records"])
         blocked = info["blocked"].casefold().rstrip(".") not in ("none", "unknown")
         totals["blocked"] += blocked
         totals[info["state"]] += 1
         day = info["day"]
         rank = -int(day.replace("-", "")) if day != UNKNOWN else 0
         values = [info[key] for key in ("state", "day", "shipped", "next", "blocked", "proof")]
-        cells = [label.replace("|", r"\|"), *(_cell(value, base) for value in values), links or UNKNOWN]
+        cells = [label.replace("|", r"\|"), *(_cell(value, home + place(root / path, "PROGRESS.md").rpartition("/")[0]) for value in values), links or UNKNOWN]
         rows.append((not blocked, rank, entry["id"], "| " + " | ".join(cells) + " |"))
     summary = " · ".join(f"{key}: {totals[key]}" for key in ("v3", "legacy", "incomplete", "missing", "blocked"))
     lines = [f"# {index['name']}", "", summary, "",
              "| Product | State | Day | Shipped | Next | Blocked | Proof | Records |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     return "\n".join(lines + [row[-1] for row in sorted(rows)]) + "\n"
+
+
+def _project_links(root, index, products, findings):
+    """One tree of every document: `.horsemen/projects/<id>` points at each child's own folder."""
+    wanted = {f"{PROJECTS}/{c['id']}": "../../" + c["path"] + "/" + FOLDER for c in index["children"] if c["path"] in products}
+    folder = root / PROJECTS
+    if folder.is_symlink():
+        findings.append(_finding(root, PROJECTS, "PROJECT_LINK", "The projects folder is a link.", "Delete the link and run horsemen."))
+        return {}
+    changes = {}
+    for entry in sorted(folder.iterdir()) if folder.is_dir() else ():
+        path = f"{PROJECTS}/{entry.name}"
+        if not entry.is_symlink():
+            findings.append(_finding(root, path, "PROJECT_LINK", "Expected a link to a project's documents.",
+                                     "Move this file out of .horsemen/projects."))
+            wanted.pop(path, None)
+        elif path not in wanted:
+            changes[path] = None
+        elif os.readlink(entry) == wanted[path]:
+            del wanted[path]
+    return {**changes, **wanted}
+
+
+def _link(root, path, target):
+    entry = root / path
+    if target is None:
+        entry.unlink(missing_ok=True)
+        return
+    entry.parent.mkdir(exist_ok=True)
+    # Create beside, then rename: a reader or a second run never sees a missing link.
+    temp = entry.with_name(f".{entry.name}.{os.getpid()}.{threading.get_ident()}")
+    temp.symlink_to(target)
+    temp.replace(entry)
 
 
 def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, add=None, vision=None):
@@ -635,10 +689,13 @@ def _run(master, mode, dry_run, id=None, name=None, owner=None, timezone=None, a
                                          "warning" if previous is None else "error"))
             else:
                 writes[ROLLUP] = markdown
+    links = {} if mode == "check" else _project_links(root, index, products, findings)
     if not dry_run:
         for path, text in writes.items():
             _write(root, path, text)
-    return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=list(writes),
+        for path, target in links.items():
+            _link(root, path, target)
+    return dict(index=index, url=url, rollup=markdown, findings=_ordered(findings), changes=[*writes, *links],
                 verified=list(products))
 
 

@@ -28,8 +28,8 @@ export function digest(root: string, skipGit = false, skipMasterIgnore = false) 
   function visit(dir: string) {
     for (const entry of readdirSync(join(root, dir), {withFileTypes: true}).sort((a,b) => a.name.localeCompare(b.name))) {
       if (skipGit && entry.name === '.git') continue;
-      if (skipMasterIgnore && !dir && entry.name === '.gitignore') continue;
       const path = join(dir, entry.name), file = join(root, path);
+      if (skipMasterIgnore && ['.gitignore', '.horsemen/.gitignore'].includes(path)) continue;
       hash.update(path + '\0');
       if (entry.isDirectory()) { hash.update('d'); visit(path); }
       else if (entry.isSymbolicLink()) hash.update('l' + readlinkSync(file));

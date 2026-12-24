@@ -171,6 +171,12 @@ test('discovery makes no repository calls when nothing was pushed', async () => 
   assert.equal(second.phase, 'ready');
 });
 
+test('projects keep the order of the repository list, whichever answers first', async () => {
+  const github = fakeGitHub(), api = github.api;
+  github.api = async route => { if (route.includes('example/alpha')) await new Promise(r => setTimeout(r, 20)); return api(route); };
+  assert.deepEqual((await discover(github, new Map())).projects.map(p => p.repo), ['example/alpha', 'example/beta']);
+});
+
 test('a new push or default branch scans that repository again', async () => {
   const github = fakeGitHub(), cache = new Map();
   await discover(github, cache);
@@ -228,7 +234,7 @@ test('a first discovery reads every repository in one request and matches the fu
   assert.deepEqual(github.calls, []);
   assert.deepEqual(github.batches, [['example/alpha', 'example/beta', 'example/plain']]);
   assert.deepEqual(fast.projects, full.projects);
-  assert.deepEqual([...cache], [...slowCache]);
+  assert.ok(cache.size); assert.deepEqual(cache, slowCache);  // Maps compare by key. Their order has no meaning.
   assert.equal(fast.phase, 'ready');
 });
 
@@ -243,6 +249,24 @@ test('repositories the batch cannot answer use the full read', async () => {
   const fallback = await discover(broken, new Map(), { heads: async () => { throw new R.ProviderError('GitHub is busy.', 502); } });
   assert.deepEqual(fallback.projects.map(p => p.repo).sort(), ['example/alpha', 'example/beta']);
   assert.equal(fallback.phase, 'ready');
+});
+
+test('documents in .horsemen/ are read from there, whole or not at all', async () => {
+  const github = fakeGitHub();
+  const alpha = (await github.heads(['example/alpha'])).repos['example/alpha'], files = alpha.files;
+  Object.assign(files, { '.horsemen/VISION.md': files['PROGRESS.md'], '.horsemen/PROGRESS.md': files['PROGRESS.md'],
+    'ANATOMY.md': files['PROGRESS.md'], 'README.md': files['PROGRESS.md'] });
+  const reader = new R.Reader(github.api, null, 0, 'reader', new Map());
+  reader.heads = async () => ({ repos: { 'example/alpha': alpha } });
+  reader.prefetch(github.list().slice(0, 1));
+  const [project] = (await reader.scanRepoDetailed(github.list()[0])).projects;
+  // The same rule as horsemen_core/layout.py: one document in the folder moves the whole set there.
+  assert.deepEqual(Object.fromEntries(Object.entries(project.files).map(([k, f]) => [k, f.path])),
+    { vision: '.horsemen/VISION.md', progress: '.horsemen/PROGRESS.md', readme: 'README.md' });
+  const record = await reader.loadRecord({ ...project, files: { vision: { ...project.files.vision, size: 9 } } }, 'vision', 'VISION.md',
+    { encoding: 'base64', content: Buffer.from('# V\n\n[Map](ANATOMY.md) [Start](../README.md)\n').toString('base64') });
+  assert.equal(record.url, `https://github.com/example/alpha/blob/${project.revision}/.horsemen/VISION.md`);
+  assert.deepEqual(record.connections.map(c => c.path), ['.horsemen/ANATOMY.md', 'README.md']);
 });
 
 test('batches skip saved repositories and hold at most 5 names; Retry reads GitHub directly', async () => {

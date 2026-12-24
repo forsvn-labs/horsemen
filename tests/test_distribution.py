@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,7 @@ class Distribution(unittest.TestCase):
 
     def test_project_paths_work_in_a_renamed_checkout(self):
         source = self.root / "renamed-checkout"
-        shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
+        shutil.copytree(ROOT, source, symlinks=True, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
         result = subprocess.run([sys.executable, "-B", "-m", "horsemen_core", "check", str(source), "--json"],
                                 cwd=source, capture_output=True, text=True)
         report = json.loads(result.stdout)
@@ -54,6 +55,18 @@ class Distribution(unittest.TestCase):
         receipt = json.loads((self.output / "skill-manifest.json").read_text())
         self.assertEqual(receipt["version"], distribution.version(self.source))
         self.assertEqual(receipt["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+
+    def test_the_wheel_holds_every_library_file_and_credits_every_font(self):
+        web = ROOT / "web"
+        listed = re.search(r'"horsemen_core\.web" = \[(.*?)\]', (ROOT / "pyproject.toml").read_text(), re.S)[1]
+        packed = {path for pattern in re.findall(r'"([^"]+)"', listed) for path in web.glob(pattern)}
+        fonts = (web / "library/fonts.css").read_text()
+        needed = {path for path in (web / "library").rglob("*") if path.is_file()}
+        needed |= {(web / "library" / url).resolve() for url in re.findall(r"url\([\"']?([^)\"']+)", fonts)}
+        self.assertEqual({str(p.relative_to(web)) for p in needed - packed}, set())
+        self.assertEqual([p for p in needed if not p.is_file()], [])
+        notice = (web / "assets/fonts/NOTICE.txt").read_text()
+        self.assertEqual([f for f in sorted(set(re.findall(r'font-family:\s*"([^"]+)"', fonts))) if f not in notice], [])
 
     def test_skill_stays_small_and_has_no_hooks_or_code(self):
         skill = ROOT / "horsemen/SKILL.md"
@@ -110,7 +123,8 @@ class Distribution(unittest.TestCase):
         result = subprocess.run(["sh", str(unpacked / "horsemen/scripts/check.sh"), str(project)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         for name in ("VISION", "ANATOMY", "BINARY", "DESIGN", "PROGRESS", "FEATURES", "README", "CHANGELOG"):
-            self.assertIn(f"missing  {name}.md", result.stdout)
+            home = "" if name in ("README", "CHANGELOG") else ".horsemen/"
+            self.assertIn(f"missing  {home}{name}.md", result.stdout)
         self.assertNotIn("USAGE.md", result.stdout)
         self.assertNotIn("DECISIONS.md", result.stdout)
 

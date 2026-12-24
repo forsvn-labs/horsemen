@@ -1,8 +1,8 @@
 # Working on Horsemen
 
 Start with the master roll-up if present. Read the newest day in
-[PROGRESS.md](PROGRESS.md) first in this child. [VISION.md](VISION.md),
-[FEATURES.md](FEATURES.md), and [ANATOMY.md](ANATOMY.md) hold direction, features,
+[PROGRESS.md](.horsemen/PROGRESS.md) first in this child. [VISION.md](.horsemen/VISION.md),
+[FEATURES.md](.horsemen/FEATURES.md), and [ANATOMY.md](.horsemen/ANATOMY.md) hold direction, features,
 and the system map. Keep them current with the [Horsemen skill](horsemen/SKILL.md).
 
 - This repository is public. Use fictional data in examples, fixtures, and

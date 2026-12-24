@@ -1,0 +1,34 @@
+:root{--ground:#e9d8b0;--surface:#f3e6c4;--surface-2:#dfcb9b;--ink:#2b1a10;--ink-2:#4b3423;--ink-3:#6a4f38;--line:#c9ae78;--line-strong:#8b6a34;--accent:#a3231a;--on-accent:#fff3d6;--stop:#a3231a;--vermilion:#a3231a;--indigo:#1f3f86;--verdigris:#2f6b4c;--gilt:#a87616;
+--display:"Grenze Gotisch","EB Garamond",serif;--text:"EB Garamond",serif;--ui:"EB Garamond",serif;--size:20px;--lead:1.46;--measure:60ch;--bar-bg:#3a2415;--bar-ink:#f3e2b8;--bar-line:#c4922b;--tree-bg:#e2cd9c;--tree-line:#8b6a34;--tree-on:#a3231a;--tree-on-ink:#fff3d6;--bullet:#a3231a}
+html{background:#3a2415}
+body{background:radial-gradient(130% 90% at 50% 40%,transparent 55%,#7a4f1e55),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .28 0 0 0 0 .08 .55 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='600' height='600' filter='url(%23g)'/%3E%3C/svg%3E"),var(--ground)}
+#bar,#tree,table,.contents,.facts-line,.docs b,.docs small,.kit li,.asset dl,.mark,.turn,dialog,.hits b,.hits span{font-size:1.0625rem}
+h1,h2,h3,h4{font-weight:500;letter-spacing:0}
+.new{background:none;color:var(--accent);font-style:italic;font-size:1rem}[aria-current] .new{color:inherit}.chip{rotate:45deg;width:.6rem;height:.6rem;border-color:#c4922b}
+.page{position:relative;max-width:80rem;padding-left:clamp(4.5rem,11vw,10.5rem)}
+.vine{position:absolute;left:clamp(.5rem,2.5vw,2.5rem);top:1.5rem;width:clamp(3.2rem,7vw,6.5rem);height:calc(100% - 3rem);overflow:visible;max-width:none}
+.cover{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 2rem;align-items:end}.cover .initial{width:clamp(7rem,17vw,14.5rem);grid-row:1/4}.cover h1{font-size:clamp(3.2rem,9.5vw,8.5rem);line-height:.82;color:var(--ink)}
+.cover .lede{font-size:1.65rem;line-height:1.28;max-width:34ch}.cover .facts-line{font-style:italic}
+.initial{display:block}
+.incipit{font:500 clamp(1.5rem,2.7vw,2.3rem)/1.2 "Grenze Gotisch";color:var(--accent);max-width:34ch;text-wrap:balance;margin-bottom:2.5rem}
+.book{columns:22rem 2;column-gap:3.5rem}
+.leaf{break-inside:avoid;padding-bottom:2rem}.leaf .versal{float:left;width:4.7rem;margin:.2rem .9rem .1rem 0}.leaf h2{font-size:2.2rem;line-height:.95}.leaf h2 a{text-decoration:none}.leaf h2 a:hover{color:var(--accent)}
+.leaf p{line-height:1.36;margin-top:.25rem}.leaf .rubric{color:var(--accent);clear:none}.leaf .rubric b{font:500 1.15em/1 "Grenze Gotisch"}
+.part>h2,.decision h2,.release h2,.day h2{color:var(--accent);font-size:clamp(2.1rem,3.6vw,3rem);line-height:1}
+.part:nth-of-type(even)>h2{color:var(--indigo)}
+.intro{font-size:1.2em}
+.part>.prose>p:first-child::first-letter,.day>.field:first-of-type p:first-child::first-letter,.intro>p:first-child::first-letter{font:500 3.3em/.72 "Grenze Gotisch";float:left;padding:.08em .1em 0 0;color:var(--indigo)}
+.part:nth-of-type(even)>.prose>p:first-child::first-letter{color:var(--accent)}
+.prose ul>li::before{rotate:45deg;background:var(--accent)}.prose li:nth-child(even)::before{background:var(--indigo)}
+.prose ol>li::before,.steps ol>li::before{font-family:"Grenze Gotisch";font-size:1.2em;line-height:1.1;color:var(--accent);font-weight:500}
+[data-label]{font:500 1.35rem/1.1 "Grenze Gotisch";color:var(--accent)}.field[data-field=proof]>h3,.field[data-field="for-people"]>h3{color:var(--indigo)}
+.day,.decision,.release{border-top:0;background:linear-gradient(90deg,transparent,#a3231a66 12% 88%,transparent) 0 0/100% 1px no-repeat}.day h2 .weekday,.day h2 .year{color:var(--ink-3)}
+.day.is-blocked .field[data-field=blocked]{border:3px double var(--accent);background:#f6e3bd}
+.contents{font-style:italic}.contents a:hover,.contents a[aria-current]{color:var(--accent)}
+.kit h4{font-size:1.7rem;color:var(--indigo)}.kit li{border-color:var(--line)}.asset{border:5px double var(--gilt);background:#f3e6c4}.asset h3{color:var(--accent);font-size:1.7rem}
+.feature>h3{font-size:2rem;color:var(--indigo)}
+.docs b{font:500 1.6rem/1.1 "Grenze Gotisch";color:var(--accent)}.docs li:nth-child(even) b{color:var(--indigo)}.docs .icon{color:var(--gilt)}
+.diagram{background:#f3e6c4;border:5px double var(--gilt)}.gallery img{border:5px double var(--gilt);filter:sepia(.25)}
+.turn{border-top:5px double var(--gilt)}.turn a{font:500 1.7rem/1 "Grenze Gotisch"}
+.standing{gap:1.5rem 3rem}
+@media (max-width:760px){.cover{grid-template-columns:1fr;gap:1rem}.cover .initial{grid-row:auto;width:7rem}.page{padding-left:3.7rem;padding-right:1.1rem}.vine{left:.35rem;width:2.9rem}.leaf .versal{width:3.7rem}}

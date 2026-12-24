@@ -27,6 +27,13 @@ assert.equal(render('- Item\n\nAfter the list.', base), '<ul><li>Item</li></ul><
 assert.equal(render('- **Search**: Reached the pilot.', base), '<ul><li class="entry"><strong>Search</strong><span>Reached the pilot.</span></li></ul>');
 assert.equal(render('- [Notebook](docs/n.md): interviews.', base), '<ul><li class="entry"><strong><a target="_blank" rel="noopener noreferrer" href="https://github.com/example/app/blob/abc/docs/n.md">Notebook</a></strong><span>interviews.</span></li></ul>');
 
+// A link label can hold code, also in an entry. Its source stays text.
+assert(inline('[`docs/a.md`](docs/a.md)', base).endsWith('/docs/a.md"><code>docs/a.md</code></a>'));
+assert(inline('[see **`a*b*`** now](docs/a.md)', base).endsWith('>see <strong><code>a*b*</code></strong> now</a>'));
+assert(inline('[`<b>`](docs/a.md)', base).endsWith('><code>&lt;b&gt;</code></a>'));
+assert.equal(inline('[`x`](javascript:alert)', base), '<code>x</code>');
+assert(render('- [`docs/n.md`](docs/n.md): interviews.', base).includes('<code>docs/n.md</code></a></strong><span>interviews.</span>'));
+
 // Inline marks.
 assert.equal(inline('**bold** and *soft* and `code` and ~~gone~~', base), '<strong>bold</strong> and <em>soft</em> and <code>code</code> and <del>gone</del>');
 assert.equal(inline('snake_case_name stays', base), 'snake_case_name stays');

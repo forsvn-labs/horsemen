@@ -88,9 +88,10 @@ class Build(unittest.TestCase):
         self.assertNotIn('</script>', script)
         self.assertTrue(script.startswith('window.HORSEMEN_DATA = '))
 
-    def test_requires_a_master(self):
-        with self.assertRaises(ValueError):
-            press.build(self.root / 'pear')
+    def test_one_project_needs_no_master(self):
+        data, files = press.build(self.root / 'pear')
+        self.assertEqual([(p['id'], p['path']) for p in data['products']], [('pear', '.')])
+        self.assertEqual(files, {'assets/logo.png'})
 
 
 class Serve(unittest.TestCase):
@@ -116,9 +117,9 @@ class Serve(unittest.TestCase):
             self.assertEqual(error.code, status, path)
             return error.headers, b''
 
-    def test_root_opens_the_keyring(self):
+    def test_root_opens_the_library(self):
         with urlopen(self.base + '/') as r:
-            self.assertTrue(r.url.endswith('/press/home/'), r.url)
+            self.assertTrue(r.url.endswith('/library/'), r.url)
 
     def test_every_page_and_its_files_load(self):
         import re

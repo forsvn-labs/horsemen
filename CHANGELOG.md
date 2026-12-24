@@ -4,25 +4,28 @@
 
 ### Horsemen v3 preview
 
-- Read every product as a newsstand with `horsemen press`: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Mark items read to cross them out, and follow **Next unread** until you are current. `--demo` shows a fictional workspace. `--capture` adds live screenshots. [Read the Press](FEATURES.md#read-the-press)
-- Start in a plain folder or a Git repository. Run `horsemen check` to find children the master tracks or fails to ignore. [Workspace commands](FEATURES.md#start-a-workspace)
-- Read the latest day, follow proof to a feature, and find its editable original. [Viewer](FEATURES.md#viewer)
-- Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](FEATURES.md#migrate-a-product)
-- `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](FEATURES.md#start-a-workspace)
-- List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](FEATURES.md#start-a-workspace)
-- Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](FEATURES.md#viewer)
-- The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. A first visit reads 5 repositories per GitHub request, in parallel, instead of 3 requests each. A return visit loads scripts and styles from the browser cache until the next deploy. [Viewer](FEATURES.md#viewer)
-- The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and MCP server are retired. [Owner decisions](DECISIONS.md)
+- One folder holds a project's documents: `.horsemen/`. README and CHANGELOG stay in the root, and one link keeps DESIGN.md where design tools look. The master has the same folder, with a link to each project's folder under `projects/`. Projects that still use the root stay readable. `horsemen migrate --apply` moves them and updates every link. [Move your documents](.horsemen/FEATURES.md#migrate-a-product)
+- Read every document in the Library with `horsemen open`. It runs on your computer and needs no GitHub connection. A tree nests projects like the folders do. Press `t` for 12 themes, set one for everything or one for each project, or let each document take the theme that suits it. [Open the Library](.horsemen/FEATURES.md#open-the-library)
+- Agents read any document with `horsemen ls`, `read`, `find` and `vault`, or through the read-only MCP server `horsemen mcp`. [Read as an agent](.horsemen/FEATURES.md#read-as-an-agent)
+- Read every product as a newsstand with `horsemen press`: a Gazette for what shipped, a Manifesto for vision, a Diary for next and blocked, a Blueprint for the stack and a Magazine for features. Mark items read to cross them out, and follow **Next unread** until you are current. `--demo` shows a fictional workspace. `--capture` adds live screenshots. [Read the Press](.horsemen/FEATURES.md#read-the-press)
+- Start in a plain folder or a Git repository. Run `horsemen check` to find children the master tracks or fails to ignore. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
+- Read the latest day, follow proof to a feature, and find its editable original. [Viewer](.horsemen/FEATURES.md#viewer)
+- Preview v2 migration before editing any child. FEATURES replaces USAGE. BINARY tracks originals. DESIGN includes taste. Record checks cover links, tools and asset freshness instead of word counts. [Migration](.horsemen/FEATURES.md#migrate-a-product)
+- `horsemen check` stops warning about a linked master `AGENTS.md` once the linked file holds the Horsemen block. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
+- List personal checkouts under `"external"` in the workspace index. `horsemen check` skips them instead of reporting another owner. [Workspace commands](.horsemen/FEATURES.md#start-a-workspace)
+- Sign-in and the first-visit loading screen open on a wallpaper of four riders at golden hour. Each workspace header shows red, blue and yellow light over a dark mesa. [Viewer](.horsemen/FEATURES.md#viewer)
+- The hosted viewer shows your last workspace list at once and checks GitHub in the background. It reads again only repositories with a new push. A reload took 26 s and 215 GitHub requests for 16 products; now it makes none for unchanged repositories. A first visit reads 5 repositories per GitHub request, in parallel, instead of 3 requests each. A return visit loads scripts and styles from the browser cache until the next deploy. [Viewer](.horsemen/FEATURES.md#viewer)
+- The v3 viewer is read-only. Edit records in the child checkout. The old canvas editor, catch-up overlay, per-repo commands and the canvas MCP server are retired. [Owner decisions](.horsemen/DECISIONS.md)
 
 This branch has not been deployed. [Earlier plans and backlog](https://github.com/forsvn-labs/horsemen/blob/dec46420d46212a2570506b92643a98ce6d18e1e/PROGRESS.md#backlog)
 
 ## 2026-12-07
 
-- Open a shipped feature or its instructions directly from Progress or Daily changes. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](FEATURES.md#try-a-shipped-change).
+- Open a shipped feature or its instructions directly from Progress or Daily changes. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](.horsemen/FEATURES.md#try-a-shipped-change).
 
-- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](FEATURES.md#design-and-taste).
+- DESIGN.md holds production rules and evidence-backed taste. Legacy TASTE.md remains readable during migration. [PR #75](https://github.com/forsvn-labs/horsemen/pull/75) · [Try it](.horsemen/FEATURES.md#design-and-taste).
 
-- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5) · [Try it](FEATURES.md#agent-skill).
+- Operators can find each shipped feature, its entry point and proof in Usage, and trace tools, credentials and decisions through Anatomy. [Skill and records](https://github.com/forsvn-labs/horsemen/commit/2bf836655349e47124c057a5598466bf344054e5) · [Try it](.horsemen/FEATURES.md#agent-skill).
 
 ## 2026-12-06
 
@@ -35,15 +38,15 @@ This branch has not been deployed. [Earlier plans and backlog](https://github.co
 
 ## 2026-12-04
 
-- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66) · [Try it](FEATURES.md#design-and-taste).
+- TASTE.md joins DESIGN.md as an optional design record, and the viewer shows a Taste card. [PR #66](https://github.com/forsvn-labs/horsemen/pull/66) · [Try it](.horsemen/FEATURES.md#design-and-taste).
 
 ## 2026-12-02
 
-- ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65) · [Try it](ANATOMY.md#how-it-connects).
+- ANATOMY shows how parts connect in a Mermaid diagram and lists major versions. Diagrams and other code blocks do not count against the word budget. [PR #65](https://github.com/forsvn-labs/horsemen/pull/65) · [Try it](.horsemen/ANATOMY.md#how-it-connects).
 
-- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](FEATURES.md#start).
+- Horsemen v2 keeps four lean records (VISION, USAGE, PROGRESS, ANATOMY) with no BRAIN and no hooks. [PR #64](https://github.com/forsvn-labs/horsemen/pull/64) · [Try it](.horsemen/FEATURES.md#start).
 
-- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](FEATURES.md#cli).
+- `horsemen check` accepts records dated today in any time zone, so an update made east of UTC no longer fails CI. [PR #63](https://github.com/forsvn-labs/horsemen/pull/63) · [Try it](.horsemen/FEATURES.md#cli).
 
 - Sign in once with GitHub to read and save canvases. There is no separate editor app to install. [PR #50](https://github.com/forsvn-labs/horsemen/pull/50) · [Try it](https://github.com/forsvn-labs/horsemen/blob/db435c6c9d64ddf67403c95d80417599b9b8d1a8/web/README.md#edit-a-canvas-hosted).
 

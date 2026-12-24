@@ -6,107 +6,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from horsemen_core import v3util
+from horsemen_core.layout import place
 from horsemen_core.records_v3 import check_product, init_product
-
-
-PRODUCT = {
-    "VISION.md": """# Vision
-## Who we serve
-We serve readers.
-## The future we want
-Everyone finds a book.
-## Our mission
-We help readers share lists.
-## What we choose
-We choose privacy over reach.
-""",
-    "ANATOMY.md": "# Anatomy\n## Stack\n## Map\n## How it connects\n## Run\n## Accounts\n## Sources\n",
-    "BINARY.md": "# Binary\n## Assets\nNone\n",
-    "README.md": """# Shelf
-Share your reading list.
-## Quick start
-Open [Export](FEATURES.md#export-a-list).
-## Explore
-[Today](PROGRESS.md) · [Install](#quick-start)
-## Contributing
-Send a patch.
-## License
-MIT
-""",
-    "CHANGELOG.md": "# Changelog\n## Unreleased\nNone\n",
-    "FEATURES.md": """# Shelf playbook
-## Start
-Sign in.
-## Features
-### Export a list
-1. Select Export.
-**Result:** A CSV downloads.
-**Example:** ![Download link](docs/screenshots/export-a-list.webp)
-**Tip:** Select a short list first.
-**Limits:** None
-### Print
-1. Open a terminal.
-**Example:**
-```sh
-shelf print
-```
-**Result:** The list appears in the terminal.
-**Tip:** Pipe through less.
-**Limits:** Text only.
-""",
-    "PROGRESS.md": """# Progress
-## 2024-03-02
-**Shipped:** Readers can export a list.
-**For people:** They can share a CSV.
-**Next:** Test with more readers.
-**Blocked:** Waiting for paper.
-**Proof:** [Release](https://example.org/v1) · [Try it](FEATURES.md#export-a-list)
-## 2024-02-29
-**Shipped:** Nothing shipped today.
-**For people:** No change.
-**Next:** Ship export.
-**Blocked:** Waiting for paper.
-**Proof:** None
-""",
-    "DESIGN.md": """---
-name: Shelf
-description: Manage lists
-colors: {}
-typography: {}
-rounded: {}
-spacing: {}
----
-# Shelf design
-## Overview
-Text only.
-## Colors
-Follow terminal.
-## Typography
-Follow terminal.
-## Layout
-One book per line.
-## Components
-Book title.
-## Do's and Don'ts
-Do show author names.
-## Versions
-| Version | Surface | Status | Frames | Notes |
-| --- | --- | --- | --- | --- |
-| 1 | CLI | production | None | Initial |
-## Surface map
-| Surface | Where in code | Canvas page |
-| --- | --- | --- |
-| CLI | [Script](run.py) | None |
-""",
-    "DECISIONS.md": """# Decisions
-## 2024-01-01 — Offer CSV
-- **Status:** decided
-- **By:** Owner
-- **Why:** Portable
-- **Discussion:** [Thread](https://example.org/thread)
-- **Affects:** [Export](FEATURES.md#export-a-list)
-""",
-}
+from support import PRODUCT
 
 
 class ProductTests(unittest.TestCase):
@@ -140,13 +42,16 @@ class ProductTests(unittest.TestCase):
         packaged = docs.parents[2] / "horsemen_core/templates_v3"
         for name in PRODUCT:
             self.assertEqual((docs / name).read_bytes(), (packaged / name).read_bytes())
-        (self.root / "VISION.md").write_bytes(b"Owner\r\n")
-        expected = sorted(set(PRODUCT) - {"VISION.md", "DECISIONS.md"})
+        vision = self.root / ".horsemen/VISION.md"
+        vision.parent.mkdir()
+        vision.write_bytes(b"Owner\r\n")
+        expected = sorted(["README.md", "CHANGELOG.md", "AGENTS.md", "DESIGN.md", *(
+            f".horsemen/{name}.md" for name in ("PROGRESS", "FEATURES", "ANATOMY", "BINARY", "DESIGN"))])
         self.assertEqual(init_product(self.root, dry_run=True), expected)
         self.assertEqual(len(list(self.root.iterdir())), 1)
         self.assertEqual(init_product(self.root), expected)
-        self.assertEqual((self.root / "VISION.md").read_bytes(), b"Owner\r\n")
-        self.assertFalse((self.root / "DECISIONS.md").exists())
+        self.assertEqual(vision.read_bytes(), b"Owner\r\n")
+        self.assertFalse((self.root / ".horsemen/DECISIONS.md").exists())
         self.assertEqual(init_product(self.root), [])
         self.assertIn("PLACEHOLDER", {f["code"] for f in check_product(self.root)})
 
@@ -159,7 +64,7 @@ class ProductTests(unittest.TestCase):
     def test_missing_and_legacy_records(self):
         findings = check_product(self.root)
         self.assertEqual([f["path"] for f in findings if f["code"] == "RECORD_MISSING"],
-                         sorted(set(PRODUCT) - {"DECISIONS.md"}))
+                         sorted(place(self.root, name) for name in set(PRODUCT) - {"DECISIONS.md"}))
         for name in ("USAGE.md", "TASTE.md", "VISION.md", "PROGRESS.md", "ANATOMY.md"):
             (self.root / name).touch()
         findings = check_product(self.root)

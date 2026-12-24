@@ -171,7 +171,7 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   const sha = 'a'.repeat(40);
   const allowed = ['/user', '/user/installations?per_page=100&page=2', '/user/installations/5/repositories?per_page=100&page=1',
     '/repos/example/alpha/commits/feature%2Fx', `/repos/example/alpha/git/trees/${sha}?recursive=1`, '/repos/example/alpha/pulls/7',
-    `/repos/example/alpha/contents/.horsemen/product.json?ref=${sha}`, `/repos/example/alpha/contents/VISION.md?ref=${sha}`,
+    `/repos/example/alpha/contents/.horsemen/product.json?ref=${sha}`, `/repos/example/alpha/contents/VISION.md?ref=${sha}`, `/repos/example/alpha/contents/.horsemen/VISION.md?ref=${sha}`,
     `/repos/example/alpha/contents/docs/a%20b.png?ref=${sha}`,
     `/repos/example/alpha/contents/.horsemen/media/board-1a2b3c4d.png?ref=${sha}`, `/repos/example/alpha/contents/apps/web/.horsemen/media/route-map.svg?ref=${sha}`];
   for (const p of allowed) {
@@ -184,7 +184,8 @@ test('the proxy forwards only allowlisted GitHub reads with the user token', asy
   const denied = ['/user/repos', '/repos/example/alpha', '/repos/example/alpha/contents/../secrets', '/repos/example/alpha/contents/docs/%2E%2E%2Fsecrets',
     '/repos/../alpha/pulls/1', '/repos/example/alpha/pulls/0', '/repos/example/alpha/git/blobs/xyz', '/orgs/example/repos', '/repos/example/alpha/actions/secrets',
     `/repos/example/alpha/contents/a%5Cb.png?ref=${sha}`, `/repos/example/alpha/git/blobs/${sha}`,
-    `/repos/example/alpha/contents/docs/a%20b.md?ref=${sha}`, '/repos/example/alpha/contents/VISION.md?ref=main'];
+    `/repos/example/alpha/contents/docs/a%20b.md?ref=${sha}`, `/repos/example/alpha/contents/.horsemen/rollup.md?ref=${sha}`,
+    `/repos/example/alpha/contents/.horsemen/workspace.json?ref=${sha}`, '/repos/example/alpha/contents/VISION.md?ref=main'];
   for (const p of denied) assert.equal((await call('/gh' + p, { headers })).status, 404, p);
   assert.equal(calls.length, before, 'denied paths never reach GitHub');
   await call('/gh/user?per_page=1&access_token=x', { headers });
@@ -594,6 +595,7 @@ test('discovery reads ask for every record path the viewer opens', async () => {
   mockFetch(async req => { body = await req.clone().json(); return json({ data: { r0: null } }); });
   await call('/gh/heads?repo=example/alpha', { headers });
   const paths = [...body.query.matchAll(/file\(path:"([^"]+)"\)/g)].map(m => m[1]);
-  assert.deepEqual(paths.slice(1).sort(), Object.values(catalog.files).sort());
+  assert.deepEqual(paths.slice(1).sort(), catalog.recordPaths.toSorted());
+  assert.ok(paths.includes('.horsemen/VISION.md') && paths.includes('VISION.md') && !paths.includes('.horsemen/README.md'));
   assert.equal(paths[0], '.horsemen/product.json');
 });

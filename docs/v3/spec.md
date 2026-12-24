@@ -51,18 +51,41 @@ membership travels with the code.
 agents-forsvn/                    master folder
   .git/                           optional, created by the owner
   .gitignore                      managed child rules only in a Git master
-  .horsemen/workspace.json        written only when the owner runs horsemen
-  .horsemen/rollup.md             generated
-  VISION.md  ANATOMY.md  BINARY.md   shared records, created only on request
+  .horsemen/
+    workspace.json                written only when the owner runs horsemen
+    rollup.md                     generated
+    VISION.md  ANATOMY.md  BINARY.md   shared records, created only on request
+    projects/                     local links, one for each child's .horsemen/
+      conquistador -> ../../conquistador/.horsemen
   conquistador/                   child repo
     .git/
-    .horsemen/product.json        declares workspace membership and color
-    VISION.md  ANATOMY.md  BINARY.md  DESIGN.md
-    PROGRESS.md  FEATURES.md  README.md  CHANGELOG.md
-    DECISIONS.md                  optional
+    README.md  CHANGELOG.md       GitHub and release tools read these here
+    .horsemen/
+      product.json                declares workspace membership and color
+      VISION.md  PROGRESS.md  FEATURES.md  ANATOMY.md  BINARY.md  DESIGN.md
+      DECISIONS.md                optional
   nook/
     .git/  …                      same product contract
 ```
+
+### One folder
+
+`.horsemen/` holds every document of a project, and a master has the same
+folder. There are 6 required documents, 1 optional one, and no others, so a
+person can catch up in one sitting. BINARY.md is the vault: it maps
+originals that live outside Git. The rule for finding a document is one
+function (`horsemen_core/layout.py`, and `paths` in `web/catalog.js`): if any
+document is in `.horsemen/`, the whole set is; otherwise the root is still
+read, and `check` asks for the move.
+
+README.md and CHANGELOG.md stay in the root, where GitHub and release tools read
+them. DESIGN.md leaves one link in the root for design tools. The link is not a
+second copy.
+
+`.horsemen/projects/` holds relative links to each child's folder, so a file
+browser or an agent opens every project's documents from the master. The
+links, the index and the roll-up are local. In a Git master
+`.horsemen/.gitignore` keeps them out, and the shared records can be committed.
 
 ### Membership contract
 
@@ -355,7 +378,10 @@ response bodies. Repair access or replace the locator; never broaden sharing.
 | `horsemen add PATH [--id ID] [--color HEX]` | Validate a child under this master, add or explicitly reconcile its index entry and regenerate the roll-up. Repeating the same request is a no-op. |
 | `horsemen update [PATH]` | At master, rediscover and refresh shared records and roll-up. At child, reconcile records with evidence. `--verify-assets` requests provider reads. Show proposed edits for facts requiring human judgment. |
 | `horsemen check [PATH] [--online] [--json]` | Check one repo. At master, also validate membership, discovery coverage and the roll-up. `--all` checks each child independently and aggregates results. |
-| `horsemen migrate [PATH] [--all] [--apply]` | Preview v2 conversions by default. Apply per repository only when requested. `--all` walks indexed children and reports each result. |
+| `horsemen ls` · `read PROJECT/DOCUMENT[#section]` · `find WORDS` · `vault [PROJECT]` | Read any document of the workspace from any folder inside it. `--json` for programs. |
+| `horsemen mcp` | The same four reads as MCP tools over stdio. Read-only. |
+| `horsemen open` | Open the Library, the local website for every document. No GitHub connection. |
+| `horsemen migrate [PATH] [--all] [--apply]` | Preview v2 conversions and the move into `.horsemen/` by default. Apply per repository only when requested. `--all` walks indexed children and reports each result. |
 
 A local workspace index takes precedence over the Git root. Use `init --workspace`
 for a new Git master. Without an index, `horsemen` in a Git checkout shows
@@ -389,9 +415,18 @@ update release notes when appropriate. Ask the owner before changing VISION
 or adopting a preference. Check the touched repo and refresh the local roll-up
 if present. Report unresolved gaps. No session log or required hooks.
 
+## The Library
+
+`horsemen open` serves a read-only website from `127.0.0.1`. The left tree
+nests like the folders: the master, its projects, and each project's
+documents. 12 themes show the same documents as 12 different publications.
+The reader can set one theme for everything, one for each project, or let
+each document take the theme that suits it. Themes change the presentation
+only: every fact, link and diagram is present in each one.
+
 ## Hosted viewer
 
-`horsemen.forsvn.com` is the primary UI. The Cloudflare Worker uses the
+`horsemen.forsvn.com` is the shared UI for people without the checkout. The Cloudflare Worker uses the
 GitHub App and the signed-in reader's permissions, including for authorized
 Katalon repositories. Resolve default branches to commit IDs per refresh.
 Find the reader's repos for the workspace owner, keep those whose `product.json` names the workspace, and read each one independently. Pin links to

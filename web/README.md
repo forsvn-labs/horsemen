@@ -43,7 +43,7 @@ Only the eight core records count toward coverage. Decisions are optional.
 [Viewer](viewer.js) renders both readers. [Markdown](markdown.js) escapes
 source HTML. [Media](media.js) draws strict Mermaid diagrams and loads
 registered repository images as blobs. Remote images remain links.
-See [Design](../DESIGN.md) for the approved frames and font license.
+See [Design](../.horsemen/DESIGN.md) for the approved frames and font license.
 
 With Node and `agent-browser` installed, run from the repository root:
 

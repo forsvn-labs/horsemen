@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from horsemen_core import workspace
+from horsemen_core import v3util, workspace
 
 
 V3 = "VISION ANATOMY BINARY DESIGN PROGRESS FEATURES README CHANGELOG".split()
@@ -133,7 +133,7 @@ class WorkspaceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 workspace.add_product(self.root, path)
         for params in (dict(path="pear", id="renamed"), dict(path="pear", color="#529890"),
-                       dict(path="foreign")):
+                       ):
             result = workspace.add_product(self.root, **params)
             self.assertTrue(result["findings"])
             self.assertEqual([], result["changes"])
@@ -318,9 +318,13 @@ class WorkspaceTest(unittest.TestCase):
                           {"path": "pear", "github": None, "id": "pear"}],
                          json.loads(self.index.read_text())["children"])
         self.assertEqual("?? .horsemen/product.json\n", self.git(tree, "status", "--short", "-uall"))
-        self.assertEqual([".horsemen", "AGENTS.md", "ANATOMY.md", "BINARY.md", "VISION.md", "group", "pear"],
-                         sorted(p.name for p in self.root.iterdir()))
-        self.assertIn("## Our mission", (self.root / "VISION.md").read_text())
+        self.assertEqual([".horsemen", "AGENTS.md", "group", "pear"], sorted(p.name for p in self.root.iterdir()))
+        self.assertEqual(["ANATOMY.md", "BINARY.md", "VISION.md", "projects", "rollup.md", "workspace.json"],
+                         sorted(p.name for p in self.index.parent.iterdir()))
+        self.assertEqual({"apple": "../../group/apple/.horsemen", "pear": "../../pear/.horsemen"},
+                         {p.name: os.readlink(p) for p in (self.index.parent / "projects").iterdir()})
+        self.assertTrue((self.index.parent / "projects/apple/product.json").is_file())
+        self.assertIn("## Our mission", (self.index.parent / "VISION.md").read_text())
         self.assertIn("<!-- horsemen:end -->", (self.root / "AGENTS.md").read_text())
         first = self.snapshot()
         self.assertEqual([], workspace.init_workspace(self.root)["changes"])
@@ -346,6 +350,42 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual({wrong, bad, self.root / "good/.horsemen/product.json"},
                          set(self.root.rglob("product.json")))
 
+    def test_an_explicit_add_includes_a_checkout_from_another_owner(self):
+        self.repo("other", "https://github.com/other/secret.git")
+        self.init()
+        result = workspace.add_product(self.root, "other")
+        self.assertEqual([], result["findings"])
+        self.assertEqual(["other"], [c["path"] for c in result["index"]["children"]])
+        self.assertEqual([], self.init()["findings"])
+        self.assertEqual([], workspace.check_workspace(self.root))
+
+    def test_project_links_follow_the_index_and_never_replace_real_files(self):
+        self.repo("pear")
+        self.init()
+        links = self.index.parent / "projects"
+        (links / "gone").symlink_to("../../gone/.horsemen")
+        (links / "pear").unlink()
+        (links / "pear").symlink_to("../../elsewhere")
+        (links / "notes").write_text("Mine")
+        result = self.init()
+        self.assertEqual({".horsemen/projects/gone", ".horsemen/projects/pear"}, set(result["changes"]))
+        self.assertEqual(["PROJECT_LINK"], [f["code"] for f in result["findings"]])
+        self.assertEqual(["notes", "pear"], sorted(p.name for p in links.iterdir()))
+        self.assertEqual("../../pear/.horsemen", os.readlink(links / "pear"))
+        self.assertEqual("Mine", (links / "notes").read_text())
+
+    def test_git_master_commits_documents_but_not_local_files(self):
+        self.git(self.root, "init", "-q")
+        self.repo("pear")
+        self.assertEqual([], self.init()["findings"])
+        seen = self.git(self.root, "status", "--short", "-uall")
+        self.assertIn("?? .horsemen/VISION.md", seen)
+        for name in ("rollup.md", "workspace.json", "projects"):
+            self.assertNotIn(name, seen)
+        with (self.root / ".gitignore").open("a") as out:
+            out.write("/.horsemen/\n")
+        self.assertIn("RECORDS_IGNORED", {f["code"] for f in workspace.check_workspace(self.root)})
+
     def test_owner_listed_external_checkouts_are_skipped(self):
         other = self.repo("other", "https://github.com/other/secret.git")
         self.records(other)
@@ -360,6 +400,8 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(["good"], [c["path"] for c in result["index"]["children"]])
         self.assertNotIn("OWNER_MISMATCH", {f["code"] for f in workspace.check_workspace(self.root)})
         self.assertFalse((other / ".horsemen").exists())
+        with self.assertRaisesRegex(ValueError, "external"):  # Say why nothing would change.
+            workspace.add_product(self.root, "other")
 
     def test_reject_unsafe_or_indexed_external_paths(self):
         self.repo("good")
@@ -507,6 +549,14 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(["apple", "copy"], [c["path"] for c in scan["children"]])
         self.assertIn("DUPLICATE_REMOTE", {f["code"] for f in scan["findings"]})
         self.assertNotIn("secret", str(scan))
+
+    def test_a_slow_git_stops_the_command_and_is_not_a_fact_about_the_project(self):
+        self.repo("apple")
+        slow = subprocess.TimeoutExpired(["git"], 1)
+        with patch.object(subprocess, "run", side_effect=slow):
+            for read in (lambda: v3util.git_top(self.root / "apple"), lambda: workspace.discover(self.root)):
+                with self.assertRaisesRegex(TimeoutError, "Git did not answer.*Try again"):
+                    read()
 
     def test_unreadable_and_invalid_roots_are_reported(self):
         bad = self.root / "invalid"

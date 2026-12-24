@@ -35,13 +35,13 @@ class Commands(unittest.TestCase):
         output = self.cli(text="farm\nFarm\nexample\nWe grow pears.\n")
         self.assertIn("https://horsemen.forsvn.com/example/~farm", output)
         self.assertFalse((self.master / ".git").exists())
-        self.assertIn("We grow pears.", (self.master / "VISION.md").read_text())
-        self.assertFalse((self.child / "VISION.md").exists())
+        self.assertIn("We grow pears.", (self.master / ".horsemen/VISION.md").read_text())
+        self.assertFalse((self.child / ".horsemen/VISION.md").exists())
         self.assertIn("No changes", self.cli())
         self.cli("init", "--product", "pear", "--dry-run")
-        self.assertFalse((self.child / "PROGRESS.md").exists())
+        self.assertFalse((self.child / ".horsemen/PROGRESS.md").exists())
         self.cli("init", "--product", "pear")
-        (self.child / "PROGRESS.md").write_text("# Diary\n## 2026-01-02\n**Next:** Pick a pear.\n")
+        (self.child / ".horsemen/PROGRESS.md").write_text("# Diary\n## 2026-01-02\n**Next:** Pick a pear.\n")
         self.assertIn("Pick a pear.", self.cli(cwd=self.child))
         self.assertIn("rollup.md", self.cli("rollup"))
         self.assertIn("Pick a pear.", (self.master / ".horsemen/rollup.md").read_text())
@@ -54,9 +54,10 @@ class Commands(unittest.TestCase):
         link = self.master / "AGENTS.md"
         link.symlink_to("pear/AGENTS.md")
         block = """<!-- horsemen:start -->
-Read `.horsemen/rollup.md` first, then `VISION.md`. Enter the target child repo
-and read its newest `PROGRESS.md` entry. Keep that child's records current.
-Return to the master folder and run `horsemen` to refresh the roll-up.
+Every project's documents live in one tree: `.horsemen/projects/<id>/`. Read `.horsemen/rollup.md`
+first, then `.horsemen/VISION.md`. Enter the target child repo and read the newest day in its
+`.horsemen/PROGRESS.md`. Keep that child's documents current. Search all of them with
+`horsemen find WORDS`. Return to the master folder and run `horsemen` to refresh the roll-up.
 <!-- horsemen:end -->"""
         for args in (["--dry-run", *FLAGS], ["init", "--workspace", ".", *FLAGS], []):
             result = self.cli(*args)
@@ -114,15 +115,21 @@ Return to the master folder and run `horsemen` to refresh the roll-up.
         self.assertIn("Changed: .gitignore", self.cli())
         for args in (["pear"], ["--all", "--apply", "--dry-run"]):
             self.assertIn("FEATURES.md", self.cli("migrate", *args))
-            self.assertFalse((self.child / "FEATURES.md").exists())
+            self.assertFalse((self.child / ".horsemen/FEATURES.md").exists())
         membership = self.child / ".horsemen/product.json"
         content = membership.read_text()
         membership.write_text(content.replace('"farm"', '"elsewhere"'))
         self.assertIn("WORKSPACE_MISMATCH", self.cli("migrate", "--all", "--apply", status=1))
-        self.assertFalse((self.child / "FEATURES.md").exists())
+        self.assertFalse((self.child / ".horsemen/FEATURES.md").exists())
         membership.write_text(content)
-        self.cli("migrate", "--all", "--apply")
-        self.assertTrue((self.child / "FEATURES.md").exists())
+        applied = self.cli("migrate", "--all", "--apply")
+        self.assertTrue((self.child / ".horsemen/FEATURES.md").exists())
+        self.assertFalse((self.child / "FEATURES.md").exists())
+        self.assertFalse((self.child / "USAGE.md").exists())
+        # The report names what this run left or removed, not files that only existed between its two steps.
+        self.assertNotRegex(applied, r"(?m)^Changed: (FEATURES|BINARY)\.md$")
+        self.assertRegex(applied, r"(?m)^Changed: USAGE\.md$")
+        self.assertRegex(applied, r"(?m)^Changed: \.horsemen/FEATURES\.md$")
         self.assertIn("No changes", self.cli("migrate", "pear"))
 
     def test_never_initialize_in_a_checkout_subdirectory(self):

@@ -24,7 +24,7 @@
   /* Relative links in a record resolve on GitHub, where the record is public or the reader has access. */
   const recordURL = (p, file) => {
     const repo = String(p?.remote || '').match(/github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/);
-    return repo ? `https://github.com/${repo[1]}/blob/HEAD/${file}` : undefined;
+    return repo ? `https://github.com/${repo[1]}/blob/HEAD/${p.paths?.[file.replace(/\.md$/, '')] || file}` : undefined;
   };
 
   /* ---------- markdown helpers ---------- */

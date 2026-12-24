@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import __version__, anatomy_scan, binary, migrate_v3, records_v3, workspace
+from . import __version__, anatomy_scan, binary, folder, layout, library, migrate_v3, records_v3, workspace
 from .v3util import git_top
 
 
@@ -34,9 +34,10 @@ def _parser():
         ("update", "Refresh a workspace or review evidence gaps in one child"),
         ("rollup", "Rebuild the handoff for indexed children"),
         ("check", "Check records and workspace coverage without writing"),
-        ("migrate", "Preview a v2 conversion, or publish it with --apply"),
+        ("migrate", "Preview the move into .horsemen/ (and any v2 conversion), or publish it with --apply"),
         ("serve", "Open the read-only local workspace server"),
         ("press", "Read the workspace as a newspaper, diary and magazine"),
+        ("open", "Open every document in the browser, in the theme you choose"),
     ):
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument("path", nargs="?", default=".")
@@ -46,10 +47,12 @@ def _parser():
         if name == "update":
             _workspace_flags(cmd)
             cmd.add_argument("--verify-assets", action="store_true", dest="online")
-        elif name in ("serve", "press"):
+        elif name in ("serve", "press", "open"):
             cmd.add_argument("--port", type=int, default=8787 if name == "serve" else 8788,
                              choices=range(65536), metavar="PORT")
-            if name == "press":
+            if name == "open":
+                cmd.add_argument("--no-browser", action="store_true", help="Print the address only")
+            if name != "serve":
                 cmd.add_argument("--demo", action="store_true", help="Show the fictional Farm workspace")
                 cmd.add_argument("--capture", action="store_true",
                                  help="Screenshot each product's public pages with agent-browser first")
@@ -59,7 +62,63 @@ def _parser():
             cmd.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
             if name == "migrate":
                 cmd.add_argument("--apply", action="store_true")
+    for name, help_text in (("ls", "List projects and their documents"), ("read", "Print a document or one section"),
+                            ("find", "Find sections that contain every word"), ("vault", "List originals outside Git"),
+                            ("mcp", "Serve the documents to agents over MCP (stdio)")):
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("--root", default=".", help="A path in the workspace. Default: here")
+        if name in ("ls", "vault"):
+            cmd.add_argument("project", nargs="?")
+        elif name == "read":
+            cmd.add_argument("target", metavar="[PROJECT/]DOCUMENT[#SECTION]", help="Any path that ls prints works too")
+            cmd.add_argument("document", nargs="?", help=argparse.SUPPRESS)  # `read pear progress` works as well.
+        elif name == "find":
+            cmd.add_argument("words", nargs="+")
+            cmd.add_argument("--project")
+            cmd.add_argument("--document")
+            cmd.add_argument("--limit", type=int, default=20)
+        if name != "mcp":
+            cmd.add_argument("--json", action="store_true")
     return parser
+
+
+def _documents(args):
+    """Commands for agents. They read; they never write."""
+    start = Path(args.root).expanduser().resolve(strict=True)
+    root = library.find_root(start)
+    if args.command == "mcp":
+        from .mcp import serve
+        return serve(root)
+    data = library.load(root)
+    if args.command == "read":
+        target, _, section = (args.document or args.target).partition("#")
+        project, document = (args.target, target) if args.document else library.locate(
+            data, target, start.relative_to(root).as_posix())
+        found = library.read(data, project, document, section or None)
+        print(json.dumps(found, ensure_ascii=False) if args.json else found["text"], end="\n" if args.json else "")
+        return 0
+    if args.command == "ls":
+        found = library.tree(data)
+        if args.project:
+            chosen = library._shelf(data, args.project)["path"]
+            found = [p for p in found if p["path"] == chosen]
+    elif args.command == "find":
+        found = library.search(data, " ".join(args.words), args.project, args.document, args.limit)
+    else:
+        found = library.vault(data, args.project)
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False))
+    elif not found:
+        print("No match." if args.command == "find" else "No originals.")
+    for item in () if args.json else found:
+        if args.command == "ls":
+            print(f"{item['id']}  {item.get('day', '')}".rstrip())
+            print("".join(f"  {d['path']}\n" for d in item["documents"]), end="")
+        elif args.command == "find":
+            print(f"{item['path']}:{item['line']}  {item['section']}\n  {item['text']}")
+        else:
+            print(f"{item['project']}/{item['id']}  {item.get('kind', '')} in {item.get('store', '')}  {item['open']}\n  {item.get('purpose', '')}")
+    return int(args.command == "find" and not found)
 
 
 def _report(findings, as_json=False):
@@ -110,6 +169,9 @@ def _refresh(root, args):
 
 def _check(root, shared, online):
     findings = records_v3.check_product(root, shared=shared)
+    if layout.in_root(root):
+        findings.append(dict(records_v3.finding(root, ".", 1, "RECORDS_IN_ROOT", "Documents are still in the root.",
+                                                "Run horsemen migrate to move them into .horsemen/."), severity="warning"))
     if any(f["code"] == "LEGACY_RECORDS" for f in findings):
         return findings
     if not shared:
@@ -124,20 +186,21 @@ def _batch(root, master, args):
     if args.all and not master:
         raise ValueError("Use --all in the master folder.")
     converting = args.command == "migrate"
-    if converting and master and not args.all:
-        raise ValueError("Select a child path or use migrate --all in the master folder.")
     findings, reports = [], []
     targets = [root]
     if master:
         result = workspace.inspect_workspace(root)
         findings.extend(result["findings"])
         targets = [root / p for p in result.get("verified", [])] if args.all else []
+        if converting:
+            # Children first: the master's own links must reach their new places.
+            targets.append(root)
         if not converting:
             findings.extend(_check(root, True, args.online))
     for target in targets:
         try:
             if converting:
-                report = migrate_v3.migrate(target, apply=args.apply and not args.dry_run)
+                report = _convert(target, args.apply and not args.dry_run, shared=master and target == root)
                 findings.extend(report["findings"])
                 reports.append(report)
             else:
@@ -176,6 +239,27 @@ def _serve(root, port):
     return 0
 
 
+def _open(root, port, demo, capture, browser):
+    from .press import make_server
+
+    if capture and not demo:
+        from .press_shots import capture as shoot
+        print(f"Captured {shoot(root)} screenshots.", flush=True)
+    target = None if demo else root
+    try:
+        server = make_server(port, target, _assets())
+    except OSError:
+        server = make_server(0, target, _assets())  # The usual port is busy. Use any free one.
+    with server:
+        url = f"http://127.0.0.1:{server.server_port}/library/" + ("?demo" if demo else "")
+        print(f"Horsemen Library: {url}", flush=True)
+        if browser:
+            import webbrowser
+            webbrowser.open(url)
+        _forever(server)
+    return 0
+
+
 def _press(root, port, demo, capture):
     from .press import make_server
 
@@ -197,7 +281,22 @@ def _forever(server):
         pass
 
 
+def _convert(target, apply, shared=False):
+    """Convert v2 records if there are any and move the documents into `.horsemen/`, in one write."""
+    report, planned = dict(targets=[], rewrites=[], gaps=[], findings=[]), {}
+    if not shared:
+        report, planned, _ = migrate_v3.plan(target)
+        if report["findings"]:
+            return report
+    moved = folder.move(target, apply=apply, shared=shared, planned=planned)
+    for key in ("rewrites", "gaps", "findings"):
+        moved[key] = report[key] + [item for item in moved[key] if item not in report[key]]
+    return moved
+
+
 def _run(args):
+    if args.command in ("ls", "read", "find", "vault", "mcp"):
+        return _documents(args)
     path = (args.workspace or args.product) if args.command == "init" else getattr(args, "path", ".")
     root = Path(path).expanduser().resolve(strict=True)
     if not root.is_dir():
@@ -209,6 +308,8 @@ def _run(args):
         top or (root / ".git").exists() or (root / workspace.PRODUCT).exists())
     if args.command == "serve":
         return _serve(root, args.port)
+    if args.command == "open":
+        return _open(root if master else library.find_root(root), args.port, args.demo, args.capture, not args.no_browser)
     if args.command == "press":
         return _press(root, args.port, args.demo, args.capture)
     if args.command in ("check", "migrate"):
@@ -240,6 +341,6 @@ def main(argv=None):
     args = _parser().parse_args(argv)
     try:
         return _run(args)
-    except (OSError, ValueError) as error:
+    except (LookupError, OSError, ValueError) as error:
         print(f"horsemen: {error}", file=sys.stderr)
         return 2

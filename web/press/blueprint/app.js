@@ -185,7 +185,7 @@ function start() {
   } else {
     document.title=p.name+' · The Blueprint · Horsemen';
     const plan=parse(p.records), {parts,specs,tools,accounts}=plan;
-    const base=Press.recordURL(p,'');
+    const base=Press.recordURL(p,'ANATOMY.md');
     const views=[...new Set(plan.edges.map(e=>e.view))];
     const links=(list,limit)=>esc(list.slice(0,limit).join('  /  ')||'Not recorded')+
       (list.length>limit?` <a href="#specs">+${list.length-limit} more</a>`:'');

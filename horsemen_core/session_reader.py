@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from urllib.parse import quote
 
-from . import gui
+from . import gui, layout
 
 
 def inside(root, path):
@@ -91,7 +91,9 @@ class WorkspaceReader:
         child, master = repo.get('child'), repo['master']
         root = self.root / child['path'] if child else self.root
         project = dict(repo=repo['full_name'], root='', revision='HEAD', working_copy=True,
-                       local_only=not child or not child['github'], private=True,
+                       # The hosted viewer cannot show another owner's repository in this workspace.
+                       local_only=not child or not child['github']
+                       or child['github'].split('/')[0].casefold() != master['owner'].casefold(), private=True,
                        id=hashlib.sha256(str(root).encode()).hexdigest()[:24], files={})
         if child:
             try:
@@ -108,7 +110,7 @@ class WorkspaceReader:
             names = handoff['records']
         else:
             project.update(shared=master, name=master['name'])
-            names = workspace.SHARED
+            names = [layout.place(root, name) for name in workspace.SHARED]
         for name in names:
             path = root / name
             if path.is_file() and not path.is_symlink():

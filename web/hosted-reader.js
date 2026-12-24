@@ -263,7 +263,7 @@
       const key = catalog.membership({repo:name,product});
       if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
       const files = {};
-      for (const [k,path] of Object.entries(catalog.files)) if (blobs.has(path)) files[k] = blobs.get(path);
+      for (const [k,path] of Object.entries(catalog.paths(path => blobs.has(path)))) if (blobs.has(path)) files[k] = blobs.get(path);
       return { revision, projects:[{ id:await sha24(`${repo.id}:`), repo:name, root:'', name:product.name,
         private:!!repo.private, branch, revision, files, product, records:Object.keys(files) }] };
     }
@@ -317,7 +317,11 @@
     begin() { if (this.data.phase === 'scanning') return null; this.clear(); this.reader.profileCache = null; this.data.phase = 'scanning'; return this.generation; }
     start() { const generation = this.begin(); if (generation === null) return false; this.running = this.scan(generation); return true; }
     async scanSync() { const generation = this.begin(); if (generation !== null) await this.scan(generation); }
-    publish() { this.data.projects = [...this.projects.values()].map(publicProject); }
+    /* GitHub answers in any order. Keep the order of the repository list, so the same result never redraws the page. */
+    publish() {
+      const place = new Map([...this.repos.keys()].map((name, i) => [name, i]));
+      this.data.projects = [...this.projects.values()].sort((a, b) => place.get(a.repo) - place.get(b.repo)).map(publicProject);
+    }
     async scan(generation) {
       const live = () => generation === this.generation;
       try {

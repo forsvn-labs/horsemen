@@ -1,0 +1,27 @@
+/* Local fonts only. Licences: ../assets/fonts/NOTICE.txt */
+@font-face{font-family:"Newsreader";src:url(../assets/fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:block}
+@font-face{font-family:"Newsreader";src:url(../assets/fonts/newsreader-italic.woff2) format("woff2");font-weight:200 800;font-style:italic;font-display:block}
+@font-face{font-family:"Unifraktur";src:url(../assets/fonts/unifraktur.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Grenze Gotisch";src:url(../assets/fonts/grenze-gotisch.woff2) format("woff2");font-weight:300 800;font-display:block}
+@font-face{font-family:"Anton";src:url(../assets/fonts/anton.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Archivo";src:url(../assets/fonts/archivo.woff2) format("woff2");font-weight:300 900;font-stretch:75% 125%;font-display:block}
+@font-face{font-family:"Playfair";src:url(../assets/fonts/playfair.woff2) format("woff2");font-weight:300 900;font-display:block}
+@font-face{font-family:"Playfair";src:url(../assets/fonts/playfair-italic.woff2) format("woff2");font-weight:300 700;font-style:italic;font-display:block}
+@font-face{font-family:"Shantell Sans";src:url(../assets/fonts/shantell.woff2) format("woff2");font-weight:300 800;font-display:block}
+@font-face{font-family:"Saira";src:url(../assets/fonts/saira.woff2) format("woff2");font-weight:300 700;font-stretch:75% 100%;font-display:block}
+@font-face{font-family:"Saira Stencil";src:url(../assets/fonts/saira-stencil.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Cabin";src:url(../assets/fonts/cabin.woff2) format("woff2");font-weight:400 700;font-display:block}
+@font-face{font-family:"Handjet";src:url(../assets/fonts/handjet.woff2) format("woff2");font-weight:300 800;font-display:block}
+@font-face{font-family:"VT323";src:url(../assets/fonts/vt323.woff2) format("woff2");font-display:block}
+@font-face{font-family:"EB Garamond";src:url(../assets/fonts/garamond.woff2) format("woff2");font-weight:400 800;font-display:block}
+@font-face{font-family:"EB Garamond";src:url(../assets/fonts/garamond-italic.woff2) format("woff2");font-weight:400 800;font-style:italic;font-display:block}
+@font-face{font-family:"Cormorant Upright";src:url(../assets/fonts/cormorant-upright.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Spectral";src:url(../assets/fonts/spectral.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Spectral";src:url(../assets/fonts/spectral-bold.woff2) format("woff2");font-weight:600 700;font-display:block}
+@font-face{font-family:"Spectral";src:url(../assets/fonts/spectral-italic.woff2) format("woff2");font-style:italic;font-display:block}
+@font-face{font-family:"Courier Prime";src:url(../assets/fonts/courier-prime.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Courier Prime";src:url(../assets/fonts/courier-prime-bold.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Courier Prime";src:url(../assets/fonts/courier-prime-italic.woff2) format("woff2");font-style:italic;font-display:block}
+@font-face{font-family:"Courier Prime";src:url(../assets/fonts/cousine-viet.woff2) format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0304,U+0306-0309,U+0323,U+1EA0-1EF9;font-display:block}
+@font-face{font-family:"Alegreya";src:url(../assets/fonts/alegreya.woff2) format("woff2");font-weight:400 900;font-display:block}
+@font-face{font-family:"Alegreya";src:url(../assets/fonts/alegreya-italic.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:block}

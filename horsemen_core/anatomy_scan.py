@@ -4,12 +4,14 @@ import ast
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import shlex
 from urllib.parse import unquote, urlsplit
 
 from . import yaml_subset
 from .git_read import git_read
+from .layout import place
 
 
 _DEPS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
@@ -942,8 +944,10 @@ def _compatible(documented, actual):
     )
 
 
-def _path(link):
-    return unquote(link.split("#")[0]).removeprefix("./")
+def _path(link, home=""):
+    """A root-relative path for a link written in ANATOMY.md."""
+    path = unquote(link.split("#")[0])
+    return posixpath.normpath(posixpath.join(home, path)) if path else ""
 
 
 def _priority(src):
@@ -952,17 +956,18 @@ def _priority(src):
     return not manifest, not src["version"], len(path.parts), src["path"], src["line"]
 
 
-def _coverage(inventory, text):
+def _coverage(inventory, text, record="ANATOMY.md"):
     root = inventory.root
+    home = posixpath.dirname(record)
     stack, accounts, links = {}, {}, set()
     connections, notes = [], []
 
     def report(n, code, message, fix, severity="error"):
-        inventory.errors.append(_finding(root, "ANATOMY.md", n, code, message, fix, severity))
+        inventory.errors.append(_finding(root, record, n, code, message, fix, severity))
 
     for section, n, raw in _sections(text):
         if section == "Stack":
-            links.update(_path(target) for target in _LINK.findall(raw))
+            links.update(_path(target, home) for target in _LINK.findall(raw))
         if not raw.startswith("|"):
             continue
         cells = [cell.strip().strip("`") for cell in re.split(r"(?<!\\)\|", raw.strip("|"))]
@@ -990,7 +995,7 @@ def _coverage(inventory, text):
 
     for path in inventory.inventories - links:
         inventory.errors.append(_finding(root, path, 1, "INVENTORY_MISSING", "Unlinked transitive inventory.",
-                                         f"Link [{path}]({path}) in ANATOMY.md#stack."))
+                                         f"Link [{path}]({posixpath.relpath(path, home or '.')}) in ANATOMY.md#stack."))
     for service, n in accounts.values():
         if service not in stack:
             report(n, "ACCOUNT_UNMAPPED", f"Unknown account service {service}.",
@@ -1014,7 +1019,7 @@ def _coverage(inventory, text):
     for n, row in notes:
         source, token, target, reason = (row + [""] * 4)[:4]
         link = _LINK.fullmatch(source)
-        path = _path(link[1] if link else source)
+        path = _path(link[1], home) if link else _path(source)
         key = path, token
         if (len(row) != 4 or not path or not token or reason.lower() in {"", "none", "unknown"}
                 or re.search(r"[*?\[\]]", path + token) or key in mapped
@@ -1035,14 +1040,15 @@ def check_anatomy(repo):
     inventory = _inventory(repo)
     root = inventory.root
     findings = inventory.errors
-    file = root / "ANATOMY.md"
+    record = place(root, "ANATOMY.md")
+    file = root / record
     try:
         text = file.read_text(encoding="utf-8-sig") if not file.is_symlink() and file.is_file() else ""
     except (OSError, UnicodeError):
-        findings.append(_finding(root, "ANATOMY.md", 1, "MANIFEST_UNPARSED",
+        findings.append(_finding(root, record, 1, "MANIFEST_UNPARSED",
                                  "Cannot read ANATOMY.md.", "Save ANATOMY.md as UTF-8."))
         text = ""
-    stack, mapped = _coverage(inventory, text)
+    stack, mapped = _coverage(inventory, text, record)
     for tool, sources in sorted(inventory.tools.items()):
         sources = [s for s in sources if (s["path"], s["token"]) not in mapped]
         if not sources:
