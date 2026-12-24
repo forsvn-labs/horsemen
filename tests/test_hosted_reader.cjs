@@ -297,6 +297,24 @@ test('an unreadable product file from the batch reports the same error as the fu
   }
 });
 
+test('a copy that names another owner is left out without a notice; a damaged product file still gets one', async () => {
+  const product = (owner, color = '#1948ce') => JSON.stringify({ version: 3, id: 'beta', name: 'Beta', color, workspace: { id: 'two', name: 'Example', owner } });
+  const wrong = 'Check the product name, color and workspace owner.';
+  for (const [text, message] of [[product('upstream'), null], [product('Example'), null], [product('upstream', 'red'), wrong],
+    [product('not an owner'), wrong], [product('example', 'red'), wrong], ['{"version":2}', wrong], ['{}', wrong]]) {
+    for (const batched of [false, true]) {
+      const github = fakeGitHub(), { api, heads } = github;
+      github.api = async route => route.includes('example/beta/contents') ? contents(Buffer.from(text)) : api(route);
+      const batch = async names => { const out = await heads(names); out.repos['example/beta'].product = text; return out; };
+      const cache = new Map(), result = await discover(github, cache, { heads: batched && batch });
+      assert.deepEqual(result.issues, message ? [{ repo: 'example/beta', message }] : [], text);
+      assert.deepEqual(result.projects.map(p => p.repo), text === product('Example') ? ['example/alpha', 'example/beta'] : ['example/alpha'], text);
+      // The answer for a copy is saved like any other, so a reload does not read it again.
+      assert.equal(cache.has('example/beta'), !message, text);
+    }
+  }
+});
+
 test('a GitHub error on the product file passes through; a bad encoding reads as unreadable', async () => {
   const github = fakeGitHub(), api = github.api;
   github.api = async route => { if (route.includes('example/beta/contents')) throw new R.ProviderError('GitHub denied access or reached a rate limit. Check access, then retry.', 403); return api(route); };

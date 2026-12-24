@@ -70,5 +70,9 @@ to start registration and generate a session key. The utility saves
 - Uncommitted memberships, local-only checkouts and master records need
   the local viewer. A missing grant can hide a repository entirely.
 - Truncated Git trees and records larger than 512 KiB cannot be read.
+- The viewer leaves out a repository whose product file names another
+  owner, such as a fork or a mirror. In your own checkout, `horsemen check`
+  reports a wrong owner.
 - GitHub rate limits apply. Optional `GITHUB_PUBLIC_TOKEN` is for public
-  reads only. A provider account is still required for restricted originals.
+  reads only. Use a fine-grained token with no permissions. When it expires,
+  public reads continue without it, but at a much lower limit. A provider account is still required for restricted originals.

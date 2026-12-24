@@ -261,7 +261,11 @@
       try { product = JSON.parse(decode()); }
       catch { throw new ProviderError('Cannot read .horsemen/product.json.', 422); }
       const key = catalog.membership({repo:name,product});
-      if (!key) throw new ProviderError('Check the product name, color and workspace owner.', 422);
+      if (!key) {
+        // A fork or a mirror keeps its source's product file. It belongs to that workspace, so it is no fault here.
+        if (catalog.membership({repo:product?.workspace?.owner + '/source',product})) return { revision, projects:[] };
+        throw new ProviderError('Check the product name, color and workspace owner.', 422);
+      }
       const files = {};
       for (const [k,path] of Object.entries(catalog.paths(path => blobs.has(path)))) if (blobs.has(path)) files[k] = blobs.get(path);
       return { revision, projects:[{ id:await sha24(`${repo.id}:`), repo:name, root:'', name:product.name,

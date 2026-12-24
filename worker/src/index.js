@@ -294,15 +294,23 @@ function safeNext(next) {
 const PUBLIC_ROUTES = [[new RegExp(`^/repos/${NAME}/${NAME}$`), []], ...ROUTES.filter(([pattern, , mode]) => pattern.source.startsWith('^\\/repos') && mode !== 'pulls')];
 /* GitHub refuses GitHub App client credentials on repository reads. Public reads use an optional
    public-read token (a fine-grained token with no permissions, secret GITHUB_PUBLIC_TOKEN) for the
-   5,000/hour limit, or no credentials (60/hour per Cloudflare IP). */
-const publicHeaders = env => ({ ...(env.GITHUB_PUBLIC_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_PUBLIC_TOKEN } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'horsemen-viewer' });
+   5,000/hour limit, or no credentials (60/hour per Cloudflare IP). GitHub answers 401 to an expired
+   token, also for public repositories, so that read is tried again without it. */
+const publicHeaders = token => ({ ...(token ? { authorization: 'Bearer ' + token } : {}), accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'horsemen-viewer' });
 const PASS = ['etag', 'x-ratelimit-limit', 'x-ratelimit-remaining'];
-async function publicFetch(env, target) {
-  try { return await fetch(apiBase(env) + target, { headers: publicHeaders(env), cache:'no-store' }); } catch { return null; }
+async function publicFetch(env, target, token = env.GITHUB_PUBLIC_TOKEN) {
+  try {
+    const res = await fetch(apiBase(env) + target, { headers: publicHeaders(token), cache:'no-store' });
+    return token && res.status === 401 ? publicFetch(env, target, '') : res;
+  } catch { return null; }
+}
+function publicError(res) {
+  const [status, error] = (res && res.status !== 401 && ERRORS[res.status]) || [502, 'GitHub request failed. Retry.'];
+  return json({ error }, status);
 }
 /* Repository metadata when the repository is public; otherwise null. */
-async function publicRepo(env, repo) {
-  const res = await publicFetch(env, `/repos/${repo}`);
+async function publicRepo(env, repo, res) {
+  res ??= await publicFetch(env, `/repos/${repo}`);
   if (!res || !res.ok) return null;
   try { const meta = await res.clone().json(); return meta && meta.private === false ? meta : null; } catch { return null; }
 }
@@ -311,10 +319,11 @@ async function publicProxy(env, request, path) {
   if (!sameOrigin(request)) return json({ error: 'Request rejected.' }, 403);
   const url = new URL(request.url), target = allowedTarget(path, url.search, PUBLIC_ROUTES);
   if (!target) return json({ error: 'Not found.' }, 404);
-  if (!(await publicRepo(env, path.split('/').slice(2, 4).join('/')))) return json({ error: 'Repository or record is not public.' }, 404);
+  const repo = path.split('/').slice(2, 4).join('/'), about = await publicFetch(env, `/repos/${repo}`);
+  if (!about || (!about.ok && about.status !== 404)) return publicError(about);
+  if (!(await publicRepo(env, repo, about))) return json({ error: 'Repository or record is not public.' }, 404);
   const res = await publicFetch(env, target);
-  if (!res) return json({ error: 'GitHub request failed. Retry.' }, 502);
-  if (!res.ok) { const [status, error] = res.status === 401 ? [502, 'GitHub request failed. Retry.'] : (ERRORS[res.status] || [502, 'GitHub request failed. Retry.']); return json({ error }, status); }
+  if (!res?.ok) return publicError(res);
   const headers = { 'content-type': 'application/json; charset=utf-8' };
   for (const h of PASS) if (res.headers.get(h)) headers[h] = res.headers.get(h);
   if (headers.etag && request.headers.get('if-none-match') === headers.etag) return respond(null, 304, { etag: headers.etag });

@@ -2,15 +2,15 @@
 
 ## 2026-12-25
 
-**Shipped:** The viewer's Diary shows a day with several outcomes as a list. Before, it joined them into one long heading. The product list, the activity feed and the overview read as sentences, without list marks. When the viewer cannot read a repository, the notice names it.
+**Shipped:** The viewer's Diary shows a day with several outcomes as a list. Before, it joined them into one long heading. The product list, the activity feed and the overview read as sentences, without list marks. When the viewer cannot read a repository, the notice names it. A fork or a mirror of another workspace's repository gives no notice. A public link opens without sign-in again when the public-read token is expired, if GitHub accepts a read without it.
 
-**For people:** A quarter of the days in the owner's Diaries were hard to read, and the notice did not say which repository to correct.
+**For people:** A quarter of the days in the owner's Diaries were hard to read, and the notice did not say which repository to correct. Public links showed the sign-in page, because the token had expired.
 
 **Next:** Move the remaining projects when the owner returns to them.
 
 **Blocked:** None
 
-**Proof:** [PR #96](https://github.com/forsvn-labs/horsemen/pull/96) · [Viewer tests](../tests/viewer.test.mjs) · [Browser checks](../scripts/test_catalog_e2e.py) · [Try it](FEATURES.md#viewer)
+**Proof:** [PR #96](https://github.com/forsvn-labs/horsemen/pull/96) · [PR #97](https://github.com/forsvn-labs/horsemen/pull/97) · [Worker tests](../worker/test/worker.test.js) · [Viewer tests](../tests/viewer.test.mjs) · [Browser checks](../scripts/test_catalog_e2e.py) · [Try it](FEATURES.md#viewer)
 
 ## 2026-12-24
 
