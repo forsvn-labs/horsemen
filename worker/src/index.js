@@ -86,12 +86,27 @@ async function writeSession(env, session) {
 }
 const readSession = (env, request) => open(env, SESSION, readCookie(request, SESSION));
 
+/* GitHub sometimes fails one request. A sign-in step runs once more after no answer, an answer that breaks
+   off, a 5xx, or a status in `again`. The error names the step and GitHub's status, never GitHub's text. */
+class StepError extends Error {}
+async function step(name, url, init, again = []) {
+  const attempt = async () => {
+    const res = await fetch(url, init);
+    return { status: res.status, data: res.ok ? await res.json() : null };
+  };
+  let answer = await attempt().catch(() => null);
+  if (!answer || answer.status >= 500 || again.includes(answer.status)) {
+    await new Promise(done => setTimeout(done, 400));
+    answer = await attempt().catch(() => null);
+  }
+  if (!answer?.data) throw new StepError(`${name} step (${answer ? answer.status : 'no valid answer'})`);
+  return answer.data;
+}
 async function tokenRequest(env, params) {
   const {GITHUB_CLIENT_ID: id, GITHUB_CLIENT_SECRET: secret} = env;
   const body = new URLSearchParams({ client_id: id, client_secret: secret, ...params });
-  const res = await fetch(web(env) + '/login/oauth/access_token', { method: 'POST', body, headers: { accept: 'application/json', 'user-agent': 'horsemen-viewer' } });
-  const data = res.ok ? await res.json().catch(() => ({})) : {};
-  if (!data.access_token) throw new Error('token exchange failed');
+  const data = await step('token', web(env) + '/login/oauth/access_token', { method: 'POST', body, headers: { accept: 'application/json', 'user-agent': 'horsemen-viewer' } });
+  if (!data.access_token) throw new StepError('token step');
   return data;
 }
 /* Revoke a user token of the viewer app. A failure does not stop a sign-out. */
@@ -399,10 +414,10 @@ async function handle(request, env) {
     try {
       const token = await tokenRequest(env, { code: p.get('code'), redirect_uri: url.origin + '/auth/callback' });
       session = newSession(token);
-      const user = await fetch(apiBase(env) + '/user', { headers: githubHeaders(session.t) });
-      if (!user.ok) throw new Error('profile failed');
-      session.l = String((await user.json()).login || '');
-    } catch { return errorPage(502, 'GitHub sign-in failed. Try again.', clear); }
+      // GitHub can answer 401 to a token that is seconds old.
+      const user = await step('profile', apiBase(env) + '/user', { headers: githubHeaders(session.t) }, [401]);
+      session.l = String(user.login || '');
+    } catch (e) { return errorPage(502, `GitHub sign-in failed${e instanceof StepError ? ' at the ' + e.message : ''}. Try again.`, clear); }
     const headers = new Headers({ location: safeNext(saved.n) });
     headers.append('set-cookie', clearCookie(STATE));
     headers.append('set-cookie', await writeSession(env, session));

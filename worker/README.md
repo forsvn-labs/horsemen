@@ -74,5 +74,7 @@ to start registration and generate a session key. The utility saves
   owner, such as a fork or a mirror. In your own checkout, `horsemen check`
   reports a wrong owner.
 - GitHub rate limits apply. Optional `GITHUB_PUBLIC_TOKEN` is for public
-  reads only. Use a fine-grained token with no permissions. When it expires,
-  public reads continue without it, but at a much lower limit. A provider account is still required for restricted originals.
+  reads only. Use a fine-grained token with no permissions, and renew it before
+  it expires. After that date, public reads continue without it, but at a much
+  lower limit that GitHub can refuse. A provider account is still required for
+  restricted originals.

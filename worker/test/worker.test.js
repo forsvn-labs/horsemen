@@ -122,6 +122,49 @@ test('callback rejects a wrong state, restarts after install, and handles denial
   assert.doesNotMatch(text, /secret provider text/); assert.doesNotMatch(failed.headers.get('set-cookie') || '', /__Host-horsemen=[^;]/);
 });
 
+/* GitHub sometimes fails one request. Failure modes: no answer, an answer that breaks off or a 5xx at both
+   steps; a 401 for a token that is seconds old at the profile step; a refused code, which is final. */
+async function callback(token, profile) {
+  const seen = { token: 0, profile: 0 };
+  const broken = () => new Response(new ReadableStream({ pull(c) { c.error(new TypeError('network')); } }), { status: 200 });
+  const answer = step => { if (step === 'down') throw new TypeError('network'); if (step === 'broken') return broken(); return typeof step === 'number' ? json({ message: 'secret provider text' }, step) : json(step); };
+  mockFetch(async req => req.url.endsWith('/login/oauth/access_token') ? answer(token[Math.min(seen.token++, token.length - 1)]) : answer(profile[Math.min(seen.profile++, profile.length - 1)]));
+  const login = await call('/auth/login'), state = new URL(login.headers.get('location')).searchParams.get('state');
+  return { seen, res: await call(`/auth/callback?code=abc&state=${state}`, { headers: { cookie: cookieOf(login, '__Host-horsemen-state') } }) };
+}
+const TOKEN = { access_token: 'ghu_one' }, PROFILE = { login: 'operator' };
+
+test('sign-in survives one failed request to GitHub', async () => {
+  for (const [token, profile, expected] of [
+    [['down', TOKEN], [PROFILE], { token: 2, profile: 1 }], [[503, TOKEN], [PROFILE], { token: 2, profile: 1 }],
+    [['broken', TOKEN], [PROFILE], { token: 2, profile: 1 }], [[TOKEN], ['broken', PROFILE], { token: 1, profile: 2 }],
+    [[TOKEN], ['down', PROFILE], { token: 1, profile: 2 }], [[TOKEN], [502, PROFILE], { token: 1, profile: 2 }], [[TOKEN], [401, PROFILE], { token: 1, profile: 2 }],
+  ]) {
+    const { res, seen } = await callback(token, profile), name = JSON.stringify([token, profile]);
+    assert.equal(res.status, 302, name); assert.ok(cookieOf(res).length > 40, name); assert.deepEqual(seen, expected, name);
+  }
+});
+
+test('a sign-in that fails names the step, tries at most twice and sets no session', async () => {
+  for (const [token, profile, expected, step] of [
+    [[{ error: 'bad_verification_code' }], [PROFILE], { token: 1, profile: 0 }, /token step/], [[404], [PROFILE], { token: 1, profile: 0 }, /token step \(404\)/],
+    [['down'], [PROFILE], { token: 2, profile: 0 }, /token step \(no valid answer\)/], [[503], [PROFILE], { token: 2, profile: 0 }, /token step \(503\)/],
+    [['broken'], [PROFILE], { token: 2, profile: 0 }, /token step \(no valid answer\)/], [[TOKEN], ['broken'], { token: 1, profile: 2 }, /profile step \(no valid answer\)/],
+    [[TOKEN], [401], { token: 1, profile: 2 }, /profile step \(401\)/], [[TOKEN], [403], { token: 1, profile: 1 }, /profile step \(403\)/],
+  ]) {
+    const { res, seen } = await callback(token, profile), name = JSON.stringify([token, profile]), text = await res.text();
+    assert.equal(res.status, 502, name); assert.match(text, step, name); assert.match(text, /Sign in again/, name);
+    assert.doesNotMatch(text, /secret provider text|bad_verification_code|ghu_one/, name); assert.equal(cookieOf(res), '', name); assert.deepEqual(seen, expected, name);
+  }
+});
+
+test('one failed request to GitHub does not sign a visitor out during a refresh', async () => {
+  const { headers } = await signIn(); let tries = 0;
+  mockFetch(async () => ++tries === 1 ? json({}, 503) : json({ access_token: 'ghu_new', refresh_token: 'ghr_new', expires_in: 28800 }));
+  const res = await call('/auth/refresh', { method: 'POST', headers });
+  assert.equal(res.status, 200); assert.equal(tries, 2); assert.ok(cookieOf(res).length > 40);
+});
+
 test('a successful sign-in stores tokens only in an encrypted HttpOnly cookie', async () => {
   const { cookie, csrf } = await signIn();
   assert.match(cookie, /^__Host-horsemen=/); assert.doesNotMatch(cookie, /ghu_one|ghr_one|operator/);
