@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from horsemen_core import workspace
+from horsemen_core import v3util, workspace
 
 
 V3 = "VISION ANATOMY BINARY DESIGN PROGRESS FEATURES README CHANGELOG".split()
@@ -547,6 +547,14 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(["apple", "copy"], [c["path"] for c in scan["children"]])
         self.assertIn("DUPLICATE_REMOTE", {f["code"] for f in scan["findings"]})
         self.assertNotIn("secret", str(scan))
+
+    def test_a_slow_git_stops_the_command_and_is_not_a_fact_about_the_project(self):
+        self.repo("apple")
+        slow = subprocess.TimeoutExpired(["git"], 1)
+        with patch.object(subprocess, "run", side_effect=slow):
+            for read in (lambda: v3util.git_top(self.root / "apple"), lambda: workspace.discover(self.root)):
+                with self.assertRaisesRegex(TimeoutError, "Git did not answer.*Try again"):
+                    read()
 
     def test_unreadable_and_invalid_roots_are_reported(self):
         bad = self.root / "invalid"

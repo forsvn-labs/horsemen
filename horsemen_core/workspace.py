@@ -5,7 +5,6 @@ import os
 import posixpath
 import re
 import shlex
-import subprocess
 import tempfile
 import threading
 from collections import Counter, defaultdict
@@ -16,6 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import records_v3
 from .layout import FOLDER, base, place
+from .v3util import run_git
 
 
 SKIP = {
@@ -81,10 +81,7 @@ def _github(url):
 
 def _git(root, *args, ok=(0,), stdin=None):
     # A caller's GIT_DIR or GIT_WORK_TREE must not redirect a child probe.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
-    proc = subprocess.run(["git", *args], cwd=root, env=env, timeout=10,
-                          capture_output=True, text=True, input=stdin)
+    proc = run_git(root, args, dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull), stdin)
     if proc.returncode not in ok:
         raise ValueError("Git inspection failed")
     return proc.stdout
@@ -125,13 +122,15 @@ def _walk(root, directory, findings, checkouts):
                 return
             yield common, path, github
             return
+    except TimeoutError:
+        raise  # A slow Git says nothing about this checkout.
     except OSError:
         if directory == root:
             raise
         findings.append(_finding(root, path, "UNREADABLE", "Cannot read directory.",
                                  "Check access and run discovery again."))
         return
-    except (ValueError, subprocess.SubprocessError):
+    except ValueError:
         findings.append(_finding(root, path, "WORKTREE_INVALID", "Cannot verify the Git worktree root.",
                                  "Check the .git marker and worktree configuration."))
         return
