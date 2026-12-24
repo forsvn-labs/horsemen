@@ -322,6 +322,24 @@
         ],
         "createdAt": "2026-12-24T11:31:42.293Z",
         "reason": "Claude decided: .door draws a floor-plan door, not a card; the round corner is the door swing and the thick edge is the gap in the wall"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "web/library/fonts.css"
+        ],
+        "createdAt": "2026-12-24T11:42:28.888Z",
+        "reason": "Claude decided: DESIGN.md says each Library theme brings its own type; this file only declares those fonts, and NOTICE.txt credits all 17"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "web/library/index.html"
+        ],
+        "createdAt": "2026-12-24T11:42:28.905Z",
+        "reason": "Claude decided: the page opens in the Gazette theme, whose ground is newsprint; DESIGN.md says each theme follows its genre"
       }
     ]
   }
