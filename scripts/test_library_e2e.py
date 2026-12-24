@@ -40,17 +40,22 @@ WALK = r'''(async () => {
       if (size < 11.5) bad.push(where + ' text ' + size + 'px ' + el.tagName + '.' + el.className);
     }
   };
+  const sideways = route => { if (document.documentElement.scrollWidth > innerWidth) { const wide = [...document.querySelectorAll('#stage *')].find(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap,.diagram-canvas,pre,svg,.contents ol,.tabs')); bad.push(route + ' scrolls sideways: ' + wide?.tagName + '.' + wide?.className); } };
   const drawn = async key => { for (let i = 0; i < 200; i++) { if (document.body.dataset.at === key) return true; await new Promise(r => setTimeout(r, 10)); } return false; };
   const routes = ['#/', ...L.all.flatMap(p => [...(p.workspace ? [] : [L.href(p)]), ...p.docs.map(d => L.href(p, d))])].slice(0, LIMIT);
   for (const route of routes) {
     location.hash = route; if (!await drawn(location.hash || '#/')) { bad.push(route + ' did not draw'); continue; }
     pages++; const h1 = document.querySelectorAll('#stage h1');
     if (h1.length !== 1 || !h1[0].textContent.trim()) bad.push(route + ' has ' + h1.length + ' h1');
-    if (document.documentElement.scrollWidth > innerWidth) { const wide = [...document.querySelectorAll('#stage *')].find(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.table-wrap,.diagram-canvas,pre,svg,.contents ol,.tabs')); bad.push(route + ' scrolls sideways: ' + wide?.tagName + '.' + wide?.className); }
+    sideways(route);
     for (const a of document.querySelectorAll('#stage a[href^="#/"]')) { const [id, key] = a.getAttribute('href').slice(2).split('/').map(decodeURIComponent), p = id ? L.find(id) : L.workspace; if (!p || (key && !p.docs.some(d => d.key === key))) bad.push(route + ' dead link ' + a.getAttribute('href')); }
     if (document.querySelector('#stage a[href*="library.invalid"]')) bad.push(route + ' has an unresolved link');
     // Any prose can hold inline code. The sample has little, so put some in every kind of text.
     for (const e of document.querySelectorAll('#stage :is(.prose p,.prose li,.lede,dd,.job,.held)')) e.append(Object.assign(document.createElement('code'), { textContent: 'code' }));
+    // Real documents hold long file names, quotations and very long pages. The sample has none of them.
+    for (const e of document.querySelectorAll('#stage .prose:not([data-none] *)')) e.insertAdjacentHTML('beforeend', '<ul><li class="entry"><strong><a href="#/">scripts/check_the_long_external_name.py</a></strong><span>checks every internationalized project.</span></li></ul><blockquote><p>A <strong>quotation</strong>.</p></blockquote>');
+    document.querySelector('#stage .body')?.insertAdjacentHTML('beforeend', '<div style="height:20000px"></div>');
+    sideways(route);
     contrast(route);
   }
   const dress = document.documentElement.dataset.theme; if ((await fetch('themes/' + dress + '.js')).ok && !L.hooks[dress]) bad.push('/ the theme script did not run');

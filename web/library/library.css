@@ -82,7 +82,7 @@ img{display:block;height:auto}
 .part{margin-top:clamp(2.25rem,4.5vw,3.75rem)}
 .body>:first-child,.part>:first-child{margin-top:0}
 .part>h2,.decision h2,.release h2,.day h2{font-size:clamp(1.65rem,2.6vw,2.25rem);margin-bottom:.9rem}
-.prose,.intro{max-width:var(--measure)}
+.prose,.intro{max-width:var(--measure);overflow-wrap:anywhere}
 .intro{font-size:1.12em;margin-bottom:2rem}
 .prose>*+*,.intro>*+*{margin-top:.85em}
 .prose h3,.prose h4{margin-top:1.6em;font-size:1.25em}
@@ -94,7 +94,7 @@ img{display:block;height:auto}
 .prose ol>li::before,.intro ol>li::before,.steps ol>li::before{content:counter(n);position:absolute;left:0;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 .prose li+li,.intro li+li,.steps li+li{margin-top:.4em}
 .prose li>ul,.prose li>ol{margin-top:.4em}
-li.entry>strong::after{content:". ";white-space:pre}
+li.entry>strong::after{content:". ";white-space:pre-wrap}
 li.task{list-style:none}
 li.task::before{background:none!important;border:1.5px solid currentColor}
 li.task.done::before{background:currentColor!important}
@@ -102,12 +102,12 @@ code{font:max(.86em,12px)/1.4 var(--code);color:var(--code-ink,inherit);backgrou
 pre{overflow:auto;background:var(--pre-bg,var(--surface-2));color:var(--pre-ink,var(--ink));padding:1rem 1.15rem;line-height:1.5}
 pre code{background:none;padding:0;overflow-wrap:normal}
 .file{border-bottom:1px dotted currentColor}
-blockquote{padding:.9rem 1.15rem;background:var(--surface-2)}
+blockquote{padding:.9rem 1.15rem;background:color-mix(in srgb,currentColor 9%,transparent)}
 hr{border:0;border-top:1px solid var(--line-strong);margin-block:2rem}
 .table-wrap{overflow-x:auto;margin-top:1rem;max-width:100%}
 .prose:has(.table-wrap,.diagram,.stack){max-width:none}
 .prose:has(.table-wrap,.diagram,.stack)>:where(p,ul,ol,blockquote){max-width:var(--measure)}
-table{border-collapse:collapse;min-width:100%;font:.875rem/1.45 var(--ui)}
+table{border-collapse:collapse;min-width:100%;overflow-wrap:normal;font:.875rem/1.45 var(--ui)}
 th,td{text-align:left;vertical-align:top;padding:.55rem .9rem .55rem 0;border-bottom:1px solid var(--line);max-width:28rem}
 th{font-weight:700;border-bottom:2px solid var(--line-strong);white-space:nowrap}
 .md-image img{max-height:32rem;width:auto;margin-block:.5rem}

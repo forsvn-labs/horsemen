@@ -31,7 +31,7 @@ h1,h2,h3,h4{font-weight:400;text-transform:uppercase;letter-spacing:.002em;line-
 .part:nth-of-type(even)>h2{background:var(--ink);color:var(--ground)}
 .intro{font-size:1.35rem;font-weight:650;line-height:1.35}
 .page[data-doc=vision] .sheet{display:block;max-width:none;padding:0}.page[data-doc=vision] .contents{display:none}
-.page[data-doc=vision] .sheetposter{margin-bottom:0}
+.page[data-doc=vision] .sheetposter{margin-bottom:0}.page[data-doc=vision] .intro{max-width:none;margin:0;padding:3rem var(--gap)}.page[data-doc=vision] .intro>*{max-width:var(--measure)}
 .page[data-doc=vision] .part{margin:0;padding:4.5rem var(--gap);background:#ecdfc3}
 .page[data-doc=vision] .part>*{max-width:70rem;margin-inline:auto}
 .page[data-doc=vision] .part>h2{background:none;color:inherit;rotate:none;display:block;padding:0;font-size:clamp(2.4rem,6vw,5.2rem)}
