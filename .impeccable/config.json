@@ -307,6 +307,21 @@
         "value": "unifraktur",
         "createdAt": "2026-12-24T11:24:57.180Z",
         "reason": "Claude decided: DESIGN.md says each Library theme brings its own type; the font ships in web/assets/fonts and is credited in NOTICE.txt"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "grenze gotisch",
+        "createdAt": "2026-12-24T11:31:42.277Z",
+        "reason": "Claude decided: DESIGN.md says each Library theme brings its own type; the font ships in web/assets/fonts and is credited in NOTICE.txt"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "web/library/themes/blueprint.css"
+        ],
+        "createdAt": "2026-12-24T11:31:42.293Z",
+        "reason": "Claude decided: .door draws a floor-plan door, not a card; the round corner is the door swing and the thick edge is the gap in the wall"
       }
     ]
   }
